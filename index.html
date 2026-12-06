@@ -8,7 +8,7 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <title>Dromos Trainer · Hear changes. Map the neck. Play the song.</title>
   <link rel="stylesheet" href="css/fonts.css?v=95" />
-  <link rel="stylesheet" href="css/styles.css?v=98" />
+  <link rel="stylesheet" href="css/styles.css?v=99" />
 </head>
 <body>
   <div class="app">
@@ -806,13 +806,14 @@
         <label class="picking-tempo" for="pickingBpm"><span class="visually-hidden">Speed</span><span><input id="pickingBpm" type="range" min="30" max="220" step="1" /><input id="pickingBpmNum" type="number" min="30" max="220" step="1" inputmode="numeric" aria-label="Exact BPM" /><output id="pickingBpmVal" for="pickingBpm">BPM</output></span></label>
         <div class="transport-sub"><span class="visually-hidden">Notes per click</span><div class="seg" role="group" aria-label="Notes per beat"><button data-picking-subdivision="1">1 · quarters</button><button data-picking-subdivision="2">2 · 8ths</button><button data-picking-subdivision="3">3 · triplets</button><button data-picking-subdivision="4">4 · 16ths</button><button data-picking-subdivision="8" class="hidden">8 · 32nds</button></div></div>
         <div class="ap-ladder" title="Tempo ladder"><svg id="pickingLadder" viewBox="0 0 150 22" width="150" height="22" aria-hidden="true"></svg><small id="pickingLadderText"></small></div>
-        <div class="ap-group" role="group" aria-label="Autopilot">
+        <button type="button" id="apSheetBtn" class="ap-sheet-btn" aria-expanded="false" aria-controls="apGroup">Autopilot <b id="apSheetCount"></b></button>
+        <div class="ap-group" id="apGroup" role="group" aria-label="Autopilot">
           <span class="ap-label" aria-hidden="true">Autopilot</span>
-          <button type="button" class="ap-tog" id="apTempo" aria-pressed="true"><i></i>Ladder</button>
-          <button type="button" class="ap-tog" id="apTwo" aria-pressed="false" title="Near full tempo, and a free pass with no click after a miss"><i></i>2 tempos</button>
-          <button type="button" class="ap-tog" id="apFade" aria-pressed="true"><i></i>Fade map</button>
-          <button type="button" class="ap-tog" id="apMix" aria-pressed="false"><i></i>Mix keys</button>
-          <button type="button" class="ap-tog" id="apMic" aria-pressed="false" title="The microphone hears each loop and scores it Clean or Missed"><i></i>Mic scores</button>
+          <button type="button" class="ap-tog" id="apTempo" aria-pressed="true" title="Speed steps up after 3 clean loops, down after a miss"><i></i>Ladder</button>
+          <button type="button" class="ap-tog" id="apTwo" aria-pressed="false" title="Near full tempo, then one free pass after a miss"><i></i>2 tempos</button>
+          <button type="button" class="ap-tog" id="apFade" aria-pressed="true" title="The neck map fades as your loops come clean"><i></i>Fade map</button>
+          <button type="button" class="ap-tog" id="apMix" aria-pressed="false" title="Each loop moves to another band key"><i></i>Mix keys</button>
+          <button type="button" class="ap-tog" id="apMic" aria-pressed="false" title="The microphone marks each loop Clean or Missed"><i></i>Mic scores</button>
         </div>
         <div class="ap-score">
           <button id="btnPickingClean" class="ap-clean" type="button" title="The loop was clean (C)">Clean</button>
@@ -855,7 +856,7 @@
   <script src="js/guitar-voicings.js?v=14"></script>
   <script src="js/audio.js?v=95"></script>
   <script src="js/page-guides.js?v=95"></script>
-  <script src="js/app.js?v=98"></script>
+  <script src="js/app.js?v=99"></script>
   <script>
     if ("serviceWorker" in navigator && location.protocol !== "file:") {
       navigator.serviceWorker.register("sw.js");

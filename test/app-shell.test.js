@@ -392,7 +392,7 @@ test("picking loops live on the audio clock and the board stays whole", () => {
   const html = read("index.html");
   assert.match(html, /class="transport-bar picking-transport"[\s\S]{0,400}class="deck-start">▶ Start</,
     "start, speed, key and scale live in one always-visible transport bar");
-  assert.match(html, /picking-transport[\s\S]{0,2400}id="apTempo"[\s\S]{0,300}id="apFade"[\s\S]{0,300}id="apMix"[\s\S]{0,600}id="btnPickingClean"[\s\S]{0,200}id="btnPickingMiss"/,
+  assert.match(html, /picking-transport[\s\S]{0,2800}id="apTempo"[\s\S]{0,400}id="apFade"[\s\S]{0,300}id="apMix"[\s\S]{0,600}id="btnPickingClean"[\s\S]{0,200}id="btnPickingMiss"/,
     "the dock carries Autopilot and one-tap Clean / Missed scoring");
   assert.match(app, /PE\.record\(store, \{ drill: state\.picking\.exerciseId/,
     "every scored loop lands in the spaced-review store");

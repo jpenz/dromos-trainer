@@ -3223,3 +3223,49 @@ svg.fb-lit .fb-dot.target-now:not(.now-primary):not(.current) .dot-halo { stroke
 /* Native controls and the avatar are chrome: parchment, not cinnabar. */
 :root, input[type="range"], input[type="checkbox"], input[type="radio"] { accent-color: var(--text); }
 .player-avatar { background: var(--panel2); color: var(--text); border: 1px solid var(--line-strong); }
+
+/* ---- Polish after the redesign (FR-89) ---- */
+/* The key to the neck and tab waits behind one pill. */
+.pscore-key-wrap { margin: 0; }
+.pscore-key-wrap > summary { display: inline-flex; align-items: center; min-height: 34px; padding: 0 14px; border: 1px solid var(--line); border-radius: var(--r-pill); color: var(--muted); font-size: var(--fs-label); font-weight: 600; cursor: pointer; list-style: none; }
+.pscore-key-wrap > summary::-webkit-details-marker { display: none; }
+.pscore-key-wrap > summary:hover, .pscore-key-wrap[open] > summary { color: var(--text); border-color: var(--line-strong); background: var(--panel2); }
+.pscore-key-wrap > summary:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+.pscore-key-wrap[open] > .pscore-key { margin-top: 10px; max-width: 75ch; }
+/* One primary shape: Solo's Play matches the dock's Start. */
+.tbtn.primary { height: 46px; min-width: 132px; padding: 0 20px; border-radius: var(--r-md); box-shadow: none; }
+.tbtn.playing { box-shadow: none; }
+/* Pigments stay on the instrument: chrome that borrowed them goes ink. */
+.note-chip[data-group="third"], .note-chip[data-group="fifth"] { border-left-color: var(--line-strong); }
+.x-out, .x-out b, .melody-candidate > div i { color: var(--muted); }
+.analysis-plan article { border-left-color: var(--line-strong); }
+.line-note.chord { border-color: var(--line-strong); }
+.lc-triad { background: var(--muted); }
+/* Autopilot: a row on desktop, one button and a sheet on tablet and phone. */
+.ap-sheet-btn { display: none; }
+@media (max-width: 900px) {
+  .picking-transport { position: sticky; }
+  .picking-transport .ap-sheet-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; order: 5; flex: 1 1 45%; min-width: 0; min-height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--panel2); color: var(--text); font-size: var(--fs-sec); font-weight: 600; white-space: nowrap; }
+  .picking-transport .ap-sheet-btn b { color: var(--muted); font-weight: 600; }
+  .picking-transport .ap-sheet-btn[aria-expanded="true"] { border-color: var(--line-strong); background: var(--panel2); }
+  .picking-transport .ap-group { display: none; }
+  .picking-transport .ap-group.open { display: flex; flex-direction: column; align-items: stretch; gap: 2px; position: absolute; left: 8px; right: 8px; bottom: calc(100% + 8px); z-index: 3; padding: 8px; overflow: visible; border: 1px solid var(--line-strong); border-radius: var(--r-lg); background: var(--panel); box-shadow: 0 12px 28px rgba(0, 0, 0, 0.5); -webkit-mask-image: none; mask-image: none; }
+  .picking-transport .ap-group.open .ap-tog { display: grid; grid-template-columns: 14px 1fr; column-gap: 10px; align-items: center; justify-content: start; min-height: 52px; padding: 6px 12px; border-radius: var(--r-sm); background: transparent; color: var(--text); font-size: 16px; text-align: left; white-space: normal; }
+  .picking-transport .ap-group.open .ap-tog::after { content: attr(title); grid-column: 2; color: var(--muted); font-size: var(--fs-label); font-weight: 400; line-height: 1.35; }
+  .picking-transport .ap-group.open .ap-tog i { width: 14px; height: 14px; border: 1px solid var(--line-strong); background: transparent; }
+  .picking-transport .ap-group.open .ap-tog.active { background: var(--panel2); color: var(--text); }
+  .picking-transport .ap-group.open .ap-tog.active i { background: var(--text); border-color: var(--text); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  @media (max-width: 900px) { .picking-transport .ap-group.open { animation: ap-sheet-in 180ms cubic-bezier(0.16, 1, 0.3, 1); } }
+}
+@keyframes ap-sheet-in { from { opacity: 0; transform: translateY(8px); } }
+/* Drill notes under the tab: no kicker, no red outside "now". */
+.picking-lesson-head > div { display: flex; flex-direction: column; gap: 2px; }
+.picking-lesson-head > div > h2 { order: 1; }
+.picking-lesson-head > div > span { order: 2; color: var(--muted); font-size: var(--fs-label); font-weight: 600; letter-spacing: 0; text-transform: none; }
+.picking-lesson-head > div > p { order: 3; }
+.picking-articulation { border-color: var(--line); background: var(--panel2); }
+.picking-articulation > span { border: 1px solid var(--line-strong); background: transparent; color: var(--text); font-family: var(--font-text); }
+.picking-this-pass > span, .picking-evidence > span, .picking-passes span { color: var(--text); font-size: var(--fs-label); font-weight: 600; letter-spacing: 0; text-transform: none; }
+.fn-badge, .fn-badge.fn-deg { border: 1px solid var(--line-strong); background: transparent; color: var(--text); font-family: var(--font-text); }
