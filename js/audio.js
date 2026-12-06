@@ -987,6 +987,8 @@
     now: () => { ensure(); return ctx.currentTime; },
     // The playback context, so the microphone can share its clock.
     context: () => { ensure(); return ctx; },
+    // Everything the app plays, after the limiter: the take recorder taps it.
+    outputNode: () => { ensure(); return output; },
     // Seconds from the audio clock to the speaker. Add it to any UI timer
     // that marks a sound (highlights, beat pulses), never to audio chaining.
     uiLatency,
