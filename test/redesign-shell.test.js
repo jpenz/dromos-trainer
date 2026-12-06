@@ -383,3 +383,13 @@ test("the iPad shell and the web app agree on the bridge", () => {
   assert.match(spec, /NSMicrophoneUsageDescription: \S/, "the microphone prompt says why");
   assert.ok(existsSync(path.join(root, "ios/Dromos/Assets.xcassets/AppIcon.appiconset/icon-1024.png")), "the app icon is in the catalog");
 });
+
+test("a foot pedal drives Picking only when the setting is on", () => {
+  const app = readFileSync(path.join(root, "js/app.js"), "utf8");
+  const html = readFileSync(path.join(root, "index.html"), "utf8");
+  assert.match(html, /<input type="checkbox" id="tglPedal" \/> Use a page-turner pedal on Picking/, "the setting is in the drawer");
+  assert.match(app, /const PEDAL_KEYS = \{ PageDown: "right", ArrowDown: "right", PageUp: "left", ArrowUp: "left" \};/, "page keys and the up and down arrows are the two pedals");
+  assert.match(app, /if \(!state\.pedal \|\| state\.view !== "picking" \|\| event\.metaKey/, "off, or off Picking, the keys keep their normal job");
+  assert.match(app, /if \(pedalKeyDown\(e\)\) return;\n\s+if \(e\.target\.tagName === "INPUT"/, "the pedal is read before the other keys");
+  assert.match(app, /if \(press\.used \|\| !state\.picking\.playing\) return;\n\s+press\.side === "right" \? logPickingPass\(\) : missPickingPass\(\);/, "a tap scores on release; a hold that stopped the drill scores nothing");
+});

@@ -933,6 +933,25 @@ test("video-sourced drills keep their documented stroke grammar inside the Greek
   assert.equal(PickingLab.buildSequence("crossing-bakeoff", cell, map("hasaposerviko"), "down", "repick", 2, {})[3].stroke, "down");
   assert.equal(PickingLab.buildSequence("crossing-bakeoff", cell, map("hasaposerviko"), "down", "directional", 2, {})[3].technique, "DG",
     "after a down toward the higher course the stroke carries through");
+  // D, even counts: two or four notes on a course, so every course starts down and every crossing follows an up,
+  // whatever first stroke the player has set.
+  const evenLine = [[1, 4], [0, 2], [0, 2], [1, 4]].flatMap(([stringIndex, count]) =>
+    Array.from({ length: count }, (_, index) => ({ midi: 60 + stringIndex * 5 + index, freq: 440, stringIndex, fret: index, note: {}, evenCount: count, courseStart: index === 0 })));
+  const even = PickingLab.buildSequence("crossing-bakeoff", evenLine, map("hasaposerviko"), "up", "even", 2, {}).filter((event) => !event.rest && !event.fill).slice(0, evenLine.length);
+  assert.equal(even.length, evenLine.length);
+  even.forEach((event, index) => {
+    const previous = even[index - 1];
+    if (!previous || previous.stringIndex === event.stringIndex) return;
+    assert.equal(previous.stroke, "up", "the crossing follows an upstroke");
+    assert.equal(event.stroke, "down", "the new course starts down");
+    assert.equal(event.cueShort, "after up");
+  });
+  assert.ok(even.filter((event) => event.cueShort).length === 2, "only a real change of course carries the cue");
+  // Two pick zones: the same four notes twice, flagged soft then edge.
+  const zoneCell = [0, 2, 3, 5].map((fret) => ({ midi: 60 + fret, freq: 440, stringIndex: 0, fret, note: {} }));
+  const zones = PickingLab.buildSequence("timbre-echo", zoneCell, map("hasaposerviko"), "down", "zones", 2, {}).filter((event) => !event.rest && !event.fill).slice(0, 8);
+  assert.deepEqual(zones.map((event) => event.cueShort || "").join(","), "soft,,,,edge,,,");
+  assert.deepEqual(zones.slice(0, 4).map((event) => event.fret), zones.slice(4).map((event) => event.fret), "the answer is the same notes");
   // Finger cells walk one course by fret with the chosen fingers.
   const course = Array.from({ length: 16 }, (_, fret) => ({ midi: 62 + fret, freq: 440, stringIndex: 3, fret, note: {} }));
   const pairs = PickingLab.buildSequence("finger-pair-chromatic", course, map("hasapiko"), "down", "13", 2, {});

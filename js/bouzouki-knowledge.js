@@ -444,10 +444,17 @@
       boundary: "Linked interview only: Dromos does not download, transcribe, restream or imply endorsement; the drills are built from the dromos, and the notes Billy plays in the video are not in them."
     },
     {
+      id: "griffin-billy-analysis", rank: 2, authority: "YouTube lesson · professional teacher, analysis of Billy Strings (not his words)",
+      name: "Hayes Griffin · How Does Billy Strings Play So Fast?! Bluegrass Guitar Lesson",
+      href: "https://www.youtube.com/watch?v=F3mCPuAraZ4",
+      supports: ["lines that put an even number of notes on each string, starting down on the downbeat", "downstrokes stay between two strings; upstrokes lift out and change string"],
+      boundary: "Linked lesson only: a teacher's reading of another player from clips, on guitar. Dromos does not download, transcribe or restream it; the even-count line is built from the dromos."
+    },
+    {
       id: "billy-beato", rank: 2, authority: "YouTube interview · professional (Rick Beato with Billy Strings)",
       name: "Rick Beato · Billy Strings: Face Melting Acoustic Guitar Shred",
       href: "https://www.youtube.com/watch?v=mlzuPGQNahc",
-      supports: ["after Donna Lee he learned seventh-chord arpeggios up and down the neck", "licks must follow the chords and the melody", "dig in but stay relaxed; down up down up, from Doc Watson"],
+      supports: ["after Donna Lee he learned seventh-chord arpeggios up and down the neck", "licks must follow the chords and the melody", "dig in but stay relaxed; down up down up, from Doc Watson", "picks over the sound hole most of the time; back toward the bridge for edge and more resistance"],
       boundary: "Linked interview only: Dromos does not download, transcribe, restream or imply endorsement; the drills are built from the dromos, and the notes Billy plays in the video are not in them."
     },
     {

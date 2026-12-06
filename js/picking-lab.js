@@ -164,14 +164,15 @@
     {
       id: "timbre-echo", category: "route", order: 72, title: "Course-timbre echo",
       short: "Repeat one small cell in a new course/register as an intentional answer.", layout: "horizontal", sequence: "echo", count: 8, compare: true,
-      articulation: "picked-line", sourceIds: ["pennanen"],
+      variants: [{ id: "course", label: "New course answers" }, { id: "zones", label: "Two pick zones (import)" }],
+      articulation: "picked-line", sourceIds: ["pennanen", "billy-beato"],
       theory: "Repetition makes the degree contour recognizable; a register or course change supplies the contrast. This is call-and-answer by timbre, not a new scale.",
-      evidence: "Pennanen describes the appealing contrast created when a phrase moves between unison and octave-course regions on four-course bouzouki, including echo-like use in instrumental and taximi contexts.",
-      sourceLabel: "Pennanen, The Poetics of the Little Finger", sourceHref: PENNANEN,
+      evidence: "Pennanen describes the appealing contrast created when a phrase moves between unison and octave-course regions on four-course bouzouki, including echo-like use in instrumental and taximi contexts. For Two pick zones: Billy Strings says he picks over the sound hole most of the time and moves back toward the bridge when he wants edge and more resistance.",
+      sourceLabel: "Pennanen, The Poetics of the Little Finger + Billy Strings (YouTube interview, guitar import)", sourceHref: PENNANEN,
       steps: ["Play the four-note cell on the Horizontal route and leave one pulse of space.", "Switch to Tiered and answer with the same degree contour in a different course/register.", "Keep the rhythm identical so the listener hears the timbre/register change as the variation."],
       listen: "The second cell should sound like the same thought in a different voice, not a new unrelated lick.",
       pass: "The repeated contour is recognizable and the course/register contrast sounds deliberate on your instrument.",
-      boundary: "Pennanen supports the echo-timbre observation. Dromos generates the four-note cell; guitar uses a register/string-set comparison rather than claiming paired-course bouzouki acoustics."
+      boundary: "Pennanen supports the echo-timbre observation. Dromos generates the four-note cell; guitar uses a register/string-set comparison rather than claiming paired-course bouzouki acoustics. The pick-zone answer is not a Greek method: the move is Billy Strings's own description on guitar, and using it as the answer here is Dromos design."
     },
     {
       id: "triplet-grammar", category: "route", order: 60, title: "Alternate ↔ glide triplets",
@@ -662,15 +663,15 @@
     {
       id: "crossing-bakeoff", category: "cross", order: 30, title: "Crossing bake-off",
       short: "One phrase, three ways to cross the course: keep the one with the highest clean tempo.", layout: "box", sequence: "crossBakeoff", count: 0,
-      variants: [{ id: "alternate", label: "A · strict alternation" }, { id: "repick", label: "B · new course starts down" }, { id: "directional", label: "C · directional (import)" }],
-      articulation: "picked-or-glide", sourceIds: ["tuttle-right-hand", "nygaard-rice", "pennanen"],
-      theory: "The phrase crosses to the next course on an upstroke. Solution A keeps strict alternation. B re-picks so the new course starts down. C continues the stroke toward the next course: after a down toward the higher course, after an up toward the lower one. Find each solution's clean ceiling from a down start and an up start, then keep the winner for this phrase.",
-      evidence: "Molly Tuttle says to choose the picking that you can play faster and more accurately. The Tony Rice lessons describe the directional move after a downstroke. Pennanen documents modern Greek players using alternation and warns that heavy cross-string playing gives a diffuse tone, so C is labelled an import.",
-      sourceLabel: "Tuttle (Acoustic Guitar) + Tony Rice lessons + Pennanen", sourceHref: "https://acousticguitar.com/video-lesson-molly-tuttle-breaks-down-her-deft-right-hand-techniques",
+      variants: [{ id: "alternate", label: "A · strict alternation" }, { id: "repick", label: "B · new course starts down" }, { id: "directional", label: "C · directional (import)" }, { id: "even", label: "D · even counts (import)" }],
+      articulation: "picked-or-glide", sourceIds: ["tuttle-right-hand", "nygaard-rice", "pennanen", "griffin-billy-analysis"],
+      theory: "The phrase crosses to the next course on an upstroke. Solution A keeps strict alternation. B re-picks so the new course starts down. C continues the stroke toward the next course: after a down toward the higher course, after an up toward the lower one. Find each solution's clean ceiling from a down start and an up start, then keep the winner for this phrase. D is a different line that removes the problem: every course gets two or four notes, so each course starts on a downstroke and every crossing follows an upstroke.",
+      evidence: "Molly Tuttle says to choose the picking that you can play faster and more accurately. The Tony Rice lessons describe the directional move after a downstroke. Pennanen documents modern Greek players using alternation and warns that heavy cross-string playing gives a diffuse tone, so C is labelled an import. D comes from Hayes Griffin's lesson, a teacher's reading of Billy Strings's fast lines (not Billy's own words): an even number of notes on each string, starting down on the downbeat, with the upstroke lifting out to change string.",
+      sourceLabel: "Tuttle (Acoustic Guitar) + Tony Rice lessons + Pennanen + Griffin (YouTube lesson, teacher analysis)", sourceHref: "https://acousticguitar.com/video-lesson-molly-tuttle-breaks-down-her-deft-right-hand-techniques",
       steps: ["Hasaposerviko, solution A: climb 4 BPM at a time to the fastest clean tempo and bank the ceiling.", "Repeat with B and with C, then all three again starting on an upstroke.", "Keep the solution with the highest clean ceiling for this phrase; another phrase may pick another winner."],
       listen: "At the crossing: no volume dip, no flam, no late note.",
       pass: "Self-scored: six ceilings banked (three solutions, two start strokes) and a chosen solution that holds three clean loops.",
-      boundary: "The choose-by-clean-tempo rule and the directional move are documented in bluegrass sources (imports). The ten-note phrase and the bake-off format are Dromos design."
+      boundary: "The choose-by-clean-tempo rule and the directional move are documented in bluegrass sources (imports). The even-count idea is a teacher's analysis of another player (import). The ten-note phrase, the even-count line through the dromos and the bake-off format are Dromos design."
     },
     {
       id: "double-pick-edge", category: "time", order: 65, title: "Double picks at the edge",
@@ -1915,6 +1916,22 @@
       // Ten notes; the first crossing falls on an upstroke under alternation.
       const lower = baseNodes.filter((node) => node.cell === "lower");
       const upper = baseNodes.filter((node) => node.cell === "upper");
+      if (variant === "even") {
+        // baseNodes: the dromos in position, two or four notes on every course,
+        // down the courses and back up. Always a downstroke first, so each
+        // course starts down and every crossing follows an upstroke.
+        const evens = baseNodes.filter((node) => node.evenCount);
+        if (evens.length < 4) return [];
+        return alternate(evens.map(cloneNode), (index) => !!evens[index].courseStart, "down").map((node, index) => {
+          const start = !!evens[index].courseStart;
+          const crosses = index > 0 && evens[index - 1].stringIndex !== evens[index].stringIndex;
+          return Object.assign(node, {
+            phrase: crosses ? `new course · ${evens[index].evenCount} notes, down first` : start ? `${evens[index].evenCount} notes, down first` : "same course",
+            cue: crosses ? "Cross after the up. Never after a down." : null,
+            cueShort: crosses ? "after up" : null
+          });
+        });
+      }
       if (lower.length < 3 || upper.length < 2) return [];
       nodes = [lower[0], lower[1], lower[2], upper[0], upper[1], upper[0], lower[2], lower[1], lower[0], lower[1]].map(cloneNode);
       if (variant !== "repick" && variant !== "directional") return alternate(nodes, (index) => index === 0, firstStroke);
@@ -2140,8 +2157,13 @@
     }
     if (exercise.sequence === "echo") {
       nodes = repeatTo(baseNodes, 4).concat(repeatTo(baseNodes, 4));
+      const zones = variant === "zones";
       return alternate(nodes, (index) => index === 0 || index === 4, firstStroke).map((node, index) =>
-        Object.assign(node, { phrase: index < 4 ? "call" : "answer" }));
+        Object.assign(node, {
+          phrase: !zones ? (index < 4 ? "call" : "answer") : index < 4 ? "call · pick over the sound hole" : "answer · pick near the bridge",
+          cue: !zones ? null : index === 0 ? "Pick over the sound hole: round and soft." : index === 4 ? "Same notes, move the pick toward the bridge: bright, with more resistance." : null,
+          cueShort: !zones ? null : index === 0 ? "soft" : index === 4 ? "edge" : null
+        }));
     }
     if (exercise.sequence === "tripletGrammar") {
       let source = baseNodes;
