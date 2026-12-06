@@ -3241,23 +3241,44 @@ svg.fb-lit .fb-dot.target-now:not(.now-primary):not(.current) .dot-halo { stroke
 .analysis-plan article { border-left-color: var(--line-strong); }
 .line-note.chord { border-color: var(--line-strong); }
 .lc-triad { background: var(--muted); }
-/* Autopilot: a row on desktop, one button and a sheet on tablet and phone. */
-.ap-sheet-btn { display: none; }
+/* Autopilot (FR-92): one button at every size; its six options open above
+   it, each with a line saying what it does. The dock stays one row. */
+.ap-wrap { position: relative; flex: 0 0 auto; }
+.picking-transport .ap-sheet-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 16px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--panel2); color: var(--text); font-size: var(--fs-sec); font-weight: 600; white-space: nowrap; }
+.picking-transport .ap-sheet-btn b { color: var(--muted); font-weight: 600; }
+.picking-transport .ap-sheet-btn[aria-expanded="true"] { border-color: var(--line-strong); }
+.picking-transport .ap-group { display: none; }
+.picking-transport .ap-group .ap-label { display: none; }
+.picking-transport .ap-group.open { display: flex; flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 2px; position: absolute; right: 0; bottom: calc(100% + 10px); z-index: 3; width: 360px; padding: 8px; overflow: visible; border: 1px solid var(--line-strong); border-radius: var(--r-lg); background: var(--panel); box-shadow: 0 12px 28px rgba(0, 0, 0, 0.5); -webkit-mask-image: none; mask-image: none; }
+.picking-transport .ap-group.open .ap-tog { display: grid; flex: 0 0 auto; grid-template-columns: 14px 1fr; column-gap: 10px; align-items: center; justify-content: start; min-height: 52px; padding: 6px 12px; border-radius: var(--r-sm); background: transparent; color: var(--text); font-size: 16px; text-align: left; white-space: normal; }
+.picking-transport .ap-group.open .ap-tog::after { content: attr(title); grid-column: 2; color: var(--muted); font-size: var(--fs-label); font-weight: 400; line-height: 1.35; }
+.picking-transport .ap-group.open .ap-tog i { width: 14px; height: 14px; border: 1px solid var(--line-strong); background: transparent; }
+.picking-transport .ap-group.open .ap-tog.active { background: var(--panel2); color: var(--text); }
+.picking-transport .ap-group.open .ap-tog.active i { background: var(--text); border-color: var(--text); }
 @media (max-width: 900px) {
   .picking-transport { position: sticky; }
-  .picking-transport .ap-sheet-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; order: 5; flex: 1 1 45%; min-width: 0; min-height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--panel2); color: var(--text); font-size: var(--fs-sec); font-weight: 600; white-space: nowrap; }
-  .picking-transport .ap-sheet-btn b { color: var(--muted); font-weight: 600; }
-  .picking-transport .ap-sheet-btn[aria-expanded="true"] { border-color: var(--line-strong); background: var(--panel2); }
-  .picking-transport .ap-group { display: none; }
-  .picking-transport .ap-group.open { display: flex; flex-direction: column; align-items: stretch; gap: 2px; position: absolute; left: 8px; right: 8px; bottom: calc(100% + 8px); z-index: 3; padding: 8px; overflow: visible; border: 1px solid var(--line-strong); border-radius: var(--r-lg); background: var(--panel); box-shadow: 0 12px 28px rgba(0, 0, 0, 0.5); -webkit-mask-image: none; mask-image: none; }
-  .picking-transport .ap-group.open .ap-tog { display: grid; grid-template-columns: 14px 1fr; column-gap: 10px; align-items: center; justify-content: start; min-height: 52px; padding: 6px 12px; border-radius: var(--r-sm); background: transparent; color: var(--text); font-size: 16px; text-align: left; white-space: normal; }
-  .picking-transport .ap-group.open .ap-tog::after { content: attr(title); grid-column: 2; color: var(--muted); font-size: var(--fs-label); font-weight: 400; line-height: 1.35; }
-  .picking-transport .ap-group.open .ap-tog i { width: 14px; height: 14px; border: 1px solid var(--line-strong); background: transparent; }
-  .picking-transport .ap-group.open .ap-tog.active { background: var(--panel2); color: var(--text); }
-  .picking-transport .ap-group.open .ap-tog.active i { background: var(--text); border-color: var(--text); }
+  .ap-wrap { position: static; order: 5; flex: 1 1 45%; min-width: 0; }
+  .picking-transport .ap-sheet-btn { width: 100%; padding: 0 14px; }
+  .picking-transport .ap-group.open { left: 8px; right: 8px; width: auto; bottom: calc(100% + 8px); }
+}
+/* The dock between phone and wide desktop (iPad, small laptops): one row,
+   nothing clipped. The ladder picture goes first, then its caption. */
+@media (min-width: 901px) {
+  .transport-bar.picking-transport { justify-content: flex-start; gap: 12px; }
+  .picking-transport .transport-sub .seg { display: flex; }
+  .picking-transport .transport-sub .seg button { flex: 0 0 auto; padding: 0 12px; white-space: nowrap; }
+  .picking-transport .ap-ladder { flex: 0 1 auto; min-width: 0; overflow: hidden; }
+}
+@media (min-width: 901px) and (max-width: 1560px) { .picking-transport .ap-ladder small { display: none; } }
+@media (min-width: 901px) and (max-width: 1420px) { .picking-transport .ap-ladder { display: none; } }
+@media (min-width: 901px) and (max-width: 1240px) {
+  .picking-transport .deck-start { min-width: 112px; padding: 0 16px; }
+  .transport-bar.picking-transport .picking-tempo { flex: 1 1 130px; min-width: 130px; }
+  .picking-transport .transport-sub .seg button { padding: 0 9px; }
+  .picking-transport .ap-dots { display: none; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  @media (max-width: 900px) { .picking-transport .ap-group.open { animation: ap-sheet-in 180ms cubic-bezier(0.16, 1, 0.3, 1); } }
+  .picking-transport .ap-group.open { animation: ap-sheet-in 180ms cubic-bezier(0.16, 1, 0.3, 1); }
 }
 @keyframes ap-sheet-in { from { opacity: 0; transform: translateY(8px); } }
 /* Drill notes under the tab: no kicker, no red outside "now". */
@@ -3306,4 +3327,52 @@ svg.fb-lit .fb-dot.target-now:not(.now-primary):not(.current) .dot-halo { stroke
   .ptake-keep, .ptake-save, .ptake-delete { grid-row: 2; }
   .ptake-save { grid-column: 2; justify-self: start; }
   .ptake-delete { grid-column: 2; justify-self: end; }
+}
+
+/* Accessibility pass (FR-92): small text that sat under 4.5:1, and tap
+   targets on touch screens. */
+.song-tablist { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; }
+.matrix-cell.role-derived > button strong, .matrix-cell.role-derived > button em, .matrix-cell.role-derived > button small { color: var(--text); }
+.song-bar.held .song-slashes { color: var(--text); }
+.roadmap-chord.now > strong { color: var(--terracotta-bright); }
+.journey-step.anchor.active em { color: var(--text); }
+.fretboard-wrap:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+@media (pointer: coarse) {
+  .nav-group-items button, .nav-list > button[data-nav], .nav-today { min-height: 44px; }
+  .topbar .chip, .topbar .ctx-btn { height: 44px; }
+  .topbar select, #tuningSel { min-height: 40px; }
+  .drawer-group > label, .groove-toggles > label, .gym-row > label { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+  [data-matrix-prog], .matrix-route-row button, .chord-map-actions button, .roadmap-keys button.mini, .lesson-head nav button { min-height: 44px; }
+  .today-plan button.mini { min-width: 48px; }
+  .today-more > summary, .deck-advanced > summary, .cycle-setup > summary, .matrix-htp > summary, .pscore-key-wrap > summary, .picking-evidence > summary { min-height: 44px; align-content: center; }
+  .tk-tools button { min-height: 44px; padding-inline: 14px; }
+  .tk-arrival { min-height: 36px; padding-inline: 4px; }
+  .picking-runner-grid select { min-height: 44px; }
+  .drawer-close { min-width: 44px; min-height: 44px; }
+  .picking-setup select, .picking-setup input[type="number"], #pickingBpmNum { min-height: 44px; }
+  .picking-transport .ap-score button, .picking-transport .transport-sub .seg button { min-height: 44px; }
+  input[type="range"] { min-height: 32px; }
+  .solo-hear-lean, .solo-open-route, .today-card .mini, .mini { min-height: 44px; }
+}
+
+/* ---- iPad widths (FR-92): the top bar stays inside the screen ---- */
+/* The right-hand group never shrinks under its buttons; the chip row gives way and scrolls. */
+@media (min-width: 901px) {
+  .top-right { flex: 0 0 auto; min-width: max-content; }
+  .ctx-chips::-webkit-scrollbar { display: none; }
+}
+@media (min-width: 901px) and (max-width: 1280px) {
+  .topbar { gap: 10px; padding-inline: 16px; }
+  .chip small, .top-instrument label { display: none; }
+  .ctx-chips { gap: 6px; }
+  .ctx-chips .chip { padding-inline: 11px; }
+  .top-instrument select { field-sizing: content; max-width: 190px; }
+  #profileApp .player-summary { display: none; }
+}
+/* Portrait iPad dock: the slider takes the room, the number keeps a fixed box. */
+@media (min-width: 521px) and (max-width: 900px) {
+  .picking-transport .picking-tempo > span { flex: 1 1 auto; min-width: 0; }
+  .picking-transport .picking-tempo #pickingBpmNum { flex: 0 0 76px; width: 76px; }
+  .picking-transport .ap-wrap { flex: 0 1 240px; margin-left: auto; }
+  .picking-transport .transport-sub .seg > button { white-space: nowrap; }
 }

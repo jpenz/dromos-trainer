@@ -1098,9 +1098,11 @@
           <span>${escapeHtml(song.feel || "")}</span><span>${SL.barCount(song)} bars</span>${fitChip}
         </div>
       </header>
-      <div class="song-tabs" role="tablist">
-        <button role="tab" data-song-tab="chart" aria-selected="${tab === "chart"}" class="${tab === "chart" ? "active" : ""}">Chart</button>
-        ${hasLyrics ? `<button role="tab" data-song-tab="lyrics" aria-selected="${tab === "lyrics"}" class="${tab === "lyrics" ? "active" : ""}">Lyrics</button>` : ""}
+      <div class="song-tabs">
+        <div class="song-tablist" role="tablist" aria-label="Song view">
+          <button role="tab" data-song-tab="chart" aria-selected="${tab === "chart"}" class="${tab === "chart" ? "active" : ""}">Chart</button>
+          ${hasLyrics ? `<button role="tab" data-song-tab="lyrics" aria-selected="${tab === "lyrics"}" class="${tab === "lyrics" ? "active" : ""}">Lyrics</button>` : ""}
+        </div>
         <span class="song-actions">
           <button data-song-analyze>Analyze these changes</button>
           <button data-song-solo${best ? ` title="Opens the Solo map in this chart's home key and the dromos that names the most of its chords."` : ""}>Solo in ${escapeHtml(song.home)}${best ? " " + escapeHtml(best.name) : ""}</button>
@@ -8574,8 +8576,37 @@
     state.picking.playing = false; state.picking.pathIndex = null; state.picking.runIndex = null; state.picking.activeSegment = null;
     AU.stopAll(); setPlayingUI(false);
   }
+  // Keep the screen on while something plays: with an instrument in both
+  // hands nobody can tap the glass to stop it dimming. Inside the iPad app
+  // the native shell holds the screen; in a browser the Wake Lock does.
+  const nativeShell = (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.dromos) || null;
+  function tellNative(message) {
+    if (!nativeShell) return false;
+    try { nativeShell.postMessage(message); return true; } catch (error) { return false; }
+  }
+  let wakeLock = null, wakeWanted = false;
+  async function keepAwake(on) {
+    wakeWanted = !!on;
+    if (tellNative({ type: "keepAwake", on: wakeWanted })) return;
+    try {
+      if (wakeWanted && !wakeLock && navigator.wakeLock && document.visibilityState === "visible") {
+        const lock = await navigator.wakeLock.request("screen");
+        lock.addEventListener("release", () => { if (wakeLock === lock) wakeLock = null; });
+        wakeLock = lock;
+        if (!wakeWanted) { wakeLock = null; lock.release(); }
+      } else if (!wakeWanted && wakeLock) {
+        const lock = wakeLock;
+        wakeLock = null;
+        await lock.release();
+      }
+    } catch (error) { wakeLock = null; }
+  }
+  // The browser drops the lock when the tab is hidden; take it back on return.
+  document.addEventListener("visibilitychange", () => { if (wakeWanted && document.visibilityState === "visible") keepAwake(true); });
+
   function setPlayingUI(p, label) {
     bankPracticeTime(p);
+    keepAwake(p);
     const text = label || (p ? "⏸ Pause" : "▶ Play");
     const b = $("btnPlay");
     b.textContent = text;
@@ -8663,6 +8694,9 @@
       // A rapid second switch aborts the running transition - expected, and
       // the DOM swap still happens; swallow the abort so it never logs.
       const transition = document.startViewTransition(() => applyView(v));
+      // A rotation or resize mid-change aborts the animation, never the view.
+      transition.ready.catch(() => {});
+      transition.updateCallbackDone.catch(() => {});
       transition.finished.catch(() => {});
       return;
     }

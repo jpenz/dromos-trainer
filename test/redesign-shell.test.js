@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
@@ -354,4 +354,18 @@ test("Triads to changes: the path from the triads of the dromos to a line with n
   assert.match(app, /const backing = onSpeakers \? null : pickingBackingMode\(\);/, "no backing chords while the microphone scores on speakers");
   assert.match(app, /return \(Math\.max\(1, state\.picking\.loopCount \|\| 1\) - 1\) % 2 === 0 \? " · chords" : " · line alone";/, "the Stop button says whether this loop has the chords");
   assert.match(lab, /\{ id: "middle", label: "Next three down", minCourses: 4 \}/, "a string set the tuning lacks is not offered");
+});
+
+test("the screen stays on while a drill plays, and the app has its own icons", () => {
+  const app = readFileSync(path.join(root, "js/app.js"), "utf8");
+  const html = readFileSync(path.join(root, "index.html"), "utf8");
+  const manifest = JSON.parse(readFileSync(path.join(root, "manifest.webmanifest"), "utf8"));
+  assert.match(app, /function setPlayingUI\(p, label\) \{\n    bankPracticeTime\(p\);\n    keepAwake\(p\);/, "starting and stopping playback takes and releases the screen lock");
+  assert.match(app, /navigator\.wakeLock\.request\("screen"\)/, "the browser lock is the screen lock");
+  assert.match(app, /if \(wakeWanted && document\.visibilityState === "visible"\) keepAwake\(true\);/, "the lock comes back when the tab does");
+  assert.match(app, /if \(tellNative\(\{ type: "keepAwake", on: wakeWanted \}\)\) return;/, "inside the iPad app the native shell holds the screen");
+  assert.match(html, /<link rel="apple-touch-icon" href="assets\/icons\/apple-touch-icon\.png" \/>/, "the home screen gets a real icon");
+  assert.equal(manifest.background_color, "#16110d", "the launch screen is the ink ground");
+  manifest.icons.forEach((icon) => assert.ok(existsSync(path.join(root, icon.src)), `${icon.src} exists`));
+  assert.ok(manifest.icons.some((icon) => icon.purpose === "maskable"), "one icon is maskable");
 });
