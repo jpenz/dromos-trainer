@@ -79,6 +79,7 @@
     labelMode: "interval",
     ghosts: false,
     lefty: false,
+    pedal: (() => { try { return localStorage.getItem("dromos-pedal") === "1"; } catch (error) { return false; } })(),
     position: null,
     bpm: 84,
     metronome: false,
@@ -273,6 +274,7 @@
     if ($("tonicSel")) $("tonicSel").value = state.tonic;
     if ($("tglLabel")) $("tglLabel").checked = state.labelMode === "note";
     if ($("tglLefty")) $("tglLefty").checked = state.lefty;
+    if ($("tglPedal")) $("tglPedal").checked = state.pedal;
     if ($("tglLoop")) $("tglLoop").checked = state.loop;
     if ($("tglHoldI")) $("tglHoldI").checked = state.holdI;
     if ($("tglGhost")) $("tglGhost").checked = state.ghosts;
@@ -3802,6 +3804,28 @@
     return pickingTraversalNodes();
   }
 
+  // Even counts (FR-94): the dromos in position with two or four notes on
+  // every course, from the top course down and back up. Three notes on a
+  // course become four by turning back one step; one note is played twice.
+  function pickingEvenCountNodes(context) {
+    const box = P.buildPath(context.tonic, pickingModeId(context), {
+      layout: "box", position: context.position, startDegree: 1, startString: 0, firstStroke: "down", updown: false
+    });
+    const byCourse = {};
+    (box ? box.nodes : []).forEach((node) => { (byCourse[node.stringIndex] = byCourse[node.stringIndex] || []).push(node); });
+    const courses = Object.keys(byCourse).map(Number).sort((a, b) => a - b);
+    if (courses.length < 2) return [];
+    const group = (course, descending) => {
+      const notes = byCourse[course].slice().sort((a, b) => a.midi - b.midi);
+      let line = notes.length >= 4 ? notes.slice(0, 4) : notes.length === 3 ? [notes[0], notes[1], notes[2], notes[1]] : notes.length === 2 ? notes : [notes[0], notes[0]];
+      if (descending) line = notes.length >= 4 ? notes.slice(-4).reverse() : notes.length === 3 ? [notes[2], notes[1], notes[0], notes[1]] : notes.length === 2 ? [notes[1], notes[0]] : line;
+      return line.map((node, index) => Object.assign({}, node, { evenCount: line.length, courseStart: index === 0 }));
+    };
+    const down = courses.slice().reverse().map((course) => group(course, true));
+    const up = courses.map((course) => group(course, false));
+    return down.concat(up).flat();
+  }
+
   function pickingCrossingCellNodes(context) {
     // A two-course cell from the in-position box road: up to three notes on
     // one course, up to two on the course above it - the flip material.
@@ -4461,7 +4485,7 @@
     if (exercise.sequence === "roll") return { nodes: pickingRollBars(context), current: null, next: null };
     if (exercise.sequence === "dyadTremolo") return { nodes: pickingDyadNodes(context), current: null, next: null };
     if (exercise.sequence === "equator") return { nodes: pickingEquatorPool(context), current: null, next: null };
-    if (exercise.sequence === "crossBakeoff") return { nodes: pickingCrossingCellNodes(context), current: null, next: null };
+    if (exercise.sequence === "crossBakeoff") return { nodes: state.picking.variant === "even" ? pickingEvenCountNodes(context) : pickingCrossingCellNodes(context), current: null, next: null };
     if (exercise.sequence === "depthLadder") return { nodes: pickingOpenCourseNodes().slice(-1), current: null, next: null };
     if (exercise.sequence === "seam") return { nodes: pickingSeamNodes(context), current: null, next: null };
     if (exercise.sequence === "courseLine") return { nodes: pickingCourseLineNodes(context), current: null, next: null };
@@ -8636,6 +8660,47 @@
       el.classList.add(strong ? "on-pulse-strong" : "on-pulse");
     });
   }
+  // ---- Foot pedal (FR-93) ----
+  // A page-turner pedal is a two-key keyboard. On Picking, with the setting
+  // on: right pedal starts the drill, then marks each loop clean; left pedal
+  // marks a loop missed; holding either pedal stops. The tap is read on
+  // release, so a hold never scores a loop on its way to Stop.
+  const PEDAL_KEYS = { PageDown: "right", ArrowDown: "right", PageUp: "left", ArrowUp: "left" };
+  const PEDAL_HOLD_MS = 650;
+  let pedalDown = null;
+  function pedalSide(event) {
+    if (!state.pedal || state.view !== "picking" || event.metaKey || event.ctrlKey || event.altKey) return "";
+    const target = event.target;
+    if (target && (target.tagName === "TEXTAREA" || target.tagName === "SELECT" || (target.tagName === "INPUT" && /^(text|number|search)$/.test(target.type)))) return "";
+    return PEDAL_KEYS[event.code] || "";
+  }
+  function pedalKeyDown(event) {
+    const side = pedalSide(event);
+    if (!side) return false;
+    event.preventDefault();
+    if (event.repeat || pedalDown) return true;
+    if (!state.picking.playing) {
+      // Start on the press itself: it is the gesture that lets audio begin.
+      pedalDown = { side, used: true, timer: 0 };
+      if (side === "right") readyPracticeAudio(pickingReferenceVoice()).then((ready) => { if (ready && !state.picking.playing) togglePlay(); });
+      return true;
+    }
+    pedalDown = { side, used: false, timer: setTimeout(() => {
+      if (!pedalDown) return;
+      pedalDown.used = true;
+      if (state.picking.playing) { stopPlay(); renderPickingLab(); }
+    }, PEDAL_HOLD_MS) };
+    return true;
+  }
+  function pedalKeyUp(event) {
+    if (!pedalDown || PEDAL_KEYS[event.code] !== pedalDown.side) return;
+    const press = pedalDown;
+    pedalDown = null;
+    clearTimeout(press.timer);
+    if (press.used || !state.picking.playing) return;
+    press.side === "right" ? logPickingPass() : missPickingPass();
+  }
+
   function togglePlay() {
     if (state.view === "picking") { state.picking.playing ? (stopPlay(), renderPickingLab()) : playPickingExercise(); return; }
     AU.isPlaying() || playbackLoading ? stopPlay() : startPlay();
@@ -9093,6 +9158,10 @@
     $("tglLabel").onchange = (e) => { state.labelMode = e.target.checked ? "note" : "interval"; persistPreferences(); rerender(); };
     $("tglGhost").onchange = (e) => { state.ghosts = e.target.checked; persistPreferences(); rerender(); };
     $("tglLefty").onchange = (e) => { state.lefty = e.target.checked; persistPreferences(); rerender(); };
+    $("tglPedal").onchange = (e) => {
+      state.pedal = e.target.checked;
+      try { localStorage.setItem("dromos-pedal", state.pedal ? "1" : "0"); } catch (error) { /* storage unavailable */ }
+    };
     $("tglScale").onchange = (e) => { state.scaleOverlay = e.target.checked; persistPreferences(); rerender(); };
     $("tglMetro").onchange = (e) => { state.metronome = e.target.checked; AU.setMetronome(state.metronome); persistPreferences(); };
     $("tglLoop").onchange = (e) => { state.loop = e.target.checked; persistPreferences(); rerender(); };
@@ -9336,7 +9405,9 @@
     syncNavMode();
     if (compactNav.addEventListener) compactNav.addEventListener("change", () => { closeGroups(); syncNavMode(); });
     document.addEventListener("click", (event) => { if (!event.target.closest(".nav-group")) closeGroups(); });
+    document.addEventListener("keyup", pedalKeyUp);
     document.addEventListener("keydown", async (e) => {
+      if (pedalKeyDown(e)) return;
       if (e.target.tagName === "INPUT" || e.target.tagName === "SELECT" || e.target.tagName === "TEXTAREA") return;
       // A page that declares no transport must not swallow the keys either:
       // Space stays with the focused button and the arrows keep scrolling.
