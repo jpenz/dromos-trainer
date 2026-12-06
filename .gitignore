@@ -10,3 +10,8 @@ node_modules/
 .kombai/
 .vercel
 .claude/
+
+# Xcode
+ios/**/xcuserdata/
+ios/build/
+ios/DerivedData/
