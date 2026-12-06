@@ -5524,6 +5524,8 @@
       $(id).setAttribute("aria-pressed", String(on));
       $(id).classList.toggle("active", on);
     });
+    const apOn = [ap.tempo, ap.two, ap.fade, ap.mix, ap.mic].filter(Boolean).length;
+    if ($("apSheetCount")) $("apSheetCount").textContent = apOn ? `${apOn} on` : "off";
     $("stage").classList.toggle("eyes-closed", state.view === "picking" && level === "eyes");
     const ladder = pickingLadder();
     const steps = [];
@@ -6146,7 +6148,9 @@
         <button id="btnPickingMotionStart" class="deck-start picking-motion-start" type="button">${escapeHtml(startLabel)}</button>
       </div>${roadStrip}${travel}
       <div class="ptab-host"></div>
-      <p class="pscore-key">${comp ? "The neck shows this bar's chord shape and the next one." : "<b>Neck:</b> the number in each dot is the finger (0 = open). The shaded box is where the hand sits; a dashed box is where it moves next. <i class=\"key-lower\">Blue</i> = lower half of the scale, <i class=\"key-upper\">green</i> = upper half, <i class=\"key-tonic\">pearl</i> = tonic, <i class=\"key-flavour\">ring</i> = a note that identifies this dromos."} <b>Strip:</b> pick stroke, fret on its ${pickingCourseWord()}, finger, note, count. <b>⇢7</b> = move the hand so finger 1 sits at fret 7. Tap any note to hear it.</p>${seam}`;
+      <details class="pscore-key-wrap"${state.picking.keyOpen ? " open" : ""}><summary>Key to the neck and tab</summary><p class="pscore-key">${comp ? "The neck shows this bar's chord shape and the next one." : "<b>Neck:</b> the number in each dot is the finger (0 = open). The shaded box is where the hand sits; a dashed box is where it moves next. <i class=\"key-lower\">Blue</i> = lower half of the scale, <i class=\"key-upper\">green</i> = upper half, <i class=\"key-tonic\">pearl</i> = tonic, <i class=\"key-flavour\">ring</i> = a note that identifies this dromos."} <b>Strip:</b> pick stroke, fret on its ${pickingCourseWord()}, finger, note, count. <b>⇢7</b> = move the hand so finger 1 sits at fret 7. Tap any note to hear it.</p></details>${seam}`;
+    const keyWrap = host.querySelector(".pscore-key-wrap");
+    if (keyWrap) keyWrap.addEventListener("toggle", () => { state.picking.keyOpen = keyWrap.open; });
     PV.updateTab(host.querySelector(".ptab-host"), view, currentIndex);
     pickingSetReadout(view, currentIndex);
     pickingSetRoad(session, currentIndex);
@@ -8820,6 +8824,15 @@
     $("apFade").onclick = () => { state.picking.autopilot.fade = !state.picking.autopilot.fade; state.picking.fadePasses = 0; saveAutopilot(); renderPickingLab(); };
     $("apMix").onclick = () => { stopPlay(); state.picking.autopilot.mix = !state.picking.autopilot.mix; saveAutopilot(); renderPickingLab(); };
     $("apMic").onclick = () => setMicScoring(!state.picking.autopilot.mic);
+    // Phone and tablet: the Autopilot options open as a sheet above the dock.
+    const apSheet = (open) => { $("apGroup").classList.toggle("open", open); $("apSheetBtn").setAttribute("aria-expanded", String(open)); };
+    $("apSheetBtn").onclick = () => apSheet(!$("apGroup").classList.contains("open"));
+    document.addEventListener("pointerdown", (event) => {
+      if ($("apGroup").classList.contains("open") && !event.target.closest("#apGroup, #apSheetBtn")) apSheet(false);
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && $("apGroup").classList.contains("open")) { apSheet(false); $("apSheetBtn").focus(); }
+    });
     $("btnPickingTempoUp").onclick = raisePickingTempo;
     $("btnPickingMiss").onclick = missPickingPass;
 

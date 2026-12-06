@@ -282,10 +282,9 @@ The system is flat and tonal. Depth comes from five ink steps (ground, rail, rai
 
 ### Shadow Vocabulary
 - **Sheet lift** (`box-shadow: 0 12px 28px rgba(0, 0, 0, 0.5)`): the phone tool sheet that opens from the bottom bar.
-- **Transport lift** (`box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45)`): the round-ended Play in the transport bar.
 
 ### Named Rules
-**The Flat Ink Rule.** Panels, cards and the neck carry no shadow. A shadow appears only on something that floats over the page: the phone sheet, the transport.
+**The Flat Ink Rule.** Panels, cards and the neck carry no shadow. A shadow appears only on something that floats over the page: the phone tool sheet and the Autopilot sheet.
 
 ## Shapes
 
@@ -295,14 +294,15 @@ Corners are gently rounded and consistent: 8px for rows, fields and rail entries
 
 ### Buttons
 Tactile and few: one red per tool, the rest are drawn in ink.
-- **Shape:** gently rounded rectangle (12px) for the dock's Start; Solo's transport Play is a full pill.
+- **Shape:** gently rounded rectangle (12px) for every primary: the dock's Start and the transport's Play share one shape and carry no shadow.
 - **Primary:** Cinnabar fill, On Cinnabar text, Commissioner 700, 46px tall in the dock (44px on phone), with a drawn play icon leading the label.
 - **Hover / Focus:** hover deepens to Pressed Cinnabar; focus is a 2px parchment outline offset 2px.
 - **Secondary:** transparent with a 1px hairline, parchment text, pill; hover fills with High Panel Ink. Check buttons in Ear and Melody are secondary so the tool keeps one cinnabar fill.
 
 ### Chips
 - **Context chips:** High Panel Ink pill, 38px, a small uppercase field label (On, Key, Dromos, Rhythm) in faint parchment beside the value in parchment 600.
-- **Option pills:** transparent pill with hairline and faint text; on, they become a parchment pill with ink text. Autopilot toggles follow the same parchment-on-ink selection.
+- **Option pills:** transparent pill with hairline and faint text; on, they become a parchment pill with ink text. Autopilot toggles follow the same parchment-on-ink selection on desktop; at 900px and below they fold into one Autopilot button that opens a sheet above the dock, one 52px row per option with a one-line description.
+- **Key pill:** the key to the neck and tab is a closed disclosure pill under the tab strip; no explanation paragraph sits open on the page.
 
 ### Segmented Controls
 - **Style:** Panel Ink track (10px, 3px inset), segments 7px; the active segment is a parchment fill with ink text (Guided plan, Phrase workbench, Rhythm comp; quarters, 8ths, triplets).
