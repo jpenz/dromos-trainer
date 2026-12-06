@@ -458,6 +458,13 @@
       boundary: "Linked interview only: Dromos does not download, transcribe, restream or imply endorsement; the drills are built from the dromos, and the notes Billy plays in the video are not in them."
     },
     {
+      id: "mayer-dead-practice", rank: 2, authority: "YouTube · professional player's own live practice stream (fan upload, guitar import)",
+      name: "John Mayer · Practicing Dead and Company Songs on the Guitar",
+      href: "https://www.youtube.com/watch?v=3UQqVHrkpxM",
+      supports: ["lead lines that suggest the chords without the chords under them", "each chord of a song in several places and inversions up the neck", "staying in one spot and weaving between two chords", "the changes on one string", "moving the pentatonic with the chord, and the notes two chords share", "wide leaps and a quick turn back against lines that only step", "not being too literal about the changes"],
+      boundary: "Linked video only: Dromos does not restream it or imply endorsement. It is a fan copy of his live stream and may be taken down. The drills are built from the dromos and the progression; the notes he plays are not in them."
+    },
+    {
       id: "brom-escanaba", rank: 2, authority: "YouTube lesson · cover transcription (B-RoM, not Billy's own tab)",
       name: "B-RoM · How to play Escanaba (Billy Strings), lesson with tab",
       href: "https://www.youtube.com/watch?v=gRTh_N8jG40",
@@ -606,8 +613,8 @@
     }
   ];
 
-  // Ten categories in practical order (FR-79): stroke, pulse, sync, scales,
-  // crossing, arpeggios, speed, tremolo, comp, phrasing. Each drill sits in
+  // Eleven categories in practical order (FR-79, FR-91): stroke, pulse, sync, scales,
+  // crossing, arpeggios, triads to changes, speed, tremolo, comp, phrasing. Each drill sits in
   // exactly one; the Guided plan walks them top to bottom.
   const MASTERY_PHASES = [
     {
@@ -642,30 +649,36 @@
     },
     {
       id: "arpeggios", step: 6, label: "Triads and four-note arpeggios", short: "the chords inside the dromos",
-      answer: "Every degree of the dromos carries a chord. Play the triads and the four-note arpeggios in order up the neck, then one chord through its inversions, pick through the chords, walk the chord tones through the changes without a leap, and set tension against home.",
+      answer: "Every degree of the dromos carries a chord. Play the triads and the four-note arpeggios in order up the neck, then one chord through its inversions and its spread shapes, pick through the chords, and set tension against home.",
       gate: "Self-scored: triads and four-note arpeggios up and back in each of the five dromoi, naming every chord, and the arpeggio circuit through the band keys at one steady tempo.",
-      exerciseIds: ["diatonic-triads", "spread-triad-ladder", "spread-diatonic", "spread-chain-etude", "spread-progression-route", "spread-approach-tones", "spread-colour-triads", "wrap-the-change", "same-lick-next-chord", "arrive-early", "ninth-arpeggios", "triad-ladder", "diatonic-arps", "chord-picking", "pair-triads-ddu", "changes-etude", "tension-home", "arpeggio-arrival", "arp-chunks", "band-key-arpeggio-circuit", "meter-roll"]
+      exerciseIds: ["diatonic-triads", "spread-triad-ladder", "spread-diatonic", "spread-chain-etude", "spread-progression-route", "spread-approach-tones", "spread-colour-triads", "ninth-arpeggios", "triad-ladder", "diatonic-arps", "chord-picking", "pair-triads-ddu", "tension-home", "arpeggio-arrival", "arp-chunks", "band-key-arpeggio-circuit", "meter-roll"]
     },
     {
-      id: "speed", step: 7, label: "Speed and glide", short: "speed under the blur rule",
+      id: "changes", step: 7, label: "Triads to changes", short: "one line that says the chords",
+      answer: "The triads of the dromos are the map. Play them in one position until every chord has a name, find each chord of the progression in three places, then stay in one spot and walk the chord tones through the changes: on one course, with five notes that move with the chord, with the same lick, a lean, an early arrival and a leap. Last, take the chords away and let the line say them.",
+      gate: "Self-scored: a recorded take of the line with no chords under it in which a listener can say where every chord changes.",
+      exerciseIds: ["triads-in-position", "chord-places", "changes-etude", "one-course-changes", "frame-moves", "same-lick-next-chord", "wrap-the-change", "arrive-early", "leap-the-change", "say-the-changes"]
+    },
+    {
+      id: "speed", step: 8, label: "Speed and glide", short: "speed under the blur rule",
       answer: "Speed comes only after time, sync, scales and crossing: a fixed-click density ladder, glide economy, bursts on known ground, then work at the edge, always stopping when notes start to smear.",
       gate: "Self-scored: a banked ceiling that holds three clean passes, and no tempo raised on a day the notes blur.",
       exerciseIds: ["mair-density-ladder", "triplet-drive", "triplet-grammar", "sextolet-glide", "double-time-cell", "six-note-cell", "spot-run-sprint", "double-pick-edge"]
     },
     {
-      id: "tremolo", step: 8, label: "Tremolo and dynamics", short: "tremolo is a choice",
+      id: "tremolo", step: 9, label: "Tremolo and dynamics", short: "tremolo is a choice",
       answer: "Even, counted alternate strokes first; then tremolo bursts, counted groupings, clean entries and exits, and tremolo on two courses with volume control.",
       gate: "Self-scored: a recorded tremolo entry shows no hiccup, its exit lands with the click, and the 3rds tremolo stays even on both courses.",
       exerciseIds: ["tremolo-ladder", "counted-tremolo-groupings", "tremolo-entry-exit", "double-stop-tremolo-thirds"]
     },
     {
-      id: "comp", step: 9, label: "Rhythm comp and tone", short: "the right hand keeps the dance",
+      id: "comp", step: 10, label: "Rhythm comp and tone", short: "the right hand keeps the dance",
       answer: "Bass, strum and chop patterns for each Greek rhythm, then the same phrase in different places and registers so the sound is a choice too.",
       gate: "Self-scored: three loops of the progression with every chord change on the downbeat, and one phrase played in two registers that sound deliberately different.",
       exerciseIds: ["rhythm-comp", "tactile-ab", "timbre-echo", "era-register-contrast"]
     },
     {
-      id: "phrasing", step: 10, label: "Phrasing, ornaments and key moves", short: "vocabulary under pressure",
+      id: "phrasing", step: 11, label: "Phrasing, ornaments and key moves", short: "vocabulary under pressure",
       answer: "The payoff layer: left-hand legato, ornaments, articulation cells, enclosures, passing-tone scales, phrase cells, skeleton and fill, the Hiotis close, sequences, chunks and pivots through the band keys, instant transposition, and the open workbench.",
       gate: "Self-scored exam in one sitting: a sequence ladder that keeps its rhythm, one instant transpose landed first time, and three clean pickup closes.",
       exerciseIds: ["pick-legato", "irish-treble", "articulation-cells", "enclosure-cells", "passing-tone-scale", "mode-phrase-cell", "skeleton-then-fill", "pickup-close", "skeleton-descent", "sequence-ladder", "chunk-builder", "ghammaz-pivot", "instant-transpose", "phrase-workbench"]
