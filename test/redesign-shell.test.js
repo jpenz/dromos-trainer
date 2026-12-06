@@ -369,3 +369,17 @@ test("the screen stays on while a drill plays, and the app has its own icons", (
   manifest.icons.forEach((icon) => assert.ok(existsSync(path.join(root, icon.src)), `${icon.src} exists`));
   assert.ok(manifest.icons.some((icon) => icon.purpose === "maskable"), "one icon is maskable");
 });
+
+test("the iPad shell and the web app agree on the bridge", () => {
+  const app = readFileSync(path.join(root, "js/app.js"), "utf8");
+  const shell = readFileSync(path.join(root, "ios/Dromos/WebShell.swift"), "utf8");
+  const spec = readFileSync(path.join(root, "ios/project.yml"), "utf8");
+  assert.match(app, /window\.webkit\.messageHandlers\.dromos/, "the page posts to the handler named dromos");
+  assert.match(shell, /userContentController\.add\(MessageRelay\(self\), name: "dromos"\)/, "the shell registers the handler named dromos");
+  assert.match(shell, /case "keepAwake":\n\s+UIApplication\.shared\.isIdleTimerDisabled = /, "keepAwake holds the screen on");
+  const host = /static let home = URL\(string: "https:\/\/([^/"]+)\/"\)!/.exec(shell);
+  assert.ok(host, "the shell names its home");
+  assert.ok(spec.includes(`- ${host[1]}`), "the home host is an app-bound domain, so the service worker runs in the shell");
+  assert.match(spec, /NSMicrophoneUsageDescription: \S/, "the microphone prompt says why");
+  assert.ok(existsSync(path.join(root, "ios/Dromos/Assets.xcassets/AppIcon.appiconset/icon-1024.png")), "the app icon is in the catalog");
+});
