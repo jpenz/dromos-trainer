@@ -35,10 +35,12 @@ test("authorised study starters and referenced methods remain clearly bounded", 
 
 test("bouzouki mastery keeps articulated ta-ka, tremolo, and source authority separate", () => {
   const { BouzoukiKnowledge, PickingLab } = loadCore();
-  assert.equal(BouzoukiKnowledge.MASTERY_PHASES.length, 10, "ten categories in practical order, stroke first, phrasing last");
+  assert.equal(BouzoukiKnowledge.MASTERY_PHASES.length, 11, "eleven categories in practical order, stroke first, phrasing last");
   assert.equal(BouzoukiKnowledge.MASTERY_PHASES.map((phase) => phase.id).join(" "),
-    "setup pulse sync scales crossing arpeggios speed tremolo comp phrasing", "practical order: stroke first, phrasing last");
-  assert.equal(PickingLab.EXERCISES.length, 81, "43 + 13 video-sourced + 4 traveling + scale roads + chord picking + 3 pair cells + 5 Marbin channel drills + 6 spread-triad drills + 5 Billy Strings drills");
+    "setup pulse sync scales crossing arpeggios changes speed tremolo comp phrasing", "practical order: stroke first, phrasing last");
+  assert.equal(PickingLab.EXERCISES.length, 87, "43 + 13 video-sourced + 4 traveling + scale roads + chord picking + 3 pair cells + 5 Marbin channel drills + 6 spread-triad drills + 5 Billy Strings drills + 6 triads-to-changes drills");
+  assert.equal(BouzoukiKnowledge.phaseForExercise("triads-in-position").id, "changes", "the triads of the dromos open the changes group");
+  assert.equal(BouzoukiKnowledge.MASTERY_PHASES.find((phase) => phase.id === "changes").exerciseIds.slice(-1)[0], "say-the-changes", "the group ends on the line with no chords under it");
   ["spread-triad-ladder", "spread-diatonic", "spread-chain-etude", "spread-progression-route", "spread-approach-tones", "spread-colour-triads"].forEach((id) =>
     assert.equal(PickingLab.byId(id).sequence, "spread", `${id} uses the spread-grip sequence`));
   assert.equal(PickingLab.byId("picked-dromos-line").articulation, "picked-line");
@@ -134,7 +136,7 @@ test("the band key cycle pivots on notes both keys own, and every exercise gener
   // All-course coverage is a real requirement, not a vibe.
   assert.ok(PickingLab.EXERCISES.filter((exercise) => exercise.allStrings).length >= 3,
     "at least three exercises must force coverage of every course");
-  // Ten categories, every exercise placed exactly once.
+  // Eleven categories, every exercise placed exactly once.
   const placed = BouzoukiKnowledge.MASTERY_PHASES.flatMap((phase) => phase.exerciseIds);
   assert.equal(new Set(placed).size, placed.length, "no exercise may sit in two stages");
   assert.equal(placed.length, PickingLab.EXERCISES.length, "every exercise must sit in exactly one stage");

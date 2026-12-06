@@ -339,3 +339,19 @@ test("Billy Strings drills: changes, chords and touch", () => {
   assert.match(app, /if \(ap\.two\) \{/, "Autopilot has a two-tempo mode");
   assert.match(modes, /m6: \{ offsets: \[0, 3, 7, 9\]/, "the laiko m6 tonic exists");
 });
+
+test("Triads to changes: the path from the triads of the dromos to a line with no chords under it", () => {
+  const app = readFileSync(path.join(root, "js/app.js"), "utf8");
+  const lab = readFileSync(path.join(root, "js/picking-lab.js"), "utf8");
+  const knowledge = readFileSync(path.join(root, "js/bouzouki-knowledge.js"), "utf8");
+  [["triads-in-position", "positionTriads"], ["chord-places", "chordPlaces"], ["one-course-changes", "oneCourseChanges"], ["frame-moves", "frameMoves"], ["leap-the-change", "leapChange"], ["say-the-changes", "sayChanges"]].forEach(([id, builder]) => {
+    assert.match(lab, new RegExp(`id: "${id}"[^\\n]*\\n[^\\n]*builder: "${builder}"`), `${id} ships with its builder`);
+    assert.match(app, new RegExp(`\\n    ${builder}: \\(context\\) => `), `${builder} is wired`);
+  });
+  assert.match(knowledge, /id: "changes", step: 7, label: "Triads to changes"/, "the path is its own group");
+  assert.match(knowledge, /id: "mayer-dead-practice", rank: 2, authority: "YouTube · professional player's own live practice stream \(fan upload, guitar import\)"/, "the stream is labelled as what it is");
+  assert.match(app, /if \(backing && node && node\.backChord && \(backing === "with" \|\| \(iteration \|\| 0\) % 2 === 0\)\) AU\.playChord\(/, "the chords sound under the line only on the loops the option names");
+  assert.match(app, /const backing = onSpeakers \? null : pickingBackingMode\(\);/, "no backing chords while the microphone scores on speakers");
+  assert.match(app, /return \(Math\.max\(1, state\.picking\.loopCount \|\| 1\) - 1\) % 2 === 0 \? " · chords" : " · line alone";/, "the Stop button says whether this loop has the chords");
+  assert.match(lab, /\{ id: "middle", label: "Next three down", minCourses: 4 \}/, "a string set the tuning lacks is not offered");
+});

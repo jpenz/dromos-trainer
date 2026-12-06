@@ -4421,7 +4421,13 @@
     arriveEarly: (context) => pickingEtudeNodes(context, { tones: "written", early: true }),
     sameLick: (context) => pickingSameLickNodes(context),
     ninthArps: (context) => pickingNinthArpNodes(context),
-    lightTouch: (context) => pickingLightTouchNodes(context)
+    lightTouch: (context) => pickingLightTouchNodes(context),
+    positionTriads: (context) => pickingPositionTriadNodes(context),
+    chordPlaces: (context) => pickingChordPlacesNodes(context),
+    oneCourseChanges: (context) => pickingOneCourseChangesNodes(context),
+    frameMoves: (context) => pickingFrameMovesNodes(context),
+    leapChange: (context) => pickingEtudeNodes(context, { tones: "triads", leap: state.picking.variant === "two" ? 2 : 1 }),
+    sayChanges: (context) => pickingSayChangesNodes(context)
   };
 
   function pickingBaseNodes(exercise, context) {
@@ -4830,9 +4836,14 @@
     const pulse = S.beatMap(S.byId(state.groove.styleId));
     const sub = Math.max(1, state.picking.subdivision || 2);
     const triadsOnly = opts.tones === "triads";
-    const toneSets = chords.map((chord) => pickingAreaTonesWide(chord, context, triadsOnly));
+    const toneSets = opts.toneSets ? chords.map((chord, at) => opts.toneSets(chord, at, chords)) : chords.map((chord) => pickingAreaTonesWide(chord, context, triadsOnly));
     const nodes = [];
     let current = null, direction = 1;
+    // options.leap: that many wide leaps in every bar, each followed by a
+    // turn back (John Mayer: non-linear jumps, then a quick U-turn).
+    const barSlots = pulse.length * sub;
+    const leapSlots = opts.leap === 2 ? [Math.floor(barSlots / 4), Math.floor(3 * barSlots / 4)] : opts.leap ? [Math.floor(barSlots / 2)] : [];
+    let leapCount = 0;
     const nearestIndex = (tones, from, avoidSame) => tones.map((tone, at) => ({ at, gap: Math.abs(tone.midi - from.midi), same: tone.midi === from.midi, ahead: Math.sign(tone.midi - from.midi) === direction }))
       .sort((left, right) => (avoidSame ? (left.same - right.same) : 0) || (left.gap - right.gap) || (right.ahead - left.ahead))[0].at;
     const stepFrom = (tones, index, dir) => {
@@ -4845,10 +4856,32 @@
       if (!tones.length) return;
       const nextChord = chords[(chordIndex + 1) % chords.length];
       const nextTones = toneSets[(chordIndex + 1) % chords.length];
-      let index = current ? nearestIndex(tones, current, true) : 0;
+      let index = current ? nearestIndex(tones, current, !opts.pivot)
+        : opts.startFret != null ? tones.reduce((best, tone, at) => Math.abs(tone.fret - opts.startFret) < Math.abs(tones[best].fret - opts.startFret) ? at : best, 0) : 0;
       const slots = barsFor(chord) * pulse.length * sub;
       let early = false;
       for (let slot = 0; slot < slots; slot++) {
+        let leaped = null, pivot = false;
+        if (leapSlots.length && slot > 0 && leapSlots.includes(slot % barSlots) && current && tones.length >= 4) {
+          // From the note just played, jump two or three chord tones (a sixth
+          // to an octave) and turn round: the next notes step back the other way.
+          const from = tones.reduce((best, tone, at) => Math.abs(tone.midi - current.midi) < Math.abs(tones[best].midi - current.midi) ? at : best, 0);
+          const size = leapCount++ % 2 ? 2 : 3;
+          const room = (dir) => dir > 0 ? tones.length - 1 - from : from;
+          let dir = direction;
+          if (room(dir) < size && room(-dir) > room(dir)) dir = -dir;
+          const target = Math.max(0, Math.min(tones.length - 1, from + dir * Math.min(size, room(dir))));
+          if (Math.abs(target - from) >= 2) { leaped = { from: current, dir }; index = target; direction = -dir; }
+        }
+        if (opts.pivot && slot === slots - 1 && nextTones.length && nextChord.symbol !== chord.symbol) {
+          // The last note before the change is one both chords own.
+          const shared = tones.map((tone, at) => ({ tone, at })).filter((item) => nextTones.some((other) => other.midi === item.tone.midi));
+          if (shared.length) {
+            const want = tones[index];
+            index = shared.sort((left, right) => Math.abs(left.tone.midi - want.midi) - Math.abs(right.tone.midi - want.midi))[0].at;
+            pivot = true;
+          }
+        }
         if (opts.lean && slot === slots - 4 && nextTones.length && slots >= 8) {
           // Try both turns; keep the one whose fourth note lands nearest the next chord.
           const ends = [1, -1].map((dir) => {
@@ -4866,10 +4899,16 @@
         const tone = tones[index];
         const arrival = slot === 0 && chordIndex >= 0;
         const role = pickingRoleLabel(tone.note.role);
-        nodes.push(Object.assign(pickingNode({ stringIndex: tone.stringIndex, fret: tone.fret }, Object.assign({}, tone.note, { roleLabel: role, colorGroup: early ? "target" : tone.note.role === "R" ? "root" : arrival && (opts.lean || opts.early) ? "third" : "scaledeg" })), {
+        const held = opts.pivot && tone.shared && nextChord.symbol !== chord.symbol;
+        const leapSpan = leaped ? Math.abs(tone.midi - leaped.from.midi) : 0;
+        nodes.push(Object.assign(pickingNode({ stringIndex: tone.stringIndex, fret: tone.fret }, Object.assign({}, tone.note, { roleLabel: role, colorGroup: early || leaped ? "target" : tone.note.role === "R" ? "root" : held ? "target" : arrival && (opts.lean || opts.early) ? "third" : "scaledeg" })), {
           roadIndex: chordIndex, roadShort: chord.symbol, roadLabel: `${chord.degreeLabel} ${chord.symbol}`, roadStart: slot === 0, chordStart: slot === 0, chordSymbol: chord.symbol,
-          cue: early && slot === slots - 2 ? `early: ${role} of ${nextChord.symbol} before the band gets there` : arrival && (opts.lean || opts.early) ? `land the ${role} of ${chord.symbol} on the one` : null,
-          cueShort: early && slot === slots - 2 ? "early" : null,
+          cue: early && slot === slots - 2 ? `early: ${role} of ${nextChord.symbol} before the band gets there`
+            : leaped ? `leap ${leaped.dir > 0 ? "up" : "down"} ${leapSpan >= 12 ? "an octave or more" : leapSpan >= 8 ? "a sixth" : "a fifth"} to the ${role}, then turn back`
+            : pivot ? `${tone.note.name} is in ${chord.symbol} and in ${nextChord.symbol}: stay on it through the change`
+            : opts.cueStart && slot === 0 ? opts.cueStart(chord, nextChord, chordIndex)
+            : arrival && (opts.lean || opts.early) ? `land the ${role} of ${chord.symbol} on the one` : null,
+          cueShort: early && slot === slots - 2 ? "early" : leaped ? "leap" : pivot ? "shared" : null,
           phrase: `${early ? nextChord.symbol : chord.symbol} · ${role}`
         }));
         current = tone;
@@ -4941,6 +4980,225 @@
       }
     });
     return nodes;
+  }
+
+  // ---- Triads to changes (FR-91) ----------------------------------------
+  // The path from the triads of the dromos to one line that says the chords
+  // (John Mayer practising Dead and Company songs: lead lines that suggest
+  // the chords without the chords under them).
+  const INTERVAL_ROLE = { 0: "R", 1: "b2", 2: "2", 3: "b3", 4: "3", 5: "4", 6: "b5", 7: "5", 8: "b6", 9: "6", 10: "b7", 11: "7" };
+  function pickingTriadNotes(chord) {
+    return [chord.notes.find((note) => note.role === "R"), chord.notes.find((note) => /3/.test(String(note.role))), chord.notes.find((note) => /5/.test(String(note.role)))].filter(Boolean);
+  }
+  function degreeNumeral(scale, degree, quality) {
+    const NUMERALS = ["I", "II", "III", "IV", "V", "VI", "VII"];
+    const accidental = String(scale[degree % 7].degree).replace(/[0-9]/g, "");
+    const lower = quality === "min" || quality === "dim";
+    return accidental + (lower ? NUMERALS[degree % 7].toLowerCase() : NUMERALS[degree % 7]) + (quality === "dim" ? "°" : quality === "aug" ? "+" : "");
+  }
+
+  // Triads of the dromos in one position: the hand stays, the chords climb.
+  // A triad on every note the hand can reach, low to high, then back.
+  function pickingPositionTriadNodes(context) {
+    const scale = M.scaleOf(context.tonic, pickingModeId(context));
+    const tones = pickingAreaTones({ notes: scale }, context, 1, false);
+    if (tones.length < 6) return [];
+    // Every note in the hand that has a triad above it is a root. The tour
+    // starts on the tonic chord: up to the top, down to the bottom, and back
+    // up to the chord below the tonic, so the loop comes home.
+    const last = tones.length - 5;
+    const tonicAt = Math.max(0, tones.findIndex((tone, at) => at <= last && tone.note.pc === scale[0].pc));
+    const tour = [];
+    for (let at = tonicAt; at <= last; at++) tour.push({ at, rising: true });
+    for (let at = last - 1; at >= (tonicAt === 0 ? 1 : 0); at--) tour.push({ at, rising: false });
+    for (let at = 1; at < tonicAt; at++) tour.push({ at, rising: true });
+    const variant = state.picking.variant || "climb";
+    const plan = tour.map((item, step) => ({ at: item.at, down: variant === "alternate" ? step % 2 === 1 : variant === "fall" ? item.rising : !item.rising }));
+    const nodes = [];
+    plan.forEach((item, planIndex) => {
+      const degree = scale.findIndex((note) => note.pc === tones[item.at].note.pc);
+      const triad = spreadDegreeTriad(scale, degree);
+      const numeral = degreeNumeral(scale, degree, triad.quality);
+      const cell = [0, 2, 4].map((skip, part) => ({ tone: tones[item.at + skip], part }));
+      (item.down ? cell.reverse() : cell).forEach((entry, step) => {
+        const info = triad.tones[entry.part];
+        nodes.push(Object.assign(pickingNode({ stringIndex: entry.tone.stringIndex, fret: entry.tone.fret }, Object.assign({}, entry.tone.note, { roleLabel: info.role, colorGroup: entry.part === 0 ? "root" : entry.part === 1 ? "third" : "fifth" })), {
+          roadIndex: planIndex, roadShort: triad.symbol, roadLabel: `${numeral} ${triad.symbol}`, roadStart: step === 0, chordStart: step === 0, chordSymbol: triad.symbol, numeral,
+          cue: step === 0 ? `${numeral} · ${triad.symbol}: say it as it starts` : null,
+          phrase: `${numeral} · ${triad.symbol} · ${item.down ? "down" : "up"}`
+        }));
+      });
+    });
+    return nodes;
+  }
+
+  // Each chord of the progression in three places up the neck: the three
+  // lowest closed shapes on one string set, arpeggiated. The next chord
+  // starts where the hand already is.
+  function pickingChordPlacesNodes(context) {
+    const modeId = pickingModeId(context);
+    const scale = M.scaleOf(context.tonic, modeId);
+    const nameOf = (pc) => { const hit = scale.find((note) => note.pc === pc); return hit ? hit.name : M.simplify(M.nameFor(0, pc)); };
+    const { chords } = M.buildProgression(context.tonic, modeId, state.progId);
+    const open = window.Tuning.open();
+    const lowString = state.picking.variant === "middle" ? Math.max(0, open.length - 4) : open.length - 3;
+    const nodes = [];
+    let rising = true;
+    chords.forEach((chord, chordIndex) => {
+      const triadId = TR.TRIAD_OF[chord.quality] || "maj";
+      const places = TR.allShapes(chord.rootPc, triadId, nameOf)
+        .filter((shape) => shape.stringSet[0] === lowString && shape.placements.every((placement) => placement.fret <= 15))
+        .sort((left, right) => left.placements[0].midi - right.placements[0].midi).slice(0, 3);
+      if (places.length < 2) return;
+      (rising ? places : places.slice().reverse()).forEach((shape, placeIndex) => {
+        const tones = rising ? shape.placements : shape.placements.slice().reverse();
+        tones.forEach((placement, step) => {
+          const role = pickingRoleLabel(placement.note.role === "R" ? "1" : placement.note.role);
+          nodes.push(Object.assign(pickingNode(placement, Object.assign({}, placement.note, { roleLabel: role, colorGroup: placement.note.role === "R" ? "root" : /3/.test(String(placement.note.role)) ? "third" : "fifth" })), {
+            roadIndex: chordIndex, roadShort: chord.symbol, roadLabel: `${chord.degreeLabel} ${chord.symbol} · three places`, roadStart: placeIndex === 0 && step === 0, chordStart: step === 0, chordSymbol: chord.symbol,
+            shapeBase: shape.lowFret || null,
+            cue: step === 0 ? `${chord.symbol} · ${shape.inversionName} · fret ${shape.lowFret}` : null,
+            cueShort: step === 0 && placeIndex === 0 ? chord.symbol : null,
+            phrase: `${chord.symbol} · ${shape.inversionName}`
+          }));
+        });
+      });
+      rising = !rising;
+    });
+    return nodes;
+  }
+
+  // The chord's tones along one course, nut to fret 15.
+  function pickingCourseTones(chord, stringIndex) {
+    const open = window.Tuning.open();
+    const triad = pickingTriadNotes(chord);
+    const list = [];
+    for (let fret = 0; fret <= 15; fret++) {
+      const pc = (((open[stringIndex] + fret) % 12) + 12) % 12;
+      const note = triad.find((item) => item.pc === pc);
+      if (note) list.push({ stringIndex, fret, midi: open[stringIndex] + fret, note });
+    }
+    return list;
+  }
+  function pickingOneCourseChangesNodes(context) {
+    const top = window.Tuning.open().length - 1;
+    const stringIndex = state.picking.variant === "second" ? Math.max(0, top - 1) : top;
+    return pickingEtudeNodes(context, {
+      tones: "triads", startFret: context.position + 2,
+      toneSets: (chord) => pickingCourseTones(chord, stringIndex),
+      cueStart: (chord) => `${chord.symbol}: its notes on this one course`
+    });
+  }
+
+  // The five-note frame of a chord: its triad plus two neighbours. Inside
+  // the dromos the neighbours are the dromos notes above the root and above
+  // the fifth (on a major chord of a major dromos that is the major
+  // pentatonic). Plain: the guitar pentatonic, major or minor by the chord.
+  function pickingFrameNotes(chord, scale, plain) {
+    const triad = pickingTriadNotes(chord);
+    if (triad.length < 3) return triad;
+    const semis = (pc) => (((pc - chord.rootPc) % 12) + 12) % 12;
+    const third = semis(triad[1].pc), fifth = semis(triad[2].pc);
+    let extra, second = null;
+    if (plain && fifth === 7) extra = third === 3 ? [5, 10] : [2, 9];
+    else {
+      const above = (pc) => { for (let step = 1; step <= 3; step++) { const hit = scale.find((note) => note.pc === (pc + step) % 12); if (hit) return semis(hit.pc); } return null; };
+      extra = [above(triad[0].pc), above(triad[2].pc)].filter((value) => value != null);
+      if (extra[0] === 3 && third === 4) second = "#2";
+    }
+    const nameOf = (pc) => { const hit = scale.find((note) => note.pc === pc); return hit ? hit.name : M.simplify(M.nameFor(0, pc)); };
+    const notes = triad.map((note) => Object.assign({}, note));
+    extra.forEach((value) => {
+      const pc = (chord.rootPc + value) % 12;
+      if (!notes.some((note) => note.pc === pc)) notes.push({ pc, role: value === 3 && second ? second : INTERVAL_ROLE[value], name: nameOf(pc) });
+    });
+    return notes;
+  }
+  function pickingFrameMovesNodes(context) {
+    const scale = M.scaleOf(context.tonic, pickingModeId(context));
+    const plain = state.picking.variant === "plain";
+    const frames = new Map();
+    const frameOf = (chord) => { if (!frames.has(chord)) frames.set(chord, pickingFrameNotes(chord, scale, plain)); return frames.get(chord); };
+    return pickingEtudeNodes(context, {
+      tones: "frame", pivot: true,
+      toneSets: (chord, at, chords) => {
+        const next = frameOf(chords[(at + 1) % chords.length]);
+        return pickingAreaTonesWide({ notes: frameOf(chord) }, context, false)
+          .map((tone) => Object.assign({}, tone, { shared: chords.length > 1 && next.some((note) => note.pc === tone.note.pc) }));
+      },
+      cueStart: (chord, nextChord) => {
+        const next = frameOf(nextChord);
+        const shared = frameOf(chord).filter((note) => next.some((other) => other.pc === note.pc)).map((note) => note.name);
+        return chord.symbol === nextChord.symbol ? `${chord.symbol}: its five notes` : `${chord.symbol} frame. Shared with ${nextChord.symbol}: ${shared.length ? shared.join(", ") : "none"}`;
+      }
+    });
+  }
+
+  // One line that says the chords: a chord tone on every count, the dromos
+  // between the counts, and at each change the nearest tone of the new chord
+  // (its third when that is a step away). The chords can sound under it,
+  // on every other loop, or not at all.
+  function pickingSayChangesNodes(context) {
+    const modeId = pickingModeId(context);
+    const scale = M.scaleOf(context.tonic, modeId);
+    const { chords } = M.buildProgression(context.tonic, modeId, state.progId);
+    const pulse = S.beatMap(S.byId(state.groove.styleId));
+    const sub = Math.max(1, state.picking.subdivision || 2);
+    const road = pickingAreaTonesWide({ notes: scale }, context, false);
+    const nodes = [];
+    let current = null, direction = 1;
+    chords.forEach((chord, chordIndex) => {
+      const triad = pickingTriadNotes(chord);
+      const chordTones = pickingAreaTonesWide(chord, context, true);
+      if (!chordTones.length) return;
+      const isChord = (tone) => triad.some((note) => note.pc === ((tone.midi % 12) + 12) % 12);
+      // The road for this chord: the dromos in the hand plus any chord tone
+      // the dromos does not hold, low to high.
+      const pool = road.filter((tone) => !chordTones.some((other) => other.midi === tone.midi)).map((tone) => Object.assign({}, tone, { passing: true }))
+        .concat(chordTones).sort((left, right) => left.midi - right.midi);
+      const slots = barsFor(chord) * pulse.length * sub;
+      for (let slot = 0; slot < slots; slot++) {
+        const onCount = slot % sub === 0;
+        let tone;
+        if (!current) {
+          const centre = context.position + 2;
+          tone = chordTones.filter((item) => item.note.role === "R").sort((left, right) => Math.abs(left.fret - centre) - Math.abs(right.fret - centre))[0] || chordTones[0];
+        } else if (slot === 0) {
+          // Arrival: the third if it is a step away, else the nearest tone.
+          const near = chordTones.filter((item) => item.midi !== current.midi).sort((left, right) => Math.abs(left.midi - current.midi) - Math.abs(right.midi - current.midi));
+          const third = near.find((item) => /3/.test(String(item.note.role)) && Math.abs(item.midi - current.midi) <= 2);
+          tone = third || near[0] || chordTones[0];
+          if (tone.midi !== current.midi) direction = Math.sign(tone.midi - current.midi) || direction;
+        } else {
+          const ahead = (dir) => (dir > 0 ? pool.filter((item) => item.midi > current.midi) : pool.filter((item) => item.midi < current.midi).reverse());
+          let line = ahead(direction);
+          if (!line.length || (onCount && !line.some(isChord))) { direction = -direction; line = ahead(direction); }
+          tone = onCount ? (line.find(isChord) || line[0]) : line[0];
+          if (!tone) tone = current;
+        }
+        const strong = isChord(tone);
+        const role = strong ? pickingRoleLabel((triad.find((note) => note.pc === ((tone.midi % 12) + 12) % 12) || {}).role) : "·";
+        const arrival = slot === 0;
+        nodes.push(Object.assign(pickingNode({ stringIndex: tone.stringIndex, fret: tone.fret }, Object.assign({}, tone.note, { roleLabel: role, colorGroup: !strong ? "scaledeg" : role === "R" ? "root" : arrival ? "target" : /3/.test(role) ? "third" : "fifth" })), {
+          roadIndex: chordIndex, roadShort: chord.symbol, roadLabel: `${chord.degreeLabel} ${chord.symbol}`, roadStart: arrival, chordStart: arrival, chordSymbol: chord.symbol,
+          backChord: arrival ? chord.notes : null, backBars: barsFor(chord),
+          cue: arrival ? `${chord.symbol}: land its ${role === "R" ? "root" : role}` : null,
+          phrase: strong ? `${chord.symbol} · ${role}${onCount ? " on the count" : ""}` : `${chord.symbol} · between the counts`
+        }));
+        current = tone;
+      }
+    });
+    return nodes;
+  }
+  // With the chords on every other loop, the Stop button says which loop this is.
+  function pickingLoopNote() {
+    if (pickingBackingMode() !== "swap" || state.picking.runMode !== "loop" || (micListening() && micCalibration().speakers)) return "";
+    return (Math.max(1, state.picking.loopCount || 1) - 1) % 2 === 0 ? " · chords" : " · line alone";
+  }
+  // Which loops carry the chords under the line. Null when the drill has none.
+  function pickingBackingMode() {
+    if (pickingExercise().builder !== "sayChanges") return null;
+    return state.picking.variant === "alone" ? null : state.picking.variant === "swap" ? "swap" : "with";
   }
 
   // Directional picking: down when the next note is on a higher string, up
@@ -6255,7 +6513,7 @@
     if (!host) return;
     const view = pickingView.view;
     const startLabel = state.picking.playing
-      ? (state.picking.runMode === "loop" ? `■ Stop · loop ${state.picking.loopCount || 1}` : `■ Stop · stage ${state.picking.runIndex + 1}/${state.picking.runLength || state.picking.repeats}`)
+      ? (state.picking.runMode === "loop" ? `■ Stop · loop ${state.picking.loopCount || 1}${pickingLoopNote()}` : `■ Stop · stage ${state.picking.runIndex + 1}/${state.picking.runLength || state.picking.repeats}`)
       : "▶ Start";
     const comp = session.exercise.sequence === "comp";
     const travel = session.travel && session.travel.on
@@ -6395,8 +6653,10 @@
       button.classList.toggle("active", value === state.picking.subdivision);
       if (value === 8) button.classList.toggle("hidden", !PICKING_TREMOLO_FAMILY[exercise.id]);
     });
-    const variants = exercise.variants || [];
-    $("pickingVariantChoice").classList.toggle("hidden", !variants.length);
+    // A variant that needs more courses than the tuning has is not offered.
+    const variants = (exercise.variants || []).filter((variant) => !variant.minCourses || window.Tuning.count() >= variant.minCourses);
+    if (variants.length && !variants.some((variant) => variant.id === state.picking.variant) && (exercise.variants || []).some((variant) => variant.id === state.picking.variant)) state.picking.variant = variants[0].id;
+    $("pickingVariantChoice").classList.toggle("hidden", variants.length < (exercise.variants || []).length ? variants.length < 2 : !variants.length);
     $("pickingVariantButtons").innerHTML = variants.map((variant) => `<button data-picking-variant="${escapeHtml(variant.id)}" class="${variant.id === state.picking.variant ? "active" : ""}">${escapeHtml(variant.label)}</button>`).join("");
     $("pickingVariantButtons").querySelectorAll("[data-picking-variant]").forEach((button) => button.onclick = () => {
       stopPlay(); state.picking.variant = button.getAttribute("data-picking-variant"); state.picking.cleanPasses = 0; renderPickingLab();
@@ -6406,7 +6666,7 @@
     const gridSeg = document.querySelector(".picking-transport .transport-sub");
     if (gridSeg) gridSeg.classList.toggle("hidden", exercise.sequence === "comp");
     $("btnPickingPlay").textContent = state.picking.playing
-      ? (state.picking.runMode === "loop" ? `■ Stop · loop ${state.picking.loopCount || 1}` : `■ Stop · stage ${state.picking.runIndex + 1}/${state.picking.runLength || state.picking.repeats}`)
+      ? (state.picking.runMode === "loop" ? `■ Stop · loop ${state.picking.loopCount || 1}${pickingLoopNote()}` : `■ Stop · stage ${state.picking.runIndex + 1}/${state.picking.runLength || state.picking.repeats}`)
       : "▶ Start";
     $("btnPickingTempoUp").classList.toggle("hidden", state.picking.cleanPasses < 3 || state.picking.autopilot.tempo);
     renderPickingAutopilot();
@@ -6489,10 +6749,17 @@
     const listening = looping && micListening();
     const onSpeakers = listening && micCalibration().speakers;
     if (stageIndex === 0) micExpected.clear();
+    // The chords under the line (one drill only): a soft piano strum on each
+    // chord's first note, on every loop or every other one.
+    const backing = onSpeakers ? null : pickingBackingMode();
+    const barSeconds = beatSpacing * session.pulse.length;
     const stageEnd = AU.playPath(session.nodes, noteSpacing, {
       muteNotes: onSpeakers,
-      onSchedule: listening ? (index, when, silent, iteration) => {
-        if (silent || token !== pickingRunToken) return;
+      onSchedule: listening || backing ? (index, when, silent, iteration) => {
+        if (token !== pickingRunToken) return;
+        const node = session.nodes[index];
+        if (backing && node && node.backChord && (backing === "with" || (iteration || 0) % 2 === 0)) AU.playChord(node.backChord, "strum", when, "piano", Math.max(0.4, node.backBars * barSeconds * 0.94));
+        if (!listening || silent) return;
         if (!micExpected.has(iteration)) micExpected.set(iteration, []);
         micExpected.get(iteration).push(when);
       } : null,
@@ -6519,7 +6786,8 @@
         // The loop that just ended is scored once its last notes have reached the mic.
         if (listening && iteration > 0) setTimeout(() => { if (token === pickingRunToken) scoreMicLoop(iteration - 1, noteSpacing); }, 250);
         state.picking.loopCount = iteration + 1;
-        ["btnPickingPlay", "btnPickingMotionStart"].forEach((id) => { if ($(id)) $(id).textContent = `■ Stop · loop ${iteration + 1}`; });
+        // With the chords on every other loop the button says which loop this is.
+        ["btnPickingPlay", "btnPickingMotionStart"].forEach((id) => { if ($(id)) $(id).textContent = `■ Stop · loop ${iteration + 1}${pickingLoopNote()}`; });
       },
       onDone: looping ? null : () => {
         if (token !== pickingRunToken) return;
