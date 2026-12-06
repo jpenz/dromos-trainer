@@ -3269,3 +3269,41 @@ svg.fb-lit .fb-dot.target-now:not(.now-primary):not(.current) .dot-halo { stroke
 .picking-articulation > span { border: 1px solid var(--line-strong); background: transparent; color: var(--text); font-family: var(--font-text); }
 .picking-this-pass > span, .picking-evidence > span, .picking-passes span { color: var(--text); font-size: var(--fs-label); font-weight: 600; letter-spacing: 0; text-transform: none; }
 .fn-badge, .fn-badge.fn-deg { border: 1px solid var(--line-strong); background: transparent; color: var(--text); font-family: var(--font-text); }
+
+/* ---- Takes: record the run, listen back, keep the best (FR-90) ---- */
+.ptakes { margin-top: 16px; padding: 18px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--raised); }
+.ptakes-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; margin-bottom: 12px; }
+.ptakes-head h3 { margin: 0; font-family: var(--font-display); font-size: 22px; font-weight: 400; line-height: 1.2; }
+.ptakes-state { color: var(--terracotta-bright); font-size: var(--fs-label); font-weight: 600; }
+.ptakes-mix { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; color: var(--muted); font-size: var(--fs-label); font-weight: 600; cursor: pointer; }
+.ptakes-mix input { width: 16px; height: 16px; accent-color: var(--text); }
+.ptakes-mix:has(input:disabled) { opacity: 0.55; cursor: default; }
+.ptakes-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.ptake { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto auto; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--panel); }
+.ptake.playing { border-color: var(--line-strong); background: var(--panel2); }
+.ptake-what { display: grid; gap: 2px; min-width: 0; }
+.ptake-what b { font-size: var(--fs-sec); font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.ptake-what small { color: var(--muted); font-size: var(--fs-label); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ptake-bar { display: block; height: 2px; margin-top: 4px; border-radius: 1px; background: var(--line); overflow: hidden; }
+.ptake-bar i { display: block; width: 0; height: 100%; background: var(--text); }
+.ptake:not(.playing) .ptake-bar i { width: 0 !important; }
+.ptake button, .ptake-save { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 38px; padding: 0 14px; border: 1px solid var(--line); border-radius: var(--r-pill); background: transparent; color: var(--text); font-family: var(--font-text); font-size: var(--fs-label); font-weight: 600; text-decoration: none; white-space: nowrap; }
+.ptake button:hover, .ptake-save:hover { border-color: var(--line-strong); background: var(--panel2); }
+.ptake button:focus-visible, .ptake-save:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+.ptake-play { min-width: 92px; }
+.ptake-keep[aria-pressed="true"] { border-color: var(--text); background: var(--text); color: var(--bg); }
+.ptake-keep[aria-pressed="true"]:hover { background: var(--text); }
+.ptake-delete { color: var(--muted) !important; }
+.ptakes-empty { margin: 0; padding: 14px; border: 1px dashed var(--line-strong); border-radius: var(--r-sm); color: var(--muted); font-size: var(--fs-sec); }
+.ptakes-note { margin: 12px 0 0; max-width: 75ch; color: var(--muted); font-size: var(--fs-label); line-height: 1.5; }
+.ptakes-note a { color: var(--text); text-underline-offset: 3px; }
+@media (max-width: 700px) {
+  .ptakes { padding: 14px; }
+  .ptakes-mix { margin-left: 0; }
+  .ptake { grid-template-columns: auto minmax(0, 1fr); row-gap: 8px; }
+  .ptake button, .ptake-save { min-height: 44px; }
+  .ptake-keep { grid-column: 1; }
+  .ptake-keep, .ptake-save, .ptake-delete { grid-row: 2; }
+  .ptake-save { grid-column: 2; justify-self: start; }
+  .ptake-delete { grid-column: 2; justify-self: end; }
+}

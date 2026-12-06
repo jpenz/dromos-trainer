@@ -6,7 +6,7 @@
   const T = window.Theory, FB = window.Fretboard, AU = window.AudioEngine, M = window.Modes, S = window.StyleLibrary, A = window.AnalysisEngine,
     U = window.StudyLibrary, Q = window.MusicXmlImport, R = window.ResourceLibrary, V = window.VideoStudy, C = window.PracticeCoach, GV = window.GuitarVoicings, E = window.EarDrills,
     PP = window.PlayerProfiles, HJ = window.HarmonyJourney, SL = window.SongLibrary, CM = window.ChordMap, CP = window.ChordPath, MH = window.MelodyHarmony, PL = window.PitchLab, TK = window.SoloToolkit,
-    PG = window.PageGuides, TE = window.TacticalExamples, BK = window.BouzoukiKnowledge, PK = window.PickingLab, PV = window.PickingView, PE = window.PracticeEngine, OL = window.OnsetListener;
+    PG = window.PageGuides, TE = window.TacticalExamples, BK = window.BouzoukiKnowledge, PK = window.PickingLab, PV = window.PickingView, PE = window.PracticeEngine, OL = window.OnsetListener, TAKES = window.TakeRecorder;
 
   const cycle = T.buildCycle();
   const N = cycle.length;
@@ -70,6 +70,7 @@
       subdivision: 2, firstStroke: "down", pathIndex: null, cleanPasses: 0, rungHistory: [], ceilingBpm: null, playing: false,
       runMode: "loop", repeats: 4, movement: "position", metronome: true, countIn: true,
       runIndex: null, activeSegment: null, voice: "bouzouki",
+      takeOn: false, takeMix: null, takeRun: null,
       workbench: { cell: "fours", direction: "upback", route: "position", pattern: "alternate", startDegree: 0 },
       comp: { patternId: null, voicing: "auto" },
       chordPick: { patternId: "house", voicing: "written" }
@@ -5520,11 +5521,12 @@
   function renderPickingAutopilot() {
     const ap = state.picking.autopilot;
     const level = pickingMapLevel();
-    [["apTempo", ap.tempo], ["apTwo", ap.two], ["apFade", ap.fade], ["apMix", ap.mix], ["apMic", ap.mic]].forEach(([id, on]) => {
+    [["apTempo", ap.tempo], ["apTwo", ap.two], ["apFade", ap.fade], ["apMix", ap.mix], ["apMic", ap.mic], ["apRec", state.picking.takeOn]].forEach(([id, on]) => {
       $(id).setAttribute("aria-pressed", String(on));
       $(id).classList.toggle("active", on);
     });
-    const apOn = [ap.tempo, ap.two, ap.fade, ap.mix, ap.mic].filter(Boolean).length;
+    const apOn = [ap.tempo, ap.two, ap.fade, ap.mix, ap.mic, state.picking.takeOn].filter(Boolean).length;
+    renderTakes();
     if ($("apSheetCount")) $("apSheetCount").textContent = apOn ? `${apOn} on` : "off";
     $("stage").classList.toggle("eyes-closed", state.view === "picking" && level === "eyes");
     const ladder = pickingLadder();
@@ -5609,6 +5611,126 @@
     try { localStorage.setItem("dromos-mic-cal", JSON.stringify(calibration)); } catch (error) { /* storage unavailable */ }
     return calibration;
   }
+  // ---- Take recorder (FR-90): record the run, listen back, keep the best ----
+  const takeShelf = TAKES ? TAKES.createShelf(6) : null;
+  let takeRec = null;
+  let takePlayer = null;
+  let takePlayingId = null;
+  function takeMixDefault() {
+    try { const saved = localStorage.getItem("dromos-take-mix"); if (saved != null) return saved === "1"; } catch (error) { /* storage unavailable */ }
+    const cal = micCalibration();
+    return !!cal && !cal.speakers;
+  }
+  async function setTakeRecording(on) {
+    stopPlay();
+    const rec = state.picking;
+    if (!on) {
+      rec.takeOn = false;
+      if (takeRec) takeRec.disarm();
+      renderPickingLab(); return;
+    }
+    if (!TAKES || typeof MediaRecorder === "undefined" || !navigator.mediaDevices) { toast("This browser cannot record. Use current Chrome, Safari or Edge."); return; }
+    try {
+      if (!await readyPracticeAudio(pickingReferenceVoice())) throw new Error("audio");
+      takeRec = takeRec || TAKES.createRecorder();
+      await takeRec.arm(AU.context());
+      rec.takeOn = true;
+      if (rec.takeMix == null) rec.takeMix = takeMixDefault();
+    } catch (error) {
+      rec.takeOn = false;
+      if (takeRec) takeRec.disarm();
+      toast("No microphone. Allow it in the browser and try again.");
+    }
+    renderPickingLab();
+  }
+  function startTake() {
+    const rec = state.picking;
+    if (!rec.takeOn || !takeRec || !takeRec.armed()) return;
+    stopTakePlayback();
+    const exercise = PK.EXERCISES.find((item) => item.id === state.picking.exerciseId);
+    rec.takeRun = {
+      bpm: state.bpm, loops: 0, clean: 0,
+      title: exercise ? exercise.title : "Take",
+      context: `${state.tonic} ${(M.MODES[state.modeId] || M.MODES.major).name}`
+    };
+    try { takeRec.start({ appOutput: AU.outputNode(), includeApp: !!rec.takeMix, delay: TAKES.mixDelay(micCalibration(), AU.context()) }); }
+    catch (error) { rec.takeRun = null; }
+  }
+  function finishTake() {
+    const rec = state.picking;
+    if (!takeRec || !takeRec.recording()) return;
+    const run = rec.takeRun || { bpm: state.bpm, loops: 0, clean: 0, title: "Take", context: "" };
+    rec.takeRun = null;
+    takeRec.stop().then((result) => {
+      // Under two seconds is a false start, not a take.
+      if (!result || !result.blob.size || result.seconds < 2) return;
+      const added = takeShelf.add(Object.assign({}, run, { seconds: result.seconds, mime: result.mime, url: URL.createObjectURL(result.blob) }));
+      added.dropped.forEach((take) => URL.revokeObjectURL(take.url));
+      renderTakes();
+    });
+  }
+  function stopTakePlayback() {
+    if (takePlayer) { takePlayer.pause(); takePlayer.currentTime = 0; }
+    takePlayingId = null;
+  }
+  function playTake(id) {
+    const take = takeShelf.get(id);
+    if (!take) return;
+    if (takePlayingId === id) { stopTakePlayback(); renderTakes(); return; }
+    if (state.picking.playing) { stopPlay(); renderPickingLab(); }
+    if (!takePlayer) {
+      takePlayer = new Audio();
+      takePlayer.addEventListener("ended", () => { takePlayingId = null; renderTakes(); });
+      takePlayer.addEventListener("timeupdate", () => {
+        const bar = document.querySelector(`#pickingTakes [data-take="${takePlayingId}"] .ptake-bar i`);
+        const current = takeShelf.get(takePlayingId);
+        if (bar && current) bar.style.width = `${Math.min(100, (takePlayer.currentTime / Math.max(0.1, current.seconds)) * 100).toFixed(1)}%`;
+      });
+    }
+    takePlayer.src = take.url;
+    takePlayingId = id;
+    takePlayer.play().catch(() => { takePlayingId = null; renderTakes(); });
+    renderTakes();
+  }
+  function renderTakes() {
+    const host = $("pickingTakes");
+    if (!host) return;
+    const rec = state.picking;
+    const takes = takeShelf ? takeShelf.list() : [];
+    const show = state.view === "picking" && (rec.takeOn || takes.length > 0);
+    host.classList.toggle("hidden", !show);
+    if (!show) { host.innerHTML = ""; return; }
+    const rows = takes.map((take) => `<li class="ptake${take.kept ? " kept" : ""}${takePlayingId === take.id ? " playing" : ""}" data-take="${take.id}">
+        <button type="button" class="ptake-play" data-take-play="${take.id}" aria-label="${takePlayingId === take.id ? "Stop" : "Play"} take ${take.number}">${takePlayingId === take.id ? "■ Stop" : "▶ Play"}</button>
+        <div class="ptake-what"><b>${escapeHtml(TAKES.label(take))}</b><small>${escapeHtml(take.title)} · ${escapeHtml(take.context)}</small><span class="ptake-bar" aria-hidden="true"><i></i></span></div>
+        <button type="button" class="ptake-keep" data-take-keep="${take.id}" aria-pressed="${take.kept}">${take.kept ? "Kept" : "Keep"}</button>
+        <a class="ptake-save" href="${take.url}" download="${escapeHtml(TAKES.fileName(take))}">Save</a>
+        <button type="button" class="ptake-delete" data-take-delete="${take.id}" aria-label="Delete take ${take.number}">Delete</button>
+      </li>`).join("");
+    host.innerHTML = `<header class="ptakes-head"><h3>Takes</h3>${rec.takeOn ? `<span class="ptakes-state">${state.picking.playing ? "Recording this run" : "Recording is on · press Start"}</span>` : ""}
+        <label class="ptakes-mix"><input type="checkbox" id="takeMix"${rec.takeMix ? " checked" : ""}${rec.takeOn ? "" : " disabled"} /> Include the click and guide notes (with headphones)</label></header>
+      ${takes.length ? `<ol class="ptakes-list">${rows}</ol>` : `<p class="ptakes-empty">Press Start, play the loop, then Stop. The take lands here so you can listen back.</p>`}
+      <p class="ptakes-note">Take it again. Keep the best one. Takes live in this tab until you reload, so save the ones you want. Billy Strings records a tune 15 to 20 times before he sends one to his teacher: <a href="https://www.learnwithsonora.com/case-studies/billystrings" target="_blank" rel="noopener">Sonora Guitar Intensive case study</a> (the program's own account).</p>`;
+    const mix = $("takeMix");
+    if (mix) mix.onchange = () => {
+      rec.takeMix = mix.checked;
+      try { localStorage.setItem("dromos-take-mix", mix.checked ? "1" : "0"); } catch (error) { /* storage unavailable */ }
+    };
+  }
+  function takesTap(event) {
+    const play = event.target.closest("[data-take-play]");
+    if (play) { playTake(play.dataset.takePlay); return; }
+    const keep = event.target.closest("[data-take-keep]");
+    if (keep) { takeShelf.keep(keep.dataset.takeKeep).dropped.forEach((take) => URL.revokeObjectURL(take.url)); renderTakes(); return; }
+    const remove = event.target.closest("[data-take-delete]");
+    if (remove) {
+      if (takePlayingId === remove.dataset.takeDelete) stopTakePlayback();
+      const take = takeShelf.remove(remove.dataset.takeDelete);
+      if (take) URL.revokeObjectURL(take.url);
+      renderTakes();
+    }
+  }
+
   async function setMicScoring(on) {
     stopPlay();
     if (!on) {
@@ -5655,6 +5777,7 @@
   // ladder, fades or restores the map, and says what changed.
   function scorePickingLoop(clean, heardNote) {
     const ap = state.picking.autopilot;
+    if (state.picking.takeRun) { state.picking.takeRun.loops += 1; if (clean) state.picking.takeRun.clean += 1; }
     const segment = state.picking.activeSegment;
     const tonic = segment && segment.tonic ? segment.tonic : state.tonic;
     const modeId = segment && segment.modeId ? segment.modeId : state.modeId;
@@ -6421,6 +6544,7 @@
     state.picking.loopCount = 0;
     state.picking.runHome = { tonic: state.tonic, position: state.lab.position };
     setPlayingUI(true, "■ Stop picking");
+    startTake();
     playPickingStage(plan, 0, token);
     state.picking.skipCountIn = false;
   }
@@ -8178,6 +8302,7 @@
   function stopPlay() {
     playbackStartRequest++; melodyPlaybackRequest++; tacticalPlaybackRequest++; playbackLoading = false;
     pickingRunToken++;
+    finishTake();
     state.picking.playing = false; state.picking.pathIndex = null; state.picking.runIndex = null; state.picking.activeSegment = null;
     AU.stopAll(); setPlayingUI(false);
   }
@@ -8326,6 +8451,7 @@
     $("cycleRoadmap").classList.toggle("hidden", v !== "cycle");
     $("pickingSetup").classList.toggle("hidden", v !== "picking");
     $("pickingScore").classList.toggle("hidden", v !== "picking");
+    if (v !== "picking") { stopTakePlayback(); renderTakes(); }
     $("pickingStatus").classList.toggle("hidden", v !== "picking");
     if (v === "cycle") { $("panelCycle").classList.remove("hidden"); renderCycle(); }
     else if (v === "prog") { $("panelProg").classList.remove("hidden"); syncProgControls(); renderProg(); }
@@ -8824,6 +8950,8 @@
     $("apFade").onclick = () => { state.picking.autopilot.fade = !state.picking.autopilot.fade; state.picking.fadePasses = 0; saveAutopilot(); renderPickingLab(); };
     $("apMix").onclick = () => { stopPlay(); state.picking.autopilot.mix = !state.picking.autopilot.mix; saveAutopilot(); renderPickingLab(); };
     $("apMic").onclick = () => setMicScoring(!state.picking.autopilot.mic);
+    $("apRec").onclick = () => setTakeRecording(!state.picking.takeOn);
+    $("pickingTakes").addEventListener("click", takesTap);
     // Phone and tablet: the Autopilot options open as a sheet above the dock.
     const apSheet = (open) => { $("apGroup").classList.toggle("open", open); $("apSheetBtn").setAttribute("aria-expanded", String(open)); };
     $("apSheetBtn").onclick = () => apSheet(!$("apGroup").classList.contains("open"));

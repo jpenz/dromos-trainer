@@ -313,6 +313,19 @@ test("mic scoring hears the loop on the playback clock and never plays the mic",
   assert.match(app, /clickFilter: onSpeakers \? \(\) => false : clickFilter/, "on speakers only the count-in clicks, so the mic hears the player");
 });
 
+test("the take recorder records the run and never plays the microphone", () => {
+  const app = readFileSync(path.join(root, "js/app.js"), "utf8");
+  const recorder = readFileSync(path.join(root, "js/take-recorder.js"), "utf8");
+  const audio = readFileSync(path.join(root, "js/audio.js"), "utf8");
+  assert.match(recorder, /source\.connect\(destination\); \/\/ to the take only, never to the speakers/, "the microphone feeds the take, not the output");
+  assert.doesNotMatch(recorder, /\.connect\([a-z.]*destination\b(?!\))[^;]*ctx\.destination/i, "nothing in the recorder reaches the speakers");
+  assert.match(audio, /outputNode: \(\) => \{ ensure\(\); return output; \}/, "the engine exposes its output for the take mix");
+  assert.match(app, /setPlayingUI\(true, "■ Stop picking"\);\n    startTake\(\);/, "a take starts with the run");
+  assert.match(app, /pickingRunToken\+\+;\n    finishTake\(\);/, "a take ends when playback stops");
+  assert.match(app, /result\.seconds < 2\) return;/, "a false start is not a take");
+  assert.match(app, /takeShelf\.keep\(keep\.dataset\.takeKeep\)/, "a take can be kept");
+});
+
 test("Billy Strings drills: changes, chords and touch", () => {
   const app = readFileSync(path.join(root, "js/app.js"), "utf8");
   const lab = readFileSync(path.join(root, "js/picking-lab.js"), "utf8");

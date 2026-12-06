@@ -8,7 +8,7 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <title>Dromos Trainer · Hear changes. Map the neck. Play the song.</title>
   <link rel="stylesheet" href="css/fonts.css?v=95" />
-  <link rel="stylesheet" href="css/styles.css?v=99" />
+  <link rel="stylesheet" href="css/styles.css?v=100" />
 </head>
 <body>
   <div class="app">
@@ -221,6 +221,7 @@
             <svg id="fretboard" role="img" aria-label="instrument fretboard"></svg>
           </div>
           <section id="pickingScore" class="picking-score hidden" aria-label="What to play now and next"></section>
+          <section id="pickingTakes" class="ptakes hidden" aria-label="Recorded takes"></section>
           <div class="legend">
             <span class="legend-item" data-group="root"><i></i>Root</span>
             <span class="legend-item" data-group="third"><i></i>3rd</span>
@@ -814,6 +815,7 @@
           <button type="button" class="ap-tog" id="apFade" aria-pressed="true" title="The neck map fades as your loops come clean"><i></i>Fade map</button>
           <button type="button" class="ap-tog" id="apMix" aria-pressed="false" title="Each loop moves to another band key"><i></i>Mix keys</button>
           <button type="button" class="ap-tog" id="apMic" aria-pressed="false" title="The microphone marks each loop Clean or Missed"><i></i>Mic scores</button>
+          <button type="button" class="ap-tog" id="apRec" aria-pressed="false" title="Records each run so you can listen back"><i></i>Record</button>
         </div>
         <div class="ap-score">
           <button id="btnPickingClean" class="ap-clean" type="button" title="The loop was clean (C)">Clean</button>
@@ -852,11 +854,12 @@
   <script src="js/neck-hdr.js?v=86"></script>
   <script src="js/practice-engine.js?v=88"></script>
   <script src="js/onset-listener.js?v=91"></script>
+  <script src="js/take-recorder.js?v=100"></script>
   <script src="js/fretboard.js?v=96"></script>
   <script src="js/guitar-voicings.js?v=14"></script>
-  <script src="js/audio.js?v=95"></script>
+  <script src="js/audio.js?v=100"></script>
   <script src="js/page-guides.js?v=95"></script>
-  <script src="js/app.js?v=99"></script>
+  <script src="js/app.js?v=100"></script>
   <script>
     if ("serviceWorker" in navigator && location.protocol !== "file:") {
       navigator.serviceWorker.register("sw.js");
