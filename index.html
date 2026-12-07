@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="booting">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
@@ -14,8 +14,11 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Dromos" />
   <title>Dromos Trainer · Hear changes. Map the neck. Play the song.</title>
+  <link rel="preload" href="assets/fonts/commissioner-400-700-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="assets/fonts/gfs-didot-400-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="assets/fonts/gfs-didot-400-greek.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="css/fonts.css?v=95" />
-  <link rel="stylesheet" href="css/styles.css?v=111" />
+  <link rel="stylesheet" href="css/styles.css?v=115" />
 </head>
 <body>
   <div class="app">
@@ -856,11 +859,11 @@
   <script src="js/musicxml.js?v=14"></script>
   <script src="js/resources.js?v=95"></script>
   <script src="js/video.js?v=95"></script>
-  <script src="js/coach.js?v=96"></script>
+  <script src="js/coach.js?v=115"></script>
   <script src="js/practice.js?v=95"></script>
   <script src="js/bouzouki-knowledge.js?v=114"></script>
   <script src="js/picking-lab.js?v=114"></script>
-  <script src="js/picking-view.js?v=97"></script>
+  <script src="js/picking-view.js?v=115"></script>
   <script src="js/toolkit.js?v=95"></script>
   <script src="js/songs.js?v=95"></script>
   <script src="js/tactical-examples.js?v=95"></script>
@@ -873,11 +876,14 @@
   <script src="js/guitar-voicings.js?v=14"></script>
   <script src="js/audio.js?v=100"></script>
   <script src="js/page-guides.js?v=103"></script>
-  <script src="js/app.js?v=114"></script>
+  <script src="js/app.js?v=115"></script>
   <script>
     if ("serviceWorker" in navigator && location.protocol !== "file:") {
       navigator.serviceWorker.register("sw.js");
     }
+    // The page stays hidden until the app has drawn its first screen. If the app
+    // script fails, show the page anyway once everything has loaded.
+    window.addEventListener("load", function () { document.documentElement.classList.remove("booting"); });
   </script>
 </body>
 </html>

@@ -106,7 +106,8 @@
     names.forEach((name, stringIndex) => {
       // Strings as parchment hairlines, heavier toward the bass.
       const thick = 1 + (N - 1 - stringIndex) * 0.3;
-      const x0 = Math.min(flip(padL - 44), flip(W - padR)), x1 = Math.max(flip(padL - 44), flip(W - padR));
+      // The line starts clear of the course letter and still runs under an open-course note.
+      const x0 = Math.min(flip(padL - 34), flip(W - padR)), x1 = Math.max(flip(padL - 34), flip(W - padR));
       g.appendChild(el("rect", { x: x0, y: sy(stringIndex) - thick / 2, width: x1 - x0, height: thick, class: "fb-string pv-string" }));
       courses.appendChild(el("text", { x: flip(18), y: sy(stringIndex) + 5, "text-anchor": "middle", class: "pv-course" }, name));
     });
