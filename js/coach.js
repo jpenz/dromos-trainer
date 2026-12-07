@@ -13,7 +13,8 @@
   const STUDIES = ["paliatzis", "apopse", "tsigaro"];
   const STYLES = ["zeibekiko", "kalamatianos", "hasapiko", "tsifteteli", "roumba"];
   const SECTIONS = ["road", "path", "phrase", "targets", "cell"];
-  const state = { profileId: "default", generation: 0, token: "", status: "idle", messages: [], summary: null, recommendation: null, lastViewKey: "", lastViewAt: 0, freeTierAcknowledged: false };
+  const RETRY_MS = 5 * 60 * 1000;
+  const state = { profileId: "default", generation: 0, token: "", status: "idle", messages: [], summary: null, recommendation: null, lastViewKey: "", lastViewAt: 0, retryAt: 0, freeTierAcknowledged: false };
   let config = { context: () => ({}), onAction: () => {} };
   let sessionPromise = null;
 
@@ -142,6 +143,7 @@
           state.status = retryError.code === "coach_not_configured" ? "setup" : "unavailable";
         }
       } else state.status = error.code === "coach_not_configured" ? "setup" : "unavailable";
+      if (state.status !== "ready") state.retryAt = Date.now() + RETRY_MS;
     }
     render();
   }
@@ -156,8 +158,8 @@
     const root = document.getElementById("coachApp");
     if (!root) return;
     const context = config.context();
-    const status = state.status === "offline" ? "The coach activates after this app is deployed to Vercel. Your offline practice tools remain available." :
-      state.status === "setup" ? "The coach endpoint is deployed but still needs its Vercel secrets and Neon connection." :
+    const status = state.status === "offline" ? "The coach needs the online app. Every practice tool works here without it." :
+      state.status === "setup" ? "The coach is not switched on yet. Every practice tool works without it." :
         state.status === "unavailable" ? "The coach is temporarily unavailable. Your local practice map remains intact." :
           state.status === "loading" ? "Connecting your private practice profile…" : state.status === "sending" ? "Listening, checking your current map, and choosing one next drill…" : "Your active instrument, dromos, pulse, and practice history guide this conversation.";
     const messages = state.messages.length ? state.messages : [{ role: "assistant", content: "Ask a theory, ear-training, comping, soloing, dromos, or instrument-position question. I will explain the musical reason and give one next exercise." }];
@@ -203,6 +205,9 @@
   }
 
   async function track(eventType, payload, context, showResult) {
+    // The server has already said the coach is not set up: one answer is enough for this visit.
+    // After any other failure, wait five minutes before asking again, not one request per page.
+    if (state.status === "setup" || Date.now() < state.retryAt) return;
     const generation = state.generation;
     try {
       if (!(await ensureSession())) return;
@@ -212,7 +217,8 @@
       state.status = "ready";
       if (showResult) render();
     } catch (error) {
-      if (error.code === "coach_not_configured") { state.status = "setup"; render(); }
+      state.retryAt = Date.now() + RETRY_MS;
+      if (error.code === "coach_not_configured" && state.status !== "setup") { state.status = "setup"; render(); }
     }
   }
 
@@ -251,7 +257,7 @@
       const next = text(profileId, 80) || "default";
       if (next === state.profileId) return;
       state.generation += 1;
-      state.profileId = next; state.token = ""; state.status = "idle"; state.messages = [];
+      state.profileId = next; state.token = ""; state.status = "idle"; state.retryAt = 0; state.messages = [];
       state.summary = null; state.recommendation = null; state.lastViewKey = ""; state.lastViewAt = 0;
       sessionPromise = null; render(); start();
     },

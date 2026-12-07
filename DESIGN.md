@@ -92,8 +92,8 @@ rounded:
   seg-inner: "7px"
   sm: "8px"
   seg: "10px"
-  md: "12px"
-  lg: "18px"
+  md: "10px"
+  lg: "14px"
   pill: "999px"
 spacing:
   "1": "4px"
@@ -278,7 +278,7 @@ Spacing runs on a 4px base (4, 8, 12, 16, 24, 32, 48). Control heights are 48px 
 
 ## Elevation & Depth
 
-The system is flat and tonal. Depth comes from five ink steps (ground, rail, raised, panel, high panel) and hairline borders at 12% and 24% parchment. The neck itself is drawn flat: no wood grain, no board or string shadows, no halos except the single cinnabar ring on the note being played. The top bar is translucent ink with a 12px backdrop blur so the page reads under it while scrolling.
+The system is flat and tonal. Depth comes from five ink steps (ground, rail, raised, panel, high panel) and hairline borders at 12% and 24% parchment. On sharp screens (2x and above) a hairline is one device pixel (0.5px) at 24% and 44%, so rules read as drawn lines and not grey bands. The neck itself is drawn flat: no wood grain, no board or string shadows, no halos except the single cinnabar ring on the note being played. The top bar, the dock and the phone tab bar are solid ink with a hairline: no backdrop blur.
 
 ### Shadow Vocabulary
 - **Sheet lift** (`box-shadow: 0 12px 28px rgba(0, 0, 0, 0.5)`): the phone tool sheet that opens from the bottom bar.
@@ -288,15 +288,16 @@ The system is flat and tonal. Depth comes from five ink steps (ground, rail, rai
 
 ## Shapes
 
-Corners are gently rounded and consistent: 8px for rows, fields and rail entries, 12px for cards and the primary button, 18px for panels and the phone sheet, and full pills for chips, option pills and secondary buttons. Segmented controls use a 10px track with 7px segments. The martyria alone has a near-square 3px corner and a 1px cinnabar border with a short centred cinnabar tick beneath it, the one ornament the world allows. Borders are 1px everywhere; coloured side borders are collapsed to the same 1px hairline. "Next" is always a 1px dashed outline at 24% parchment.
+Corners are gently rounded and consistent: 8px for rows, fields and rail entries, 10px for cards and the primary button, 14px for panels and the phone sheet, and full pills for chips, option pills and secondary buttons. Segmented controls use a 10px track with 7px segments. The martyria alone has a near-square 3px corner and a 1px cinnabar border with a short centred cinnabar tick beneath it, the one ornament the world allows. Borders are 1px everywhere; coloured side borders are collapsed to the same 1px hairline. "Next" is always a 1px dashed outline at 24% parchment.
 
 ## Components
 
 ### Buttons
 Tactile and few: one red per tool, the rest are drawn in ink.
-- **Shape:** gently rounded rectangle (12px) for every primary: the dock's Start and the transport's Play share one shape and carry no shadow.
+- **Shape:** gently rounded rectangle (10px) for every primary: the dock's Start and the transport's Play share one shape and carry no shadow.
 - **Primary:** Cinnabar fill, On Cinnabar text, Commissioner 700, 46px tall in the dock (44px on phone), with a drawn play icon leading the label.
 - **Hover / Focus:** hover deepens to Pressed Cinnabar; focus is a 2px parchment outline offset 2px.
+- **Press:** every button, chip and disclosure drops one pixel and darkens the instant it is touched, with no transition.
 - **Secondary:** transparent with a 1px hairline, parchment text, pill; hover fills with High Panel Ink. Check buttons in Ear and Melody are secondary so the tool keeps one cinnabar fill.
 
 ### Chips
@@ -308,8 +309,8 @@ Tactile and few: one red per tool, the rest are drawn in ink.
 - **Style:** Panel Ink track (10px, 3px inset), segments 7px; the active segment is a parchment fill with ink text (Guided plan, Phrase workbench, Rhythm comp; quarters, 8ths, triplets).
 
 ### Cards / Containers
-- **Panels:** Raised Ink, 1px hairline, 18px corners, 18px padding, no shadow.
-- **Now card:** Cinnabar Wash ground, 1px cinnabar border, 12px corners; its label ("Start with", "Play now") in Bright Cinnabar leads the heading on the same line.
+- **Panels:** Raised Ink, hairline, 14px corners, 18px padding, no shadow.
+- **Now card:** Cinnabar Wash ground, 1px cinnabar border, 10px corners; its label ("Start with", "Play now") in Bright Cinnabar leads the heading on the same line.
 - **Next card:** transparent with a 1px dashed hairline; label in muted parchment.
 
 ### Inputs / Fields

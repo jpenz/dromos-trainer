@@ -9468,15 +9468,25 @@
     renderPageGuide();
   }
 
+  // One suite per idle slice, and none while a drill plays: the 25 suites never
+  // hold the page for one long block while the player is tapping.
   function showTestBadge() {
-    const suites = [T.selfTest(), HJ.selfTest(), PP.selfTest(), M.selfTest(), CM.selfTest(), CP.selfTest(), PG.selfTest(), MH.selfTest(), PL.selfTest(), E.selfTest(), S.selfTest(), A.selfTest(), U.selfTest(), Q.selfTest(), R.selfTest(), V.selfTest(), C.selfTest(), P.selfTest(), BK.selfTest(), PK.selfTest(), TK.selfTest(), TE.selfTest(), TR.selfTest(), GV.selfTest(), AU.selfTest()];
-    const all = suites.reduce((a, s) => a.concat(s.results), []);
-    const ok = suites.every((s) => s.ok);
-    const nPass = all.filter((x) => x.pass).length;
-    const el = $("testBadge");
-    el.textContent = ok ? `✓ ${nPass}/${all.length} theory tests passing` : `✗ theory tests FAILED (${nPass}/${all.length})`;
-    el.className = "test-badge " + (ok ? "ok" : "fail");
-    if (!ok) console.error("Failures:", all.filter((x) => !x.pass));
+    const run = [() => T.selfTest(), () => HJ.selfTest(), () => PP.selfTest(), () => M.selfTest(), () => CM.selfTest(), () => CP.selfTest(), () => PG.selfTest(), () => MH.selfTest(), () => PL.selfTest(), () => E.selfTest(), () => S.selfTest(), () => A.selfTest(), () => U.selfTest(), () => Q.selfTest(), () => R.selfTest(), () => V.selfTest(), () => C.selfTest(), () => P.selfTest(), () => BK.selfTest(), () => PK.selfTest(), () => TK.selfTest(), () => TE.selfTest(), () => TR.selfTest(), () => GV.selfTest(), () => AU.selfTest()];
+    const suites = [];
+    const idle = window.requestIdleCallback || ((fn) => window.setTimeout(fn, 30));
+    const step = () => {
+      if (state.picking.playing || AU.isPlaying()) { window.setTimeout(step, 2000); return; }
+      suites.push(run[suites.length]());
+      if (suites.length < run.length) { idle(step); return; }
+      const all = suites.reduce((a, s) => a.concat(s.results), []);
+      const ok = suites.every((s) => s.ok);
+      const nPass = all.filter((x) => x.pass).length;
+      const el = $("testBadge");
+      el.textContent = ok ? `✓ ${nPass}/${all.length} theory tests passing` : `✗ theory tests FAILED (${nPass}/${all.length})`;
+      el.className = "test-badge " + (ok ? "ok" : "fail");
+      if (!ok) console.error("Failures:", all.filter((x) => !x.pass));
+    };
+    step();
   }
 
   async function showReleaseIdentity() {
@@ -9506,5 +9516,9 @@
     $("bpm").value = state.bpm; $("bpmVal").textContent = state.bpm;
     C.mount({ context: coachContext, onAction: useCoachAction, profileId: player.id });
     setView(player.preferences.view);
+    // The first screen is drawn: show it. Until now the page showed only the rail and the top bar.
+    document.documentElement.classList.remove("booting");
   });
+  // iOS only paints a button's pressed state when the page listens for touches.
+  document.addEventListener("touchstart", () => {}, { passive: true });
 })();

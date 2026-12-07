@@ -393,3 +393,28 @@ test("a foot pedal drives Picking only when the setting is on", () => {
   assert.match(app, /if \(pedalKeyDown\(e\)\) return;\n\s+if \(e\.target\.tagName === "INPUT"/, "the pedal is read before the other keys");
   assert.match(app, /if \(press\.used \|\| !state\.picking\.playing\) return;\n\s+press\.side === "right" \? logPickingPass\(\) : missPickingPass\(\);/, "a tap scores on release; a hold that stopped the drill scores nothing");
 });
+
+test("launch is steady, touches answer at once, and the coach does not hammer a dead server", () => {
+  const html = read("index.html"), app = read("js/app.js"), css = read("css/styles.css"), coach = read("js/coach.js");
+  // The working column is hidden until the first screen is drawn, with a fallback if the app script fails.
+  assert.match(html, /<html lang="en" class="booting">/, "the page starts in its booting state");
+  assert.match(app, /setView\(player\.preferences\.view\);[\s\S]{0,200}classList\.remove\("booting"\)/, "the app shows the page after its first screen");
+  assert.match(html, /addEventListener\("load", function \(\) \{ document\.documentElement\.classList\.remove\("booting"\); \}\)/, "a failed app script still shows the page");
+  assert.match(css, /html\.booting \.app-main \{ visibility: hidden; \}/);
+  ["commissioner-400-700-latin", "gfs-didot-400-latin", "gfs-didot-400-greek"].forEach((font) =>
+    assert.match(html, new RegExp(`<link rel="preload" href="assets/fonts/${font}\\.woff2" as="font" type="font/woff2" crossorigin />`), `${font} loads with the page`));
+  // Touch: no double-tap zoom, a pressed state on every button, and iOS is told to paint it.
+  assert.match(css, /html \{ touch-action: manipulation;/);
+  assert.match(css, /button:active:not\(:disabled\), \.chip:active, summary:active \{ translate: 0 1px;/);
+  assert.match(app, /addEventListener\("touchstart", \(\) => \{\}, \{ passive: true \}\)/);
+  // The sticky bars are solid: no blur to redraw on every scroll frame.
+  assert.match(css, /\.topbar, \.transport-bar, \.app-nav \{ -webkit-backdrop-filter: none; backdrop-filter: none; \}/);
+  // Hairlines are one device pixel on sharp screens.
+  assert.doesNotMatch(css, /1px (solid|dashed) var\(--line(-strong)?\)/, "hairline borders use the --bw width");
+  assert.match(css, /@media \(min-resolution: 2dppx\) \{\s*:root \{ --bw: 0\.5px;/);
+  // Self-tests run one suite per idle slice and never while something plays.
+  assert.match(app, /if \(state\.picking\.playing \|\| AU\.isPlaying\(\)\) \{ window\.setTimeout\(step, 2000\); return; \}/);
+  // The coach asks a server that said no at most once per visit, and waits after any other failure.
+  assert.match(coach, /if \(state\.status === "setup" \|\| Date\.now\(\) < state\.retryAt\) return;/);
+  assert.doesNotMatch(coach, /Vercel secrets|Neon connection/, "no hosting words in player copy");
+});
