@@ -1,99 +1,80 @@
 ---
-name: Dromos Trainer
-description: A practice book for Greek popular music that states the dromos in red before every line, then lets you play.
+name: Graphite
+description: A cool neutral tool surface for practising Greek music on the neck, with one mint accent, one typeface and one colour per chord function.
 colors:
-  cinnabar: "#c43d24"
-  cinnabar-bright: "#e8644a"
-  cinnabar-hover: "#a8321c"
-  cinnabar-wash: "rgba(214, 69, 43, 0.16)"
-  flavour: "#e0553a"
-  tonic-gold: "#c9a24a"
-  tetra-lower: "#7b9fc9"
-  tetra-upper: "#8fb07a"
-  seventh-ochre: "#c79a5a"
-  ink-ground: "#16110d"
-  ink-rail: "#1a140f"
-  ink-raised: "#1c1510"
-  ink-panel: "#1e1712"
-  ink-panel-high: "#281f18"
-  parchment: "#efe6d2"
-  parchment-muted: "rgba(239, 230, 210, 0.8)"
-  parchment-faint: "rgba(239, 230, 210, 0.64)"
-  on-cinnabar: "#fff7ea"
-  ink-grey: "#b9ad97"
-  ink-grey-bright: "#d6ccb6"
-  hairline: "rgba(239, 230, 210, 0.12)"
-  hairline-strong: "rgba(239, 230, 210, 0.24)"
+  surface-bg: "#111417"
+  surface-panel: "#181B1F"
+  surface-control: "#202328"
+  surface-hover: "#262A30"
+  surface-selected: "#2F3339"
+  surface-well: "#0D1013"
+  border-subtle: "#2A2E33"
+  border: "#3C4046"
+  border-strong: "#646970"
+  focus: "#54EBC3"
+  text: "#F0F2F4"
+  text-2: "#B9BEC4"
+  text-3: "#9399A0"
+  text-disabled: "#5F6469"
+  accent: "#22DCB3"
+  accent-hover: "#54EBC3"
+  accent-pressed: "#18C7A1"
+  accent-subtle: "#0C362B"
+  accent-text: "#57DFBA"
+  on-accent: "#061A14"
+  ok: "#4ED08A"
+  warn: "#F2B04B"
+  danger: "#FF7B6E"
+  role-root: "#F5F5F5"
+  role-third: "#E56806"
+  role-fifth: "#008FD2"
+  role-seventh: "#FFB2FC"
+  role-flavour: "#91ED5D"
+  role-other: "#646970"
+  on-role: "#0D1013"
+  neck-string: "#9399A0"
+  neck-fret: "#646970"
+  neck-nut: "#C9CDD2"
+  neck-inlay: "#2F3339"
 typography:
   display:
-    fontFamily: "GFS Didot, Didot, Georgia, Times New Roman, serif"
-    fontSize: "clamp(24px, 2.6vw, 36px)"
-    fontWeight: 400
-    lineHeight: 1.15
-    letterSpacing: "0em"
-  headline:
-    fontFamily: "GFS Didot, Didot, Georgia, Times New Roman, serif"
-    fontSize: "30px"
-    fontWeight: 400
-    lineHeight: 1.05
-    letterSpacing: "0em"
-  title:
-    fontFamily: "GFS Didot, Didot, Georgia, Times New Roman, serif"
-    fontSize: "22px"
-    fontWeight: 400
+    fontFamily: "Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif"
+    fontSize: "clamp(22px, 2.2vw, 28px)"
+    fontWeight: 600
     lineHeight: 1.2
-  martyria-name:
-    fontFamily: "GFS Didot, Didot, Georgia, Times New Roman, serif"
-    fontSize: "19px"
-    fontWeight: 400
-    lineHeight: 1.1
-  martyria-echos:
-    fontFamily: "GFS Didot, Didot, Georgia, Times New Roman, serif"
-    fontSize: "14px"
-    fontWeight: 400
-    lineHeight: 1
+  title:
+    fontFamily: "Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif"
+    fontSize: "20px"
+    fontWeight: 600
+    lineHeight: 1.2
   body:
-    fontFamily: "Commissioner, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif"
-    fontSize: "15px"
-    fontWeight: 400
-    lineHeight: 1.5
-    fontFeature: "tnum"
-  body-large:
-    fontFamily: "Commissioner, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif"
+    fontFamily: "Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif"
     fontSize: "16px"
     fontWeight: 400
-    lineHeight: 1.5
-    fontFeature: "tnum"
-  nav-item:
-    fontFamily: "Commissioner, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif"
+    lineHeight: 1.45
+  secondary:
+    fontFamily: "Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif"
     fontSize: "14px"
-    fontWeight: 500
-    lineHeight: 1.4
+    fontWeight: 400
+    lineHeight: 1.45
   label:
-    fontFamily: "Commissioner, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif"
+    fontFamily: "Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif"
     fontSize: "12px"
     fontWeight: 600
-    lineHeight: 1.3
-    fontFeature: "tnum"
-  group-label:
-    fontFamily: "Commissioner, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif"
-    fontSize: "12px"
-    fontWeight: 700
-    lineHeight: 1.3
-    letterSpacing: "0.1em"
+    lineHeight: 1.45
   button:
-    fontFamily: "Commissioner, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif"
-    fontSize: "15px"
-    fontWeight: 700
+    fontFamily: "Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif"
+    fontSize: "14px"
+    fontWeight: 600
+    lineHeight: 1.2
+  wordmark:
+    fontFamily: "GFS Didot, Didot, Georgia, serif"
+    fontSize: "28px"
+    fontWeight: 400
     lineHeight: 1
-    letterSpacing: "0.02em"
 rounded:
-  witness: "3px"
-  seg-inner: "7px"
-  sm: "8px"
-  seg: "10px"
-  md: "10px"
-  lg: "14px"
+  control: "6px"
+  panel: "10px"
   pill: "999px"
 spacing:
   "1": "4px"
@@ -105,248 +86,224 @@ spacing:
   "12": "48px"
 components:
   button-primary:
-    backgroundColor: "{colors.cinnabar}"
-    textColor: "{colors.on-cinnabar}"
+    backgroundColor: "{colors.accent}"
+    textColor: "{colors.on-accent}"
     typography: "{typography.button}"
-    rounded: "{rounded.md}"
-    padding: "0 20px"
-    height: "46px"
+    rounded: "{rounded.control}"
+    padding: "0 24px"
+    height: "44px"
   button-primary-hover:
-    backgroundColor: "{colors.cinnabar-hover}"
-    textColor: "{colors.on-cinnabar}"
+    backgroundColor: "{colors.accent-hover}"
+    textColor: "{colors.on-accent}"
   button-secondary:
     backgroundColor: "transparent"
-    textColor: "{colors.parchment}"
-    typography: "{typography.label}"
-    rounded: "{rounded.pill}"
-    padding: "0 15px"
-    height: "38px"
+    textColor: "{colors.text}"
+    typography: "{typography.button}"
+    rounded: "{rounded.control}"
+    padding: "0 12px"
+    height: "36px"
   button-secondary-hover:
-    backgroundColor: "{colors.ink-panel-high}"
-    textColor: "{colors.parchment}"
+    backgroundColor: "{colors.surface-hover}"
+    textColor: "{colors.text}"
   context-chip:
-    backgroundColor: "{colors.ink-panel-high}"
-    textColor: "{colors.parchment}"
+    backgroundColor: "transparent"
+    textColor: "{colors.text}"
+    typography: "{typography.button}"
     rounded: "{rounded.pill}"
-    padding: "0 13px"
-    height: "38px"
+    padding: "0 12px"
+    height: "36px"
   option-pill:
     backgroundColor: "transparent"
-    textColor: "{colors.parchment-faint}"
+    textColor: "{colors.text-2}"
     typography: "{typography.label}"
     rounded: "{rounded.pill}"
-    padding: "5px 12px"
-    height: "34px"
+    padding: "0 12px"
+    height: "28px"
   option-pill-on:
-    backgroundColor: "{colors.parchment}"
-    textColor: "{colors.ink-ground}"
-  segmented:
-    backgroundColor: "{colors.ink-panel}"
-    rounded: "{rounded.seg}"
-    padding: "3px"
-  segmented-active:
-    backgroundColor: "{colors.parchment}"
-    textColor: "{colors.ink-ground}"
-    rounded: "{rounded.seg-inner}"
+    backgroundColor: "{colors.surface-selected}"
+    textColor: "{colors.text}"
+  current-item:
+    backgroundColor: "{colors.accent-subtle}"
+    textColor: "{colors.text}"
+    rounded: "{rounded.panel}"
+    padding: "12px 16px"
   nav-item:
     backgroundColor: "transparent"
-    textColor: "{colors.parchment-muted}"
-    typography: "{typography.nav-item}"
-    rounded: "{rounded.sm}"
-    padding: "7px 10px"
+    textColor: "{colors.text-2}"
+    rounded: "{rounded.control}"
+    padding: "8px 12px"
   nav-item-active:
-    backgroundColor: "{colors.ink-panel-high}"
-    textColor: "{colors.parchment}"
-  card-now:
-    backgroundColor: "{colors.cinnabar-wash}"
-    textColor: "{colors.parchment}"
-    rounded: "{rounded.md}"
-    padding: "12px 16px"
-  card-next:
-    backgroundColor: "transparent"
-    textColor: "{colors.parchment-muted}"
-    rounded: "{rounded.md}"
-    padding: "12px 16px"
-  martyria:
-    backgroundColor: "{colors.ink-panel}"
-    textColor: "{colors.cinnabar-bright}"
-    typography: "{typography.martyria-name}"
-    rounded: "{rounded.witness}"
-    padding: "9px 10px 11px"
+    backgroundColor: "{colors.surface-selected}"
+    textColor: "{colors.text}"
   panel:
-    backgroundColor: "{colors.ink-raised}"
-    textColor: "{colors.parchment}"
-    rounded: "{rounded.lg}"
-    padding: "18px"
+    backgroundColor: "{colors.surface-panel}"
+    textColor: "{colors.text}"
+    rounded: "{rounded.panel}"
+    padding: "16px"
   select-field:
-    backgroundColor: "{colors.ink-panel}"
-    textColor: "{colors.parchment}"
+    backgroundColor: "{colors.surface-control}"
+    textColor: "{colors.text}"
     typography: "{typography.label}"
-    rounded: "{rounded.sm}"
-    padding: "8px 9px"
-    height: "40px"
+    rounded: "{rounded.control}"
+    padding: "0 8px"
+    height: "36px"
+  disabled:
+    backgroundColor: "{colors.surface-control}"
+    textColor: "{colors.text-disabled}"
+  neck:
+    backgroundColor: "{colors.surface-well}"
+    textColor: "{colors.text-3}"
+  marker-filled:
+    textColor: "{colors.on-role}"
+    typography: "{typography.label}"
+  marker-other:
+    backgroundColor: "{colors.surface-well}"
+    textColor: "{colors.text-2}"
 ---
 
-# Design System: Dromos Trainer
+# Design System: Graphite
 
 ## Overview
 
-**Creative North Star: "The Psaltic Manuscript"**
+Dromos is a tool that sits on a laptop, an iPad on a music stand or a phone while both hands are on the instrument. The player glances at it. So the chrome is a cool, quiet neutral and the colour is spent on the neck, where it means something.
 
-Dromos reads like a Byzantine chant book laid open beside the instrument. The ground is iron-gall ink, the text is parchment, and before every line of music the mode is stated in red: the martyria, a small cinnabar cartouche reading Ήχος, the dromos in Greek, and its tonic, sits at the head of every neck. Then the line is played. The whole interface exists to get the player from "which tool" to "the neck and the next note" with nothing in between.
+Graphite replaces the brown, cream, red and gold manuscript world. It has three themes built from the same token names:
 
-The chrome is deliberately quiet so the neck can be loud. Panels sit one tonal step above the ground and are separated by hairlines, not shadows. The rail and the top bar use parchment and an ink grey only. Colour is spent on the instrument: cinnabar for the note being played, gold for the tonic, and two muted pigments (lapis and verdigris) that show the lower and upper tetrachord of the dromos on the neck and the tab. Didot carries the voice of the book (tool titles, the drill name, the martyria); Commissioner carries every control and every number, in tabular figures.
+- **Graphite** (default): cool neutral dark surfaces, mint accent.
+- **Marble**: a light theme for daylight on the music stand.
+- **Stage**: pure black, white text, strong edges and larger neck markers.
 
-The density is that of a practice book read at music-stand distance for an hour or more: one row of option pills, the neck at full width, the now and next cards and the tab strip under it, and a dock with one cinnabar Start. Explanation waits behind the Coach drawer; no paragraph sits above the neck. The contract named cinnabar as #d6452b; the build settled on a deeper #c43d24 fill with #e8644a for text and rings, and #d6452b survives only as the base of the cinnabar wash.
+The player picks one under Settings, Theme. The choice is stored on the device (`localStorage` key `dromos-theme`) and applied to `<html data-theme>` by a small script in the page head, before the first paint.
 
-**Key Characteristics:**
-- Iron-gall ink ground with tonal panels and hairline rules; no decorative depth.
-- One cinnabar, reserved: the playing note, the one primary action per tool, the dromos's flavour notes, and "now" labels.
-- Gold only for the tonic; lapis and verdigris only on the neck and the tab.
-- Didot for titles and the martyria, Commissioner for everything you operate.
-- "Next" is a dashed ink outline, never a second hue.
-- The martyria heads every neck and settles like wet ink when the key or dromos changes.
+## Colour
 
-## Colors
+### How the tokens are built
 
-A manuscript palette: dark ink, warm parchment, one red, one gold, and two pigments that live only on the instrument.
+`css/styles.css` opens with one marked region, `THEME TOKENS: BEGIN` to `THEME TOKENS: END`. It is the only place a colour literal may appear.
 
-### Primary
-- **Cinnabar** (#c43d24): the fill of the one primary action per tool (the dock's Start, Solo's Play) and the playing note on the neck.
-- **Bright Cinnabar** (#e8644a): cinnabar as line and text: the martyria's lettering and border tick, the heavy "now" ring on the neck, "Start with" and "Play now" labels, the active phone tab's caret.
-- **Pressed Cinnabar** (#a8321c): hover and press on the cinnabar primary.
-- **Cinnabar Wash** (rgba(214, 69, 43, 0.16)): the ground of the "now" card and of text selection; the only tinted surface in the chrome.
-- **Flavour Red** (#e0553a): the thin ring around the dromos's characteristic notes on the neck (for example the F# and E flat of D Hijaz).
+1. **Primitives** (`--gray-*`, `--mint-*`, `--role-dark-*`, theme picker swatches). Raw values. Components never read them.
+2. **Semantic tokens.** The only colour names a component may use. `:root, [data-theme="graphite"]`, `[data-theme="marble"]` and `[data-theme="stage"]` each set every one of them, plus `color-scheme`.
 
-### Secondary
-- **Tonic Gold** (#c9a24a): the tonic, and nothing else. Gold fills the tonic disc on the picking neck and the tonic cell and degree on the tab.
+Everything below the region uses `var(--token)` or `color-mix(in oklab, var(--token) N%, transparent)`. A test fails if a hex, `rgb()` or `rgba()` value appears outside the region, or if a theme block misses a token.
 
-### Tertiary
-- **Lapis** (#7b9fc9): the lower tetrachord of the dromos on the neck and in the tab, and the chord third where degree colours are shown on the neck.
-- **Verdigris** (#8fb07a): the upper tetrachord on the neck and in the tab, and the chord fifth on the neck.
-- **Ochre** (#c79a5a): the chord seventh as a degree colour on the neck.
+### Semantic tokens
 
-### Neutral
-- **Iron-Gall Ink** (#16110d): the page ground.
-- **Rail Ink** (#1a140f): the left rail, one breath lighter than the page.
-- **Raised Ink** (#1c1510): panels and the phone sheet.
-- **Panel Ink** (#1e1712): controls, segmented tracks, select fields, the martyria's ground.
-- **High Panel Ink** (#281f18): the neck's face, context chips, hover and active rows in the rail.
-- **Parchment** (#efe6d2): all primary text, and the fill of a selected pill or segment (parchment on ink is how selection reads).
-- **Muted Parchment** (rgba(239, 230, 210, 0.8)) and **Faint Parchment** (rgba(239, 230, 210, 0.64)): secondary text, source lines, group labels.
-- **Ink Grey** (#b9ad97) and **Bright Ink Grey** (#d6ccb6): the muted chrome tone that replaced every old blue and green outside the neck.
-- **Hairline** (rgba(239, 230, 210, 0.12)) and **Strong Hairline** (rgba(239, 230, 210, 0.24)): borders, frets, the dashed "next" outline.
-- **On Cinnabar** (#fff7ea): text on a cinnabar fill.
+| Group | Tokens | Use |
+|---|---|---|
+| Surfaces | `--surface-bg`, `--surface-panel`, `--surface-control`, `--surface-hover`, `--surface-selected`, `--surface-well` | Page, panel, control, hover, selected, and the neck ground |
+| Lines | `--border-subtle`, `--border`, `--border-strong`, `--focus` | Dividers, quiet edges, control edges at 3:1, focus ring |
+| Text | `--text`, `--text-2`, `--text-3`, `--text-disabled` | Primary, secondary, tertiary, disabled only |
+| Action | `--accent`, `--accent-hover`, `--accent-pressed`, `--accent-subtle`, `--accent-text`, `--on-accent` | The primary action and the current selection or playing position |
+| State | `--ok`, `--warn`, `--danger` | Right, attention, wrong |
+| Note roles | `--role-root`, `--role-third`, `--role-fifth`, `--role-seventh`, `--role-flavour`, `--role-other`, `--on-role` | Chord function on the neck and in its legends |
+| Neck | `--neck-string`, `--neck-fret`, `--neck-nut`, `--neck-inlay` | The drawn instrument |
+| Other | `--shadow-color`, `--marker-scale` | Shadow base; marker size (1, Stage 1.25) |
 
-### Named Rules
-**The One Red Rule.** Cinnabar marks only what is happening now: the playing note, the single primary action of the tool, the flavour notes, and "now" labels. A tool shows exactly one cinnabar fill; every other action is an outline.
+### Values per theme
 
-**The Gold Tonic Rule.** Gold is the tonic. It never decorates, highlights or signals state.
+| Token | Graphite | Marble | Stage |
+|---|---|---|---|
+| surface-bg | #111417 | #F5F7F9 | #000000 |
+| surface-panel | #181B1F | #FFFFFF | #0A0A0A |
+| surface-control | #202328 | #ECEFF1 | #141414 |
+| surface-selected | #2F3339 | #DADEE3 | #2A2A2A |
+| surface-well | #0D1013 | #E9ECEF | #000000 |
+| border-strong | #646970 | #888D92 | #AFAFAF |
+| text | #F0F2F4 | #15191D | #FFFFFF |
+| text-2 | #B9BEC4 | #43484E | #DADADA |
+| text-3 | #9399A0 | #5E646A | #B8B8B8 |
+| accent | #22DCB3 | #0364B4 | #22DCB3 |
+| on-accent | #061A14 | #FCFCFC | #061A14 |
+| role-root | #F5F5F5 | #171B1F | #F5F5F5 |
+| role-third | #E56806 | #BB4001 | #E56806 |
+| role-fifth | #008FD2 | #0179A3 | #008FD2 |
+| role-seventh | #FFB2FC | #5935BE | #FFB2FC |
+| role-flavour | #91ED5D | #880064 | #91ED5D |
+| on-role | #0D1013 | #FFFFFF | #000000 |
 
-**The Pigments Stay On The Instrument Rule.** Lapis and verdigris appear only on the neck and the tab, where they show the two tetrachords. The rail, top bar, cards and pills stay parchment, ink grey, one cinnabar and one gold.
+Measured WCAG contrast: body text is at least 11:1 on every surface in every theme; `--text-2` at least 6.8:1; `--text-3` at least 4.4:1 (use it on bg, panel and control only, never on `--surface-selected`); on-accent on accent 10.3:1 (Graphite, Stage) and 5.9:1 (Marble). Role fills are at least 4.1:1 against the neck well and carry their label at 4.9:1 or more.
+
+### The rules
+
+- **The accent has two jobs only:** the primary action on the page, and the current selection or the playing position. Kickers, numbered discs, finger numbers, section labels, musical accents and notices are neutral text.
+- **One role, one colour, on every page.** Third, fifth, seventh and flavour always use their role token. Role colours never appear on controls or chrome.
+- **Root** is the lightest neutral (darkest in Marble) with a double ring: a well-coloured gap, then a root-coloured ring. It is found by lightness and shape, not hue.
+- **Other scale tones** are hollow rings in `--role-other` with a `--text-2` label.
+- **Labels on filled markers** use `--on-role`, bold, at least 13 px.
+- **Playing now** is an accent ring, never a role colour.
+- **The two halves of a dromos** (lower and upper tetrachord or pentachord) are two neutral treatments: the lower half filled grey (`--text-3`), the upper half an outlined grey ring. They are never hues, so blue and orange always mean fifth and third.
+- **State colours** are for state: `--ok` right, `--danger` wrong, `--warn` a notice. A wrong answer is never drawn in the accent.
 
 ## Typography
 
-**Display Font:** GFS Didot (with Didot, Georgia, Times New Roman)
-**Body Font:** Commissioner (with the system sans stack), variable 400 to 700, Greek and Latin subsets self-hosted
+One family: **Inter** variable, upright, self-hosted as woff2 in four subsets (latin, latin-ext, greek, greek-ext) with `unicode-range` rules in `css/fonts.css`. Licence: SIL OFL 1.1, `assets/fonts/Inter-OFL.txt`. `--font-text` and `--font-display` are both Inter.
 
-**Character:** A Greek book face for the voice of the manuscript against a clear humanist sans for the work. Didot names things; Commissioner operates them.
+GFS Didot survives in one place: the Δρόμος wordmark in the navigation (`.nav-mark`, `--font-wordmark`), Greek subset only.
 
-### Hierarchy
-- **Display** (Didot 400, clamp(24px, 2.6vw, 36px), 1.15): the drill name on Picking, which doubles as the drill picker; it wraps rather than truncates.
-- **Headline** (Didot 400, 30px, 1.05): the tool title at the left of the top bar.
-- **Title** (Didot 400, 22px): step heads inside a tool, such as Melody's step heading.
-- **Martyria** (Didot 400, 19px name over 14px Ήχος): the witness sign; its tonic line drops to Commissioner 12px muted.
-- **Body** (Commissioner 400, 15px, 1.5, tabular figures): all running UI text; 16px where text is read on a sheet or phone list.
-- **Nav item** (Commissioner 500, 14px): rail entries; 600 for Today and for the active entry.
-- **Label** (Commissioner 600, 12px): pill text, card heads ("Start with", "Next"), source lines.
-- **Group label** (Commissioner 700, 12px, 0.1em, uppercase): the rail's job groups only.
-- **Button** (Commissioner 700, 15px): the cinnabar Start and Play.
+Five sizes and three weights. Nothing else is allowed, and a test checks it.
 
-### Named Rules
-**The Book Voice Rule.** Didot is for titles and the martyria only. Buttons, pills, chips, tabs and numbers speak Commissioner.
+| Token | Size | Use |
+|---|---|---|
+| `--fs-label` | 12 px | Labels, captions, option pills, legends |
+| `--fs-sec` | 14 px | Secondary text, buttons, the body default |
+| `--fs-body` | 16 px | Reading text, card titles |
+| `--fs-title` | 20 px | Section titles |
+| `--fs-display` | clamp(22px, 2.2vw, 28px) | The page title in the top bar and lesson heads |
 
-**The Tabular Rule.** Every number (frets, tempo, bars, scores, degrees) uses tabular figures so columns hold still while the player glances away.
+- Weights: 400 for text, 600 for labels, buttons and titles, 700 for the one figure that must be read at a glance (chord names, the tempo, marker labels).
+- Line heights: `--lh-title` 1.2 for titles, `--lh-text` 1.45 for text. Single-line numerals may use 1.
+- Labels are sentence case, 12 px, 600, `--text-2`. No `text-transform: uppercase`, no `letter-spacing`.
+- No italics, for cues or anything else. `em`, `i` and the rest render upright.
+- Tabular figures only where numbers change in place: SVG text, inputs, the tempo, transport buttons, chip values, degree and count labels. Not on running text, because Inter's `tnum` also widens the hyphen.
+- SVG neck labels use the same tokens. Stage raises its marker labels to `--fs-sec`.
 
-## Layout
+## Radii, density and spacing
 
-Desktop is a fixed 200px rail on Rail Ink beside a single working column. A sticky top bar (60px) holds the Didot tool title, then the context chips (On instrument, Key, Dromos, Rhythm), then Focus, Coach, the player and settings, all on one line above 900px. Under it, in order: the tool's one row of option pills, the neck at full width headed at its left by the martyria (from 1100px the martyria takes its own grid column beside the neck; below that it sits above the neck as a single baseline row), the now and next cards, the tab strip, and the transport dock pinned to the bottom with Start, tempo and Autopilot.
+- Three radii: `--r-control` 6 px for buttons, inputs and selects; `--r-panel` 10 px for panels and cards; `--r-pill` for chips and option pills. Round glyphs use 50%.
+- Three control heights: `--h-primary` 44 px for the main action and every touch target on a coarse pointer, `--h-control` 36 px for standard buttons, selects and chips, `--h-chip` 28 px for compact option chips on fine pointers.
+- Spacing comes from the `--sp` scale only: 4, 8, 12, 16, 24, 32, 48.
 
-The rail groups tools by job: Today; Learn the neck; Practise; Play and write; Ears and rhythm; You. On phones (900px and below) the rail becomes a bottom bar of those six groups, each a drawn stroke icon over a short label (Today, Neck, Practise, Play, Ears, You); tapping a group opens a sheet of its tools above the bar. The phone dock wraps to two rows, and option rows that overflow scroll inside their own box with a fade at the right edge. Tablet (521px to 900px) keeps the tempo slider at full width for an iPad on a stand. Below 700px the tab strip moves directly under the neck.
+## Surfaces and lines
 
-Spacing runs on a 4px base (4, 8, 12, 16, 24, 32, 48). Control heights are 48px for the primary, 40px for fields, 32 to 38px for chips and pills, and at least 44px for touch targets on phone.
+- Separate regions with a surface step and spacing, not outlines. At most two nested surface levels: a panel on the background, then controls or one quiet fill on the panel.
+- Panels and cards inside panels carry no border. A card inside a panel takes `--surface-control`, `--surface-hover` or no fill, never a border plus a fill.
+- `--border-strong` is for real control edges only: inputs, selects, unselected option pills, secondary buttons and the context chips. `--border` and `--border-subtle` are for drawn marks (legend swatches, string lines, bar lines) and the disabled edge.
+- No dashed boxes. A dashed line survives only where it means "coming next" on the neck and in its legend.
+- Hairlines are `--bw`, one CSS pixel on every screen.
 
-## Elevation & Depth
+## States
 
-The system is flat and tonal. Depth comes from five ink steps (ground, rail, raised, panel, high panel) and hairline borders at 12% and 24% parchment. On sharp screens (2x and above) a hairline is one device pixel (0.5px) at 24% and 44%, so rules read as drawn lines and not grey bands. The neck itself is drawn flat: no wood grain, no board or string shadows, no halos except the single cinnabar ring on the note being played. The top bar, the dock and the phone tab bar are solid ink with a hairline: no backdrop blur.
+- **Hover:** `--surface-hover` fill. No lift, no shadow change.
+- **Selected:** `--surface-selected` fill plus weight 600. The single current item (the chord being played, the active step) may use `--accent-subtle` instead.
+- **Focus:** one 2 px `--focus` outline with a 2 px offset on every focusable element. Inside a scrolling strip the offset is inward so the strip cannot clip it.
+- **Disabled:** `--text-disabled` on `--surface-control` with a `--border-subtle` edge. Never opacity.
+- **Pressed:** a 1 px nudge on buttons and chips. No scale.
 
-### Shadow Vocabulary
-- **Sheet lift** (`box-shadow: 0 12px 28px rgba(0, 0, 0, 0.5)`): the phone tool sheet that opens from the bottom bar.
+## Motion
 
-### Named Rules
-**The Flat Ink Rule.** Panels, cards and the neck carry no shadow. A shadow appears only on something that floats over the page: the phone tool sheet and the Autopilot sheet.
-
-## Shapes
-
-Corners are gently rounded and consistent: 8px for rows, fields and rail entries, 10px for cards and the primary button, 14px for panels and the phone sheet, and full pills for chips, option pills and secondary buttons. Segmented controls use a 10px track with 7px segments. The martyria alone has a near-square 3px corner and a 1px cinnabar border with a short centred cinnabar tick beneath it, the one ornament the world allows. Borders are 1px everywhere; coloured side borders are collapsed to the same 1px hairline. "Next" is always a 1px dashed outline at 24% parchment.
+- Transitions run on colour, background, border colour and opacity only, for `--dur-1` (120 ms). Nothing animates width, height, position or layout.
+- Beat pulses, marker arrivals and drawer entrances are keyframe animations tied to playback or a user action, and all of them stop under `prefers-reduced-motion`, which also zeroes every duration token.
 
 ## Components
 
-### Buttons
-Tactile and few: one red per tool, the rest are drawn in ink.
-- **Shape:** gently rounded rectangle (10px) for every primary: the dock's Start and the transport's Play share one shape and carry no shadow.
-- **Primary:** Cinnabar fill, On Cinnabar text, Commissioner 700, 46px tall in the dock (44px on phone), with a drawn play icon leading the label.
-- **Hover / Focus:** hover deepens to Pressed Cinnabar; focus is a 2px parchment outline offset 2px.
-- **Press:** every button, chip and disclosure drops one pixel and darkens the instant it is touched, with no transition.
-- **Secondary:** transparent with a 1px hairline, parchment text, pill; hover fills with High Panel Ink. Check buttons in Ear and Melody are secondary so the tool keeps one cinnabar fill.
+- **Primary button:** `--accent` fill, `--on-accent` label, 44 px high. Hover `--accent-hover`, pressed `--accent-pressed`. One per screen: on pages with the transport that is Play.
+- **Context chips:** value only (D, Major, Hasapiko). The label is the chip's `title` and a visually hidden prefix, so a screen reader says "Key D".
+- **Selected chip, card or row:** see States.
+- **The neck:** `--surface-well` ground, `--neck-*` strings, frets, nut and inlays, role-coloured markers. In Stage the marker circles scale by `--marker-scale` about their own centre.
+- **JS-drawn graphics:** read tokens, never literals. SVG gradient stops use `style="stop-color: var(--token)"` because custom properties do not resolve in presentation attributes. On a theme change the page fires a `dromos-theme` event on `document` so canvas drawings can redraw.
 
-### Chips
-- **Context chips:** High Panel Ink pill, 38px, a small uppercase field label (On, Key, Dromos, Rhythm) in faint parchment beside the value in parchment 600.
-- **Option pills:** transparent pill with hairline and faint text; on, they become a parchment pill with ink text. Autopilot toggles follow the same parchment-on-ink selection on desktop; at 900px and below they fold into one Autopilot button that opens a sheet above the dock, one 52px row per option with a one-line description.
-- **Key pill:** the key to the neck and tab is a closed disclosure pill under the tab strip; no explanation paragraph sits open on the page.
+## Shell
 
-### Segmented Controls
-- **Style:** Panel Ink track (10px, 3px inset), segments 7px; the active segment is a parchment fill with ink text (Guided plan, Phrase workbench, Rhythm comp; quarters, 8ths, triplets).
+- **Top bar:** one 52 px row on desktop and iPad: page title, context chips (scrolling sideways when narrow), Focus, Coach, the player and Settings. On a phone it stays one row: the title shortens, Focus hides and Coach becomes an icon. Controls grow to 44 px on coarse pointers.
+- **Coach dot:** a small neutral dot, shown only while the current page's guide is unread.
+- **Transport dock:** one row. Previous, Play, Next, the tempo, then the sound options. Under 900 px the sound options (voice, Strum, Arpeggiate, Position, Test sound and the audio status) fold behind one Sound button that opens a sheet above the dock; it closes on an outside tap or Escape.
+- **Keyboard keys:** the per-page keyboard line sits in the coach drawer, not in the page.
+- **`!important`:** only on the hidden utilities, the reduced-motion reset, the muted neck dot and the disabled state. A test holds the list.
 
-### Cards / Containers
-- **Panels:** Raised Ink, hairline, 14px corners, 18px padding, no shadow.
-- **Now card:** Cinnabar Wash ground, 1px cinnabar border, 10px corners; its label ("Start with", "Play now") in Bright Cinnabar leads the heading on the same line.
-- **Next card:** transparent with a 1px dashed hairline; label in muted parchment.
+## How to add a theme
 
-### Inputs / Fields
-- **Style:** Panel Ink, 1px hairline, 8px corners, 40px tall, Commissioner 12px 600. The drill picker on Picking is a Didot heading with a drawn chevron and the native select laid invisibly over it.
-- **Focus:** 2px parchment outline; the drill heading takes the outline at 4px offset.
-
-### Navigation
-- **Rail (desktop):** Rail Ink column; brand mark Δρόμος in Didot over a faint uppercase wordmark; group labels in the group-label style; entries in muted parchment, hover and active on High Panel Ink with a strong hairline inset. The active entry is never cinnabar.
-- **Bottom bar (phone):** six groups with 21px stroke icons (1.7 stroke, round caps) over 12px labels; the group holding the current tool goes parchment 700; an open group's sheet rises above the bar on Raised Ink with the sheet lift, its rows 46px tall, the active row on High Panel Ink.
-
-### Icons
-Drawn, one stroke weight, round caps and joins, sized to the text (1em). A shared set replaces text glyphs in labels at runtime: play and stop filled, back, replay, sound, check and cross stroked. Pick-stroke arrows in the tab are notation and stay as typed arrows.
-
-### The Martyria (signature)
-The witness sign that names the dromos before the neck: Ήχος over the dromos in Greek (Χιτζάζ, Ουσάκ, Ματζόρε, Μινόρε, Αρμονικό μινόρε) in Didot, the tonic line in Commissioner (Ρε · Hijaz on D), Bright Cinnabar lettering inside a 1px cinnabar border with a centred tick below. It appears on every neck view (Picking, Solo, Changes gym, Comp, Melody, Song map, Harmony matrix), stays pinned while a phone neck scrolls under it, hides in Focus mode, and on a key or dromos change re-inks with a 520ms settle (opacity, 3px blur and 3px drop resolving on cubic-bezier(0.16, 1, 0.3, 1)); reduced motion removes the settle.
-
-### The Ink Neck (signature)
-The neck face is High Panel Ink with parchment strings (72%), frets (22%), nut (70%) and inlays (16%), drawn flat. Scale notes are parchment discs at 14%; the dromos's halves fill in Lapis and Verdigris; the tonic is Tonic Gold; the playing note carries the one heavy Bright Cinnabar ring (2px), with a parchment outline on its disc. In Solo exactly one landing wears the heavy red ring; every other landing target is an ink ring at 55% parchment, the next landing is a dashed diamond, and flavour notes take a thin Flavour Red ring.
-
-## Do's and Don'ts
-
-### Do:
-- **Do** head every neck with the martyria, in Greek first, and let it re-ink when the key or dromos changes.
-- **Do** keep exactly one cinnabar fill per tool, on its primary action; make every other action a hairline outline.
-- **Do** show selection as parchment on ink (#efe6d2 on #16110d), never as a colour.
-- **Do** draw "next" as a 1px dashed outline at 24% parchment.
-- **Do** keep gold (#c9a24a) for the tonic and lapis (#7b9fc9) and verdigris (#8fb07a) for the tetrachords, on the neck and tab only.
-- **Do** set titles in GFS Didot and every control and number in Commissioner with tabular figures.
-- **Do** keep the neck and its option row above any explanation; put explanation in the Coach drawer.
-
-### Don't:
-- **Don't** put cinnabar on rail entries, chips, card heads, section heads or decoration.
-- **Don't** let lapis, verdigris or any other hue into the rail, top bar, pills or cards.
-- **Don't** set buttons, pills or tabs in Didot.
-- **Don't** add shadows, glows or wood texture to panels, cards or the neck.
-- **Don't** use coloured side borders; borders are 1px hairlines.
-- **Don't** put an uppercase kicker or eyebrow label above a heading; the group labels in the rail are the only uppercase heads.
-- **Don't** use typed glyphs as icons in labels; use the drawn stroke set.
-- **Don't** use em dashes in player-facing copy.
+1. In `css/styles.css`, inside the token region, copy the `[data-theme="marble"]` block and rename it, for example `[data-theme="dusk"]`.
+2. Set every semantic token and `color-scheme`. Keep role colours at 3:1 or more against `--surface-well`, `--on-role` at 4.5:1 on each role fill, and text tiers at 4.5:1 on bg, panel and control. Measure them with `palette/palette_check.py` or any WCAG calculator.
+3. Add the name and its browser-bar colour to both `THEMES` maps in `index.html` (the head boot script and the end-of-body theme script) and a label to `LABELS`. Add a `--swatch-dusk` pair to the primitives and a `.theme-swatch[data-swatch="dusk"]` rule.
+4. Add the name to `THEME_SELECTORS` in `test/redesign-shell.test.js`; the test then checks the new block defines every token.
+5. Screenshot every page in the new theme at the four test sizes and read the images before shipping.

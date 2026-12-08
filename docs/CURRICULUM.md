@@ -5,7 +5,7 @@
 Dromos Trainer develops an intermediate fretted player's ability to **hear a song's
 harmonic motion, find it instantly on their own neck, comp it with economical
 voicings, and solo through it intentionally**. It is for guitar, tetrachordo
-bouzouki, trichordo bouzouki, and mainland laouto (`A D G C`).
+bouzouki, trichordo bouzouki, and mainland (steriano) laouto (`C G D A`).
 
 The app is not a song recogniser and does not promise that theory replaces
 listening. Its job is to close the gap between hearing a change, naming its

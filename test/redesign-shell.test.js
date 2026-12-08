@@ -7,6 +7,40 @@ import { fileURLToPath } from "node:url";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const read = (file) => readFileSync(path.join(root, file), "utf8");
 
+// The semantic colour tokens of brief 4.1: the only colour names components may use.
+const SEMANTIC_TOKENS = [
+  "--surface-bg", "--surface-panel", "--surface-control", "--surface-hover", "--surface-selected", "--surface-well",
+  "--border-subtle", "--border", "--border-strong", "--focus",
+  "--text", "--text-2", "--text-3", "--text-disabled",
+  "--accent", "--accent-hover", "--accent-pressed", "--accent-subtle", "--accent-text", "--on-accent",
+  "--ok", "--warn", "--danger",
+  "--role-root", "--role-third", "--role-fifth", "--role-seventh", "--role-flavour", "--role-other", "--on-role",
+  "--neck-string", "--neck-fret", "--neck-nut", "--neck-inlay"
+];
+const THEME_SELECTORS = {
+  graphite: ':root, [data-theme="graphite"] {',
+  marble: '[data-theme="marble"] {',
+  stage: '[data-theme="stage"] {'
+};
+// Parse each theme block into { "--token": "value", ... } (color-scheme kept too).
+function themeBlocks(css) {
+  const out = {};
+  for (const [name, head] of Object.entries(THEME_SELECTORS)) {
+    const start = css.indexOf("\n" + head);
+    assert.ok(start > -1, `the ${name} theme block exists`);
+    assert.equal(css.indexOf("\n" + head, start + 1), -1, `the ${name} theme block is defined once`);
+    const body = css.slice(start + head.length + 1, css.indexOf("}", start));
+    out[name] = Object.fromEntries(Array.from(body.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/(--[\w-]+|color-scheme)\s*:\s*([^;]+);/g), (m) => [m[1], m[2].trim()]));
+  }
+  return out;
+}
+// The stylesheet with its token region and comments removed: what components use.
+function cssOutsideTokens(css) {
+  const begin = css.indexOf("THEME TOKENS: BEGIN"), end = css.indexOf("THEME TOKENS: END");
+  assert.ok(begin > -1 && end > begin, "the token region is marked");
+  return (css.slice(0, begin) + css.slice(end)).replace(/\/\*[\s\S]*?\*\//g, "");
+}
+
 test("the shell exposes eleven primary destinations including Melody, Picking, and the standalone matrix", () => {
   const html = read("index.html");
   ["today", "hear", "melody", "harmony", "matrix", "solo", "picking", "repertoire", "learn", "coach", "progress"].forEach((nav) => {
@@ -136,16 +170,18 @@ test("Melody leads with Start plus the seven degrees and stages everything else"
 
 test("the design system defines the redesigned tokens", () => {
   const css = read("css/styles.css");
-  // Shell v2 (FR-84): amber now, sky next, Aegean and laurel for the two
-  // halves of the dromos, pearl tonic; Greek-designed text face, Didot display.
-  assert.match(css, /--terracotta: #F5B743/);
-  assert.match(css, /--turquoise: #7FC8EE/);
-  assert.match(css, /--aegean: #3F8FD2/);
-  assert.match(css, /--laurel: #8DB35C/);
-  assert.match(css, /--pearl: #F6F0E4/);
-  assert.match(css, /--font-display: "GFS Didot"/);
-  assert.match(css, /--font-text: "Commissioner"/);
-  assert.match(css, /@supports \(color: color\(display-p3 1 1 1\)\)/, "wide-gamut colour on P3 screens");
+  // Graphite (brief 4.1): one cool neutral world, one mint accent, one family.
+  const graphite = themeBlocks(css).graphite;
+  assert.equal(graphite["--surface-bg"], "var(--gray-1)");
+  assert.match(css, /--gray-1: #111417;/, "the Graphite ground is #111417");
+  assert.match(css, /--mint-9: #22DCB3;/, "the accent is mint #22DCB3");
+  assert.match(css, /--role-dark-third: #E56806;/);
+  assert.match(css, /--role-dark-fifth: #008FD2;/);
+  assert.match(css, /--font-text: "Inter"/, "Inter is the text family");
+  assert.match(css, /--font-display: var\(--font-text\)/, "titles use the same family");
+  assert.match(css, /\.nav-mark \{ font-family: var\(--font-wordmark\)/, "Didot survives only in the wordmark");
+  assert.match(css, /--font-wordmark: "GFS Didot"/);
+  assert.doesNotMatch(css, /display-p3/, "the P3 pigment override is retired with the old world");
   assert.match(css, /@media \(dynamic-range: high\)/, "brighter light on HDR screens");
   assert.match(read("index.html"), /id="coachDrawer"[\s\S]*id="pageGuide"/, "the page guide lives in the Coach drawer");
   assert.match(read("index.html"), /id="chipKey"[\s\S]*id="chipMode"[\s\S]*id="chipRhythm"/, "key, dromos and rhythm are context chips");
@@ -289,7 +325,7 @@ test("every neck is the flat ink neck and the harmony roadmap keeps its styles",
   const css = readFileSync(path.join(root, "css/styles.css"), "utf8");
   assert.doesNotMatch(pv, /HDR\.grain\(\)|pvGlow|pvDotShadow/, "the Picking neck carries no grain, glow or gloss");
   assert.match(fb, /width: 1\.2, height: LAST \* STRING_GAP \+ 14, class: "fb-fret"/, "frets are hairlines");
-  assert.match(css, /svg\.fb-lit \.fb-face, \.pv \.fb-face \{ fill: var\(--panel2\)/, "the board is an ink panel");
+  assert.match(css, /svg\.fb-lit \.fb-face, \.pv \.fb-face \{ fill: var\(--surface-well\)/, "the board is the neck well");
   assert.match(css, /\n\.roadmap-chord \{ display: grid;/, "the roadmap chips have a base style (lost once in PR 3)");
   assert.doesNotMatch(css, /JetBrains Mono/, "one UI face: no monospace costume");
 });
@@ -298,7 +334,10 @@ test("stage first: Harmony's look-ahead and Solo's toolbar sit under the neck", 
   const html = readFileSync(path.join(root, "index.html"), "utf8");
   const css = readFileSync(path.join(root, "css/styles.css"), "utf8");
   assert.ok(html.indexOf('id="cycleRoadmap"') > html.indexOf('id="fretboard"'), "the chord roadmap renders below the neck");
-  assert.match(css, /body\[data-view="solo"\] #stage \.solo-layer-row \{ order: 2;/, "Solo's layer toolbar is ordered after the neck");
+  // The later polish pass moved Solo's option row back above the neck, compact; the superseded
+  // order: 2 rule was deleted rather than left overridden.
+  assert.match(css, /body\[data-view="solo"\] #stage \.solo-layer-row \{ order: 0;/, "Solo's option row sits directly above the neck");
+  assert.doesNotMatch(css, /\.solo-layer-row \{ order: 2;/, "no superseded order rule is left behind");
   assert.match(css, /\.solo-progression-roadmap, body\[data-view="solo"\] #stage \.solo-layer-row \{ flex: none; \}/, "the column layout never stretches the Solo blocks");
 });
 
@@ -365,7 +404,8 @@ test("the screen stays on while a drill plays, and the app has its own icons", (
   assert.match(app, /if \(wakeWanted && document\.visibilityState === "visible"\) keepAwake\(true\);/, "the lock comes back when the tab does");
   assert.match(app, /if \(tellNative\(\{ type: "keepAwake", on: wakeWanted \}\)\) return;/, "inside the iPad app the native shell holds the screen");
   assert.match(html, /<link rel="apple-touch-icon" href="assets\/icons\/apple-touch-icon\.png" \/>/, "the home screen gets a real icon");
-  assert.equal(manifest.background_color, "#16110d", "the launch screen is the ink ground");
+  assert.equal(manifest.background_color, "#111417", "the launch screen is the Graphite ground");
+  assert.equal(manifest.theme_color, "#111417", "the system bars match the Graphite ground");
   manifest.icons.forEach((icon) => assert.ok(existsSync(path.join(root, icon.src)), `${icon.src} exists`));
   assert.ok(manifest.icons.some((icon) => icon.purpose === "maskable"), "one icon is maskable");
 });
@@ -401,7 +441,7 @@ test("launch is steady, touches answer at once, and the coach does not hammer a 
   assert.match(app, /setView\(player\.preferences\.view\);[\s\S]{0,200}classList\.remove\("booting"\)/, "the app shows the page after its first screen");
   assert.match(html, /addEventListener\("load", function \(\) \{ document\.documentElement\.classList\.remove\("booting"\); \}\)/, "a failed app script still shows the page");
   assert.match(css, /html\.booting \.app-main \{ visibility: hidden; \}/);
-  ["commissioner-400-700-latin", "gfs-didot-400-latin", "gfs-didot-400-greek"].forEach((font) =>
+  ["inter-var-latin", "inter-var-greek"].forEach((font) =>
     assert.match(html, new RegExp(`<link rel="preload" href="assets/fonts/${font}\\.woff2" as="font" type="font/woff2" crossorigin />`), `${font} loads with the page`));
   // Touch: no double-tap zoom, a pressed state on every button, and iOS is told to paint it.
   assert.match(css, /html \{ touch-action: manipulation;/);
@@ -410,11 +450,157 @@ test("launch is steady, touches answer at once, and the coach does not hammer a 
   // The sticky bars are solid: no blur to redraw on every scroll frame.
   assert.match(css, /\.topbar, \.transport-bar, \.app-nav \{ -webkit-backdrop-filter: none; backdrop-filter: none; \}/);
   // Hairlines are one device pixel on sharp screens.
-  assert.doesNotMatch(css, /1px (solid|dashed) var\(--line(-strong)?\)/, "hairline borders use the --bw width");
-  assert.match(css, /@media \(min-resolution: 2dppx\) \{\s*:root \{ --bw: 0\.5px;/);
+  assert.doesNotMatch(css, /1px (solid|dashed) var\(--border(-strong|-subtle)?\)/, "hairline borders use the --bw width");
+  // One CSS pixel on every screen: the v115 rule that thinned and darkened hairlines on 2x screens is gone.
+  assert.match(css, /--bw: 1px;/);
+  assert.doesNotMatch(css, /min-resolution: 2dppx/, "no device-pixel hairline override");
   // Self-tests run one suite per idle slice and never while something plays.
   assert.match(app, /if \(state\.picking\.playing \|\| AU\.isPlaying\(\)\) \{ window\.setTimeout\(step, 2000\); return; \}/);
   // The coach asks a server that said no at most once per visit, and waits after any other failure.
   assert.match(coach, /if \(state\.status === "setup" \|\| Date\.now\(\) < state\.retryAt\) return;/);
   assert.doesNotMatch(coach, /Vercel secrets|Neon connection/, "no hosting words in player copy");
 });
+
+test("Graphite, Marble and Stage each define every semantic token", () => {
+  const blocks = themeBlocks(read("css/styles.css"));
+  const keys = (block) => Object.keys(block).filter((k) => k !== "color-scheme").sort();
+  for (const [name, block] of Object.entries(blocks)) {
+    SEMANTIC_TOKENS.forEach((token) => assert.ok(block[token], `${name} sets ${token}`));
+    assert.ok(block["color-scheme"], `${name} sets color-scheme`);
+    assert.deepEqual(keys(block), keys(blocks.graphite), `${name} sets exactly the names Graphite sets`);
+  }
+  assert.equal(blocks.graphite["color-scheme"], "dark");
+  assert.equal(blocks.marble["color-scheme"], "light");
+  assert.equal(blocks.stage["color-scheme"], "dark");
+  assert.equal(blocks.stage["--surface-bg"], "#000000", "Stage is pure black");
+  assert.equal(blocks.stage["--text"], "#FFFFFF", "Stage text is white");
+  assert.equal(blocks.stage["--marker-scale"], "1.25", "Stage draws larger markers");
+  assert.equal(blocks.graphite["--marker-scale"], "1");
+  ["--role-third", "--role-fifth", "--role-seventh", "--role-flavour"].forEach((role) =>
+    assert.equal(blocks.stage[role].toUpperCase(), { "--role-third": "#E56806", "--role-fifth": "#008FD2", "--role-seventh": "#FFB2FC", "--role-flavour": "#91ED5D" }[role], `Stage keeps the Graphite ${role}`));
+  assert.equal(blocks.marble["--surface-bg"], "#F5F7F9");
+  assert.equal(blocks.marble["--accent"], "#0364B4");
+});
+
+test("no colour literal lives outside the token blocks", () => {
+  const css = read("css/styles.css");
+  const outside = cssOutsideTokens(css);
+  const values = Array.from(outside.matchAll(/:\s*([^;{}]*)/g), (m) => m[1]);
+  const literals = values.filter((value) => /#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\(|display-p3/.test(value));
+  assert.deepEqual(literals, [], "colours outside the theme blocks must be tokens or color-mix of tokens");
+  // The retired world's names are gone from the stylesheet and the scripts.
+  const legacy = /var\(--(bg|bg2|panel|panel2|raised|line|line-strong|muted|faint|terracotta[\w-]*|aegean[\w-]*|turquoise[\w-]*|laurel|pearl|violet|amber[\w-]*|pomegranate|flavour|signal-[\w-]+|c-[\w-]+|fn-[\w-]+|tetra-[\w-]+)\)/;
+  assert.doesNotMatch(css, legacy, "legacy colour tokens are replaced by semantic tokens");
+  ["js/neck-hdr.js", "js/picking-view.js", "js/fretboard.js"].forEach((file) =>
+    assert.doesNotMatch(read(file), legacy, `${file} reads no legacy colour token`));
+  assert.doesNotMatch(css, /parchment|cinnabar/i, "no trace of the manuscript world");
+  // The neck script draws with tokens and no longer paints a grain canvas the CSS hid.
+  const hdr = read("js/neck-hdr.js");
+  assert.doesNotMatch(hdr, /#[0-9a-fA-F]{3,8}\b|rgba?\(/, "neck-hdr.js has no colour literal");
+  assert.doesNotMatch(hdr, /createElement\("canvas"\)|toDataURL/, "no grain canvas");
+  assert.match(hdr, /style="stop-color: \$\{value\}"/, "gradient stops read tokens through the style attribute");
+});
+
+test("note roles: one colour per chord function, halves are neutral, playing is the accent", () => {
+  const css = read("css/styles.css");
+  assert.match(css, /\.fb-dot\[data-group="third"\] \.dot-bg \{ fill: var\(--role-third\); \}/);
+  assert.match(css, /\.fb-dot\[data-group="fifth"\] \.dot-bg \{ fill: var\(--role-fifth\); \}/);
+  assert.match(css, /\.fb-dot\[data-group="root"\] \.dot-bg, \.fb-dot\[data-group="tonic"\] \.dot-bg, \.pv-dot\.tonic \.pv-body,[^{]*\{\s*fill: var\(--role-root\); stroke: var\(--surface-well\)[^}]*drop-shadow/,
+    "root is the lightest neutral with a double ring");
+  assert.match(css, /\.fb-dot \.dot-label \{ fill: var\(--on-role\); font-weight: 700; \}/, "labels on filled markers are dark and bold");
+  // The two halves of the dromos are filled vs outlined grey, never the third and fifth hues.
+  assert.match(css, /\.pv-dot\.half-lower \.pv-body \{ fill: var\(--text-3\); \}/);
+  assert.match(css, /\.pv-dot\.half-upper \.pv-body \{ fill: var\(--surface-well\); stroke: var\(--text-3\)/);
+  const halves = Array.from(css.matchAll(/[^{}]*half-(lower|upper)[^{}]*\{[^}]*\}/g), (m) => m[0]);
+  halves.forEach((rule) => assert.doesNotMatch(rule, /--role-(third|fifth|seventh|flavour)/, `a scale half never takes a role colour: ${rule.trim()}`));
+  assert.match(css, /\.pv-dot\.now \.pv-body \{ stroke: var\(--accent\); stroke-width: 3; \}/, "the playing note is an accent ring");
+});
+
+test("Inter is self-hosted in four subsets and the theme boots before the stylesheet", () => {
+  const fonts = read("css/fonts.css");
+  ["latin", "latin-ext", "greek", "greek-ext"].forEach((subset) => {
+    const file = `assets/fonts/inter-var-${subset}.woff2`;
+    assert.match(fonts, new RegExp(`font-family: 'Inter';[^}]*src: url\\(\\.\\./${file.replace(/[.]/g, "\\.")}\\) format\\('woff2'\\);\\s*unicode-range:`), `${subset} has a unicode-range rule`);
+    assert.ok(existsSync(path.join(root, file)), `${file} ships`);
+    assert.equal(readFileSync(path.join(root, file)).subarray(0, 4).toString("latin1"), "wOF2", `${file} is a real woff2`);
+  });
+  assert.ok(existsSync(path.join(root, "assets/fonts/Inter-OFL.txt")), "the OFL licence ships with the font");
+  assert.doesNotMatch(fonts, /Commissioner|italic/, "one upright family");
+  assert.equal((fonts.match(/font-family: 'GFS Didot'/g) || []).length, 1, "one Didot face, for the wordmark");
+  const css = read("css/styles.css");
+  assert.doesNotMatch(css, /font-style: italic/, "nothing is set in italic");
+  assert.match(css, /font-variant-numeric: tabular-nums/, "numbers use tabular figures");
+
+  const html = read("index.html");
+  const boot = html.indexOf('localStorage.getItem("dromos-theme")');
+  assert.ok(boot > -1 && boot < html.indexOf('<link rel="stylesheet"'), "the theme boot script runs before any stylesheet");
+  assert.match(html, /var theme = "graphite";[\s\S]*?THEMES\.hasOwnProperty\(saved\)/, "an unknown stored value falls back to Graphite");
+  assert.match(html, /<meta name="theme-color" content="#111417" \/>/);
+});
+
+test("the settings drawer offers three live, persistent themes", () => {
+  const html = read("index.html");
+  const drawer = html.slice(html.indexOf('id="settingsDrawer"'), html.indexOf("</details>", html.indexOf('id="settingsDrawer"')));
+  assert.ok(drawer.indexOf('id="themeChoices"') > -1 && drawer.indexOf('id="themeChoices"') < drawer.indexOf("<h3>Harmony</h3>"),
+    "Theme is the first group in the settings drawer");
+  assert.match(html, /var LABELS = \{ graphite: "Graphite", marble: "Marble", stage: "Stage" \};/, "the three choices");
+  assert.match(html, /radio\.type = "radio"; radio\.name = "dromosTheme"/, "radio-style choices");
+  assert.match(html, /window\.DromosTheme = \{ get: get, set: set, list: /, "the theme API");
+  assert.match(html, /localStorage\.setItem\(KEY, name\)/, "the choice persists on the device");
+  assert.match(html, /new CustomEvent\("dromos-theme"/, "JS-drawn graphics hear the switch");
+  assert.match(html, /meta\.setAttribute\("content", THEMES\[name\]\)/, "the browser chrome follows the theme");
+});
+
+test("one type scale, three weights, three radii, no shouting labels", () => {
+  const css = read("css/styles.css");
+  // Five size tokens, nothing else. A size is a token, inherit, or 0 (a text node hidden by size).
+  assert.match(css, /--fs-label: 12px; --fs-sec: 14px; --fs-body: 16px; --fs-title: 20px;\n  --fs-display: clamp\(22px, 2\.2vw, 28px\);/, "the five size tokens");
+  assert.match(css, /--lh-title: 1\.2; --lh-text: 1\.45;/, "two line heights");
+  const sizes = new Set(Array.from(css.matchAll(/font-size:\s*([^;}]+)/g), (m) => m[1].trim()));
+  sizes.forEach((v) => assert.match(v, /^(var\(--fs-(label|sec|body|title|display)\)|inherit|0)$/, `font-size ${v} is not on the scale`));
+  Array.from(css.matchAll(/\bfont:\s*([^;}]+)/g), (m) => m[1].trim()).forEach((v) =>
+    assert.match(v, /^(inherit|var\(--fs-(label|sec|body|title|display)\)\/var\(--lh-(text|title)\) var\(--font-[a-z]+\))$/, `font shorthand ${v} is off the scale`));
+  const weights = new Set(Array.from(css.matchAll(/font-weight:\s*([^;}]+)/g), (m) => m[1].trim()));
+  weights.forEach((w) => assert.match(w, /^(400|600|700|inherit)$/, `font-weight ${w} is not one of 400, 600, 700`));
+  // Labels are sentence case: no uppercase, no tracking.
+  assert.doesNotMatch(css, /text-transform:\s*uppercase/, "labels are sentence case");
+  assert.doesNotMatch(css, /letter-spacing/, "no tracked labels");
+  // Three radii.
+  assert.match(css, /--r-control: 6px;\n  --r-panel: 10px;\n  --r-pill: 999px;/, "three radius tokens");
+  Array.from(css.matchAll(/border-radius:\s*([^;}]+)/g), (m) => m[1].trim()).forEach((v) =>
+    v.split(/\s+/).forEach((part) => assert.match(part, /^(var\(--r-(control|panel|pill)\)|50%|0|inherit)$/, `radius ${v} is off the three tokens`)));
+  // Motion is colour only, on the 120ms token.
+  assert.match(css, /--dur-1: 120ms;/);
+  Array.from(css.matchAll(/transition:\s*([^;}]+)/g), (m) => m[1].trim()).forEach((v) =>
+    assert.match(v, /^(none|((color|background-color|border-color|opacity) var\(--dur-1\) var\(--ease\)(, )?)+)$/, `transition ${v} animates more than colour`));
+});
+
+test("!important only where a utility or a user setting must win", () => {
+  const css = read("css/styles.css").replace(/\/\*[\s\S]*?\*\//g, "");
+  // Allow-list: the hidden utilities, the reduced-motion reset, the muted neck dot (beats an
+  // animation's opacity), and the disabled state (beats any component fill).
+  const allowed = [/^\.hidden \{/, /^\.visually-hidden \{/, /^\*, \*::before, \*::after \{/, /^\.fb-dot\.neck-muted \{/, /^:is\(button, select, textarea, input[^{]*\):disabled/];
+  css.split("\n").filter((line) => line.includes("!important")).forEach((line) => {
+    const rule = line.trim();
+    const owner = rule.includes("{") ? rule : css.slice(0, css.indexOf(line)).split("}").pop().trim();
+    assert.ok(allowed.some((re) => re.test(owner)), `unlisted !important: ${rule}`);
+  });
+});
+
+test("the shell is one quiet row: value-only chips, a folding Sound sheet, keys in the drawer", () => {
+  const html = read("index.html");
+  const css = read("css/styles.css");
+  assert.match(css, /\.topbar \{\n  position: sticky; top: 0; z-index: 50;\n  display: flex; align-items: center; gap: var\(--sp-3\); flex-wrap: nowrap;\n  height: 52px;/, "the top bar is one 52px row");
+  ["Key", "Dromos", "Rhythm"].forEach((label) =>
+    assert.match(html, new RegExp(`title="${label}"><span class="visually-hidden">${label} </span><b id=`), `the ${label} chip shows its value only`));
+  assert.doesNotMatch(html, /class="chip"[^>]*><small>/, "no visible chip labels");
+  assert.match(html, /<details class="sound-more" id="soundMore" open>\s*<summary>Sound<\/summary>/, "secondary sound options fold behind Sound");
+  assert.match(html, /window\.matchMedia\("\(max-width: 900px\)"\)/, "the fold follows the 900px breakpoint");
+  const drawer = html.slice(html.indexOf('id="coachDrawer"'), html.indexOf("</aside>", html.indexOf('id="coachDrawer"')));
+  assert.match(drawer, /id="keyboardHint"/, "the keyboard line lives in the coach drawer, out of the page flow");
+  assert.equal((html.match(/id="keyboardHint"/g) || []).length, 1);
+  assert.match(css, /\.tbtn\.primary \{[^}]*background: var\(--accent\);/, "Play is accent filled");
+  assert.doesNotMatch(css, /button:disabled \{ opacity/, "disabled is a colour state, not opacity");
+  assert.doesNotMatch(css, /translateY\(-1px\)/, "no hover lift");
+});
+

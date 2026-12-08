@@ -12,7 +12,7 @@ exercise and be able to open it. Examples:
 - “I cannot hear the move from Gm to A7” → explain the dominant pull in D minor,
   then offer **Open Song Map: D minor, iv–V–i**.
 - “Where are Dm triads on mainland laouto?” → explain the choice, then open
-  **Triads: D minor, Laouto A–D–G–C**.
+  **Triads: D minor, Laouto C–G–D–A**.
 - “What should I practise for Hijaz Zeibekiko?” → distinguish pulse from dromos,
   then offer **Styles: Zeibekiko** and **Song Map: D Hijaz**.
 

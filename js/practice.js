@@ -152,8 +152,14 @@
       // On a 3-course trichordo the run may have to begin above the lowest
       // string, so allow starting anywhere that still leaves two strings.
       const maxStart = Math.max(0, OPEN.length - 2);
+      // A run across the strings climbs one course at a time, so it must not
+      // start below the courses that rise in pitch to the top one. On the
+      // steriano laouto (C G D A, G lowest) that is the G course.
+      let tail = OPEN.length - 1;
+      while (tail > 0 && OPEN[tail - 1] < OPEN[tail]) tail--;
+      const firstStart = Math.min(Math.max(o.startString, tail), maxStart);
       outer:
-      for (let ss = o.startString; ss <= maxStart && !asc; ss++) {
+      for (let ss = firstStart; ss <= maxStart && !asc; ss++) {
         const starts = [];
         for (let f = 0; f <= maxFret(); f++) {
           if ((((OPEN[ss] + f) % 12) + 12) % 12 === startPc) starts.push(f);

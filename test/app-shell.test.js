@@ -141,7 +141,7 @@ test("the installable app shell links its offline assets", () => {
   assert.match(html, /js\/harmony-journey\.js/);
   assert.match(html, /id="scoreFile"/);
   assert.match(html, /id="analysisInstrument"/);
-  assert.match(read("js/tuning.js"), /Laouto \(mainland\)/);
+  assert.match(read("js/tuning.js"), /Laouto \(steriano\)/);
   assert.match(read("js/app.js"), /seventh \|\| chordTone\(chord, "R"\)/,
     "triad lessons must use the root anchor instead of inventing a seventh");
   assert.match(read("js/app.js"), /renderSoloRoad/);
@@ -335,11 +335,11 @@ test("Harmony progression workout transposes verified modal routes", () => {
 
 test("focus colours retain labels, shape cues, and readable secondary text", () => {
   const css = read("css/styles.css");
-  // The stage palette (FR-84): warm graphite ground, readable secondary text.
-  assert.match(css, /--bg: #0D0E11/);
-  assert.match(css, /--text: #F1ECE3/);
-  assert.match(css, /--muted: rgba\(241, 236, 227, 0\.78\)/);
-  assert.match(css, /--faint: rgba\(241, 236, 227, 0\.62\)/);
+  // Graphite (brief 4.1): cool neutral ground, three text tiers, all AA on the panels.
+  assert.match(css, /--gray-1: #111417;/);
+  assert.match(css, /--gray-12: #F0F2F4;/);
+  assert.match(css, /--text-2: var\(--gray-11\);/);
+  assert.match(css, /--text-3: var\(--gray-10\);/);
   assert.match(css, /\.dot-next-ring[^}]*stroke-dasharray/,
     "Next must remain dashed so timing is not encoded by colour alone");
 });
@@ -472,7 +472,7 @@ test("the shell has one purpose system, honest chrome, and working escape hatche
   assert.match(html, /class="nav-group-label" data-nav-group="practise"[\s\S]{0,700}data-nav="picking"/,
     "the rail groups tools by job; on a phone each group opens as a sheet");
   // Motion + layout tokens exist and reduced motion zeroes them.
-  assert.match(css, /--h-primary: 48px; --h-control: 40px; --h-chip: 32px;/,
+  assert.match(css, /--h-primary: 44px; --h-control: 36px; --h-chip: 28px;/,
     "control-height tokens are the sizing law");
   assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{\n  :root \{ --dur-1: 0ms; --dur-2: 0ms; --dur-3: 0ms; \}/,
     "reduced motion zeroes the kit in one place");
@@ -511,7 +511,7 @@ test("the shell has one purpose system, honest chrome, and working escape hatche
   assert.match(app, /if \(!passes\.some\(\(pass\) => pass\.nodes\.length && signature\(pass\.nodes\) !== home\)\) return first;/,
     "a drill that does not follow the position (open courses, fixed routes) is left alone");
   assert.match(html, /data-picking-travel="off">Stay in one position</, "the player can switch travel off");
-  assert.match(css, /:focus-visible \{ outline: 2px solid var\(--turquoise\); outline-offset: 2px;/,
+  assert.match(css, /:focus-visible \{ outline: 2px solid var\(--focus\); outline-offset: 2px;/,
     "one focus ring everywhere");
   assert.match(css, /@starting-style \{\n  \.roadmap-chord, \.today-card, \.ptab-bar \{ opacity: 0;/,
     "re-rendered collections enter, they do not pop");

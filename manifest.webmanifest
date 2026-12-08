@@ -4,8 +4,8 @@
   "description": "Practise Greek laiko and rebetiko on bouzouki and guitar: the dromoi on the neck, picking drills, chords and songs.",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#16110d",
-  "theme_color": "#16110d",
+  "background_color": "#111417",
+  "theme_color": "#111417",
   "icons": [
     {
       "src": "assets/icons/icon-192.png",

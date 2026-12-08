@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#16110d" />
+  <meta name="theme-color" content="#111417" />
   <meta name="description" content="A serious ear-training and fretboard curriculum for Greek modal harmony on guitar, bouzouki, and laouto." />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png" />
@@ -14,9 +14,19 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Dromos" />
   <title>Dromos Trainer · Hear changes. Map the neck. Play the song.</title>
-  <link rel="preload" href="assets/fonts/commissioner-400-700-latin.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="preload" href="assets/fonts/gfs-didot-400-latin.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="preload" href="assets/fonts/gfs-didot-400-greek.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="assets/fonts/inter-var-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="assets/fonts/inter-var-greek.woff2" as="font" type="font/woff2" crossorigin />
+  <script>
+    // Theme boot: apply the stored theme before the first paint (Graphite, Marble or Stage).
+    (function () {
+      var THEMES = { graphite: "#111417", marble: "#F5F7F9", stage: "#000000" };
+      var theme = "graphite";
+      try { var saved = localStorage.getItem("dromos-theme"); if (saved && THEMES.hasOwnProperty(saved)) theme = saved; } catch (e) {}
+      document.documentElement.dataset.theme = theme;
+      var meta = document.querySelector('meta[name="theme-color"]');
+      if (meta) meta.setAttribute("content", THEMES[theme]);
+    })();
+  </script>
   <link rel="stylesheet" href="css/fonts.css?v=95" />
   <link rel="stylesheet" href="css/styles.css?v=115" />
 </head>
@@ -25,6 +35,8 @@
     <aside id="coachDrawer" class="coach-drawer" hidden aria-label="Coach for this page">
       <div class="coach-drawer-head"><span>Coach</span><button type="button" id="coachDrawerClose" class="drawer-close" aria-label="Close the coach">✕</button></div>
       <div id="pageGuide" class="page-guide" aria-live="polite"></div>
+      <!-- The keyboard line for this page lives in the coach drawer, out of the page flow. -->
+      <p class="drawer-keys"><b>Keys</b> <span id="keyboardHint" class="hint">Number keys jump between practice areas</span></p>
     </aside>
     <div id="ctxPop" class="ctx-pop" hidden role="dialog" aria-label="Choose"></div>
     <div id="toast" class="toast" hidden role="status" aria-live="polite"></div>
@@ -85,18 +97,18 @@
       <header class="topbar">
         <div class="ctx-title"><b id="ctxPage">Today</b><span id="ctxKey"></span></div>
         <div class="ctx-chips" id="ctxChips">
-          <div class="top-instrument chip">
-            <label for="tuningSel">On</label>
+          <div class="top-instrument chip" title="Instrument">
+            <label for="tuningSel" class="visually-hidden">Instrument</label>
             <select id="tuningSel" aria-label="Instrument and tuning" aria-describedby="tuningSub"></select>
             <span id="tuningSub" class="tuning-sub"></span>
           </div>
-          <button type="button" class="chip" id="chipKey" aria-haspopup="dialog"><small>Key</small><b id="chipKeyVal">D</b></button>
-          <button type="button" class="chip" id="chipMode" aria-haspopup="dialog"><small>Dromos</small><b id="chipModeVal">Major</b></button>
-          <button type="button" class="chip" id="chipRhythm" aria-haspopup="dialog"><small>Rhythm</small><b id="chipRhythmVal">Hasapiko</b></button>
+          <button type="button" class="chip" id="chipKey" aria-haspopup="dialog" title="Key"><span class="visually-hidden">Key </span><b id="chipKeyVal">D</b></button>
+          <button type="button" class="chip" id="chipMode" aria-haspopup="dialog" title="Dromos"><span class="visually-hidden">Dromos </span><b id="chipModeVal">Major</b></button>
+          <button type="button" class="chip" id="chipRhythm" aria-haspopup="dialog" title="Rhythm"><span class="visually-hidden">Rhythm </span><b id="chipRhythmVal">Hasapiko</b></button>
         </div>
         <div class="top-right">
           <button type="button" class="ctx-btn" id="btnFocus" aria-pressed="false" title="Hide everything except the practice (F)">Focus</button>
-          <button type="button" class="ctx-btn" id="btnCoachDrawer" aria-expanded="false" aria-controls="coachDrawer" title="What to do on this page (?)">Coach<i id="coachDot" class="coach-dot hidden" aria-hidden="true"></i></button>
+          <button type="button" class="ctx-btn" id="btnCoachDrawer" aria-expanded="false" aria-controls="coachDrawer" title="What to do on this page (?)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.3 2.4c-.6.2-.9.7-.9 1.3v.5M12 16.6v.4"/></svg><span class="ctx-btn-text">Coach</span><i id="coachDot" class="coach-dot hidden" aria-hidden="true"></i></button>
           <div id="profileApp"></div>
           <details class="settings-drawer" id="settingsDrawer">
             <summary aria-label="All settings">
@@ -107,6 +119,11 @@
             </summary>
             <div class="drawer-panel" role="group" aria-label="All settings">
               <div class="drawer-head"><b>All settings</b><span>Grouped by what they change. Everything applies immediately.</span><button id="drawerClose" class="drawer-close" type="button" aria-label="Close settings">✕</button></div>
+              <section class="drawer-group theme-group" aria-labelledby="themeTitle">
+                <h3 id="themeTitle">Theme</h3>
+                <!-- The three theme choices (Graphite, Marble, Stage) are drawn by the theme script at the end of the page. -->
+                <div class="theme-choices" id="themeChoices" role="radiogroup" aria-labelledby="themeTitle"></div>
+              </section>
               <section class="drawer-group">
                 <h3>Harmony</h3>
                 <label><input type="checkbox" id="tglHoldI" checked /> Phrase as ii · V · I · I (hold I two bars)</label>
@@ -783,7 +800,6 @@
           <aside id="readout" class="readout" aria-label="Chord inspector"></aside>
         </section>
 
-        <div id="keyboardHint" class="hint">Number keys jump between practice areas</div>
       </main>
 
       <!-- ================= Transport ================= -->
@@ -802,19 +818,26 @@
             <label for="bpm">Tempo <b id="bpmVal">84</b> BPM</label>
             <input id="bpm" type="range" min="40" max="200" value="84" />
           </div>
-          <label class="voice-pick" for="voiceSel"><span class="visually-hidden">Practice sound</span>
-            <select id="voiceSel" aria-label="Chord sound">
-              <option value="studio" selected>Studio piano · sampled</option>
-              <option value="piano">Warm keys · offline fallback</option>
-            </select>
-          </label>
-          <div class="audition">
-            <button id="btnStrum" class="mini">Strum</button>
-            <button id="btnArp" class="mini">Arpeggiate</button>
-            <button id="btnShift" class="mini">Position: auto</button>
-            <button id="btnSoundCheck" class="mini sound-check" type="button">♪ Test sound</button>
-            <span id="audioReadyStatus" class="audio-ready-status" role="status" aria-live="polite">Tap Test sound if audio is silent</span>
-          </div>
+          <!-- Sound options sit inline on wide screens and fold behind one Sound button under 900px
+               (the shell script at the end of the page opens or closes the fold by width). -->
+          <details class="sound-more" id="soundMore" open>
+            <summary>Sound</summary>
+            <div class="sound-options">
+              <label class="voice-pick" for="voiceSel"><span class="visually-hidden">Practice sound</span>
+                <select id="voiceSel" aria-label="Chord sound">
+                  <option value="studio" selected>Studio piano · sampled</option>
+                  <option value="piano">Warm keys · offline fallback</option>
+                </select>
+              </label>
+              <div class="audition">
+                <button id="btnStrum" class="mini">Strum</button>
+                <button id="btnArp" class="mini">Arpeggiate</button>
+                <button id="btnShift" class="mini">Position: auto</button>
+                <button id="btnSoundCheck" class="mini sound-check" type="button">♪ Test sound</button>
+                <span id="audioReadyStatus" class="audio-ready-status" role="status" aria-live="polite">Tap Test sound if audio is silent</span>
+              </div>
+            </div>
+          </details>
         </section>
       </footer>
       <footer class="transport-bar picking-transport" aria-label="Picking playback transport">
@@ -848,6 +871,7 @@
   <script src="js/theory.js?v=95"></script>
   <script src="js/harmony-journey.js?v=15"></script>
   <script src="js/modes.js?v=95"></script>
+  <script src="js/scale-library.js?v=116"></script>
   <script src="js/chord-map.js?v=17"></script>
   <script src="js/chord-path.js?v=25"></script>
   <script src="js/melody-harmony.js?v=27"></script>
@@ -884,6 +908,62 @@
     // The page stays hidden until the app has drawn its first screen. If the app
     // script fails, show the page anyway once everything has loaded.
     window.addEventListener("load", function () { document.documentElement.classList.remove("booting"); });
+    // Theme switching: three named themes, stored on this device, applied live.
+    (function () {
+      var THEMES = { graphite: "#111417", marble: "#F5F7F9", stage: "#000000" };
+      var LABELS = { graphite: "Graphite", marble: "Marble", stage: "Stage" };
+      var KEY = "dromos-theme";
+      var box = document.getElementById("themeChoices");
+      if (box) {
+        Object.keys(THEMES).forEach(function (name) {
+          var label = document.createElement("label");
+          label.className = "theme-choice";
+          var radio = document.createElement("input");
+          radio.type = "radio"; radio.name = "dromosTheme"; radio.value = name;
+          var swatch = document.createElement("span");
+          swatch.className = "theme-swatch"; swatch.setAttribute("data-swatch", name); swatch.setAttribute("aria-hidden", "true");
+          label.append(radio, swatch, LABELS[name]);
+          box.appendChild(label);
+        });
+      }
+      function get() { var t = document.documentElement.dataset.theme; return THEMES.hasOwnProperty(t) ? t : "graphite"; }
+      function sync() {
+        var current = get();
+        var radios = document.querySelectorAll('input[name="dromosTheme"]');
+        for (var i = 0; i < radios.length; i++) radios[i].checked = radios[i].value === current;
+      }
+      function set(name) {
+        if (!THEMES.hasOwnProperty(name)) name = "graphite";
+        document.documentElement.dataset.theme = name;
+        try { localStorage.setItem(KEY, name); } catch (e) {}
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", THEMES[name]);
+        sync();
+        document.dispatchEvent(new CustomEvent("dromos-theme", { detail: { theme: name } }));
+        return name;
+      }
+      window.DromosTheme = { get: get, set: set, list: function () { return Object.keys(THEMES); } };
+      document.addEventListener("change", function (event) {
+        var t = event.target;
+        if (t && t.name === "dromosTheme" && t.checked) set(t.value);
+      });
+      sync();
+    })();
+    // Dock: the sound options fold behind one Sound button under 900px and close on an outside tap.
+    (function () {
+      var fold = document.getElementById("soundMore");
+      if (!fold || !window.matchMedia) return;
+      var narrow = window.matchMedia("(max-width: 900px)");
+      function fit() { fold.open = !narrow.matches; }
+      if (narrow.addEventListener) narrow.addEventListener("change", fit); else narrow.addListener(fit);
+      document.addEventListener("click", function (event) {
+        if (narrow.matches && fold.open && !fold.contains(event.target)) fold.open = false;
+      });
+      fold.addEventListener("keydown", function (event) {
+        if (event.key === "Escape" && narrow.matches && fold.open) { fold.open = false; fold.querySelector("summary").focus(); }
+      });
+      fit();
+    })();
   </script>
 </body>
 </html>

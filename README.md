@@ -307,7 +307,7 @@ Everything — grips, scale paths, overlays — redraws for the selected instrum
 | Guitar (drop D) | `D A D G B E` |
 | **Bouzouki tetrachordo** | `C F A D` — the guitar's top four strings, each down a whole step |
 | Bouzouki trichordo | `D A D` |
-| Mainland laouto | `A D G C` |
+| Laouto (steriano, mainland) | `C G D A` in fifths, 4th course to 1st; octave pairs on C, G and D |
 
 When a chord has more notes than the instrument has strings, it thins automatically —
 the 5th goes first, then the root, so the guide tones survive.

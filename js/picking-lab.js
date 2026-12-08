@@ -1587,7 +1587,11 @@
     const slots = Math.max(1, barBeats || 1) * Math.max(1, subdivision || 1);
     const out = [];
     bars.forEach((bar, barIndex) => {
-      const tones = bar.tones.slice().sort((left, right) => left.stringIndex - right.stringIndex);
+      // Sounding pitch, not course index: on the re-entrant laouto (C3 G2
+      // D3 A3) the 3rd course sounds below the 4th, so "B" is the lowest
+      // note wherever it sits. On a monotonic tuning the two orders agree.
+      const tones = bar.tones.slice().sort((left, right) =>
+        (left.midi != null && right.midi != null ? left.midi - right.midi : 0) || left.stringIndex - right.stringIndex);
       if (!tones.length) return;
       const pick = (where) => {
         if (where === "B") return tones[0];
@@ -2657,6 +2661,10 @@
     check("the house pattern picks down down down down up down up down", "D,D,D,D,U,D,U,D", house.map((event) => event.technique).join(","));
     const four = { symbol: "D", degreeLabel: "I", tones: [2, 3, 4, 5].map((stringIndex) => ({ stringIndex, fret: 2, midi: 50 + stringIndex * 5, freq: 440, note: {} })) };
     check("a string the chord lacks falls back to the bass", "2,2,3,4,3,5,3,4", chordPickEvents([four], chordPickPattern("house"), 2, 4).map((event) => event.stringIndex).join(","));
+    // Re-entrant laouto grip: G2 sits on course 1, C3 on course 0. The bass is
+    // the sounding lowest note, so B reads course 1 first.
+    const reentrant = { symbol: "C", degreeLabel: "I", tones: [{ stringIndex: 0, fret: 0, midi: 48, freq: 440, note: {} }, { stringIndex: 1, fret: 0, midi: 43, freq: 440, note: {} }, { stringIndex: 2, fret: 2, midi: 52, freq: 440, note: {} }] };
+    check("chord picking names the bass by sounding pitch on a re-entrant tuning", "1,0,0,2", chordPickEvents([reentrant], chordPickPattern("alternating-bass"), 1, 4).map((event) => event.stringIndex).join(","));
     check("the pattern cycles to fill a long bar exactly", 18, chordPickEvents([six], chordPickPattern("house"), 2, 9).length);
     check("every chord-pick pattern parses", true, CHORD_PICK_PATTERNS.every((pattern) => chordPickSteps(pattern).every((step) => /^(B|A|[1-6])$/.test(step.where))));
     // Fingering: every fretted note gets a finger, shifts are marked.

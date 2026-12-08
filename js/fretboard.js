@@ -35,14 +35,27 @@
   // Find a compact, playable grip for a voicing.
   // voicing: array of note objects (low->high) each with {pc, role, ...}.
   // Returns { placements: [{stringIndex, fret, note}], span } or null.
+  // Placements follow the voicing, so they run from the lowest SOUNDING note
+  // up: placements[0] is the bass. The voicing is laid on the chosen strings
+  // in the order of their open pitch, and each note must sound above the one
+  // before (no voice crosses below a lower-tuned string). On a monotonic
+  // tuning (guitar, drop D, bouzouki) that order IS string order, so nothing
+  // changes there. On the re-entrant laouto the 3rd course (G2) comes before
+  // the 4th (C3), so a grip's bass can sit on the G course.
+  function byOpenPitch(set, OPEN) {
+    return set.slice().sort((a, b) => OPEN[a] - OPEN[b] || a - b);
+  }
+
   function search(voicing, preferredPos, maxSpan) {
     const OPEN = open();
     const pcs = voicing.map((n) => n.pc);
     const n = voicing.length;
     let best = null;
 
-    stringSets(n).forEach((set) => {
-      const skips = skipPenalty(set);
+    stringSets(n).forEach((stringSet) => {
+      // Skips count physical neighbours, so they use the course order.
+      const skips = skipPenalty(stringSet);
+      const set = byOpenPitch(stringSet, OPEN);
       for (let basePos = 0; basePos <= nFrets() - maxSpan; basePos++) {
         const frets = [];
         let prevPitch = -Infinity;
@@ -77,6 +90,18 @@
       }
     });
     return best;
+  }
+
+  // The lowest sounding placement of a grip (its bass), by pitch, never by
+  // string index: on the laouto the 3rd course sounds below the 4th.
+  function bassOf(placements) {
+    const OPEN = open();
+    let best = null;
+    (placements || []).forEach((p) => {
+      const midi = p.midi != null ? p.midi : OPEN[p.stringIndex] + p.fret;
+      if (!best || midi < best.midi) best = { midi, placement: p };
+    });
+    return best ? best.placement : null;
   }
 
   // Widen the stretch until something is playable. A close-position dom7 with the
@@ -185,6 +210,9 @@
     const OPEN_NAMES = openNames();
     const NSTR = OPEN.length;    // MI-12: string count is dynamic
     const LAST = NSTR - 1;
+    const PITCH_RANK = [];
+    OPEN.map((midi, index) => index).sort((a, b) => OPEN[a] - OPEN[b] || a - b)
+      .forEach((stringIndex, rank) => { PITCH_RANK[stringIndex] = rank; });
     while (svg.firstChild) svg.removeChild(svg.firstChild);
     const N_FRETS = nFrets();
     // A phone-sized neck folds after fret 12 instead of becoming a tiny 24-
@@ -267,9 +295,13 @@
       for (let i = 0; i < NSTR; i++) {
         const sIdx = LAST - i;
         const x1 = GEO.padL, x2 = GEO.padL + GEO.nutW + count * GEO.fretW, y = yForString(i, first);
-        const thick = 1 + (LAST - sIdx) * 0.25;
+        // Gauge follows pitch, not position: on the re-entrant laouto the
+        // G course (3rd from the top) is the thickest. Same as before on
+        // monotonic tunings, where pitch rank equals the string index.
+        const rank = PITCH_RANK[sIdx];
+        const thick = 1 + (LAST - rank) * 0.25;
         if (HDR) {
-          const gauge = 1 + (LAST - sIdx) * 0.3;
+          const gauge = 1 + (LAST - rank) * 0.3;
           g.appendChild(el("rect", { x: x1, y: y - gauge / 2, width: x2 - x1, height: gauge, class: "fb-string" }));
         } else {
           g.appendChild(el("line", { x1, y1: y, x2, y2: y, class: "fb-string", "stroke-width": thick }));
@@ -574,5 +606,5 @@
     }
   }
 
-  window.Fretboard = { setPathIndex, get N_FRETS() { return nFrets(); }, stringSets, findGrip, allTonePositions, neckLayout, render };
+  window.Fretboard = { setPathIndex, get N_FRETS() { return nFrets(); }, stringSets, findGrip, bassOf, allTonePositions, neckLayout, render };
 })();

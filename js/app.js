@@ -830,7 +830,7 @@
     if (c.focus !== "hear") return;
     const sets = TR.stringSets3();
     const names = window.Tuning.names();
-    const automatic = Math.max(0, window.Tuning.count() - 3);
+    const automatic = TR.defaultStringSet ? TR.defaultStringSet() : Math.max(0, window.Tuning.count() - 3);
     if (c.stringSet != null && !sets.some((set) => set[0] === c.stringSet)) c.stringSet = null;
     $("cycleSetSel").innerHTML = `<option value="">Auto · ${names.slice(automatic, automatic + 3).join("–")}</option>` +
       sets.slice().reverse().map((set) => `<option value="${set[0]}"${c.stringSet === set[0] ? " selected" : ""}>${names.slice(set[0], set[0] + 3).join("–")}</option>`).join("");
@@ -857,7 +857,8 @@
     const open = window.Tuning.open();
     return shape.placements.map((placement) => {
       const midi = placement.midi == null ? open[placement.stringIndex] + placement.fret : placement.midi;
-      return { midi, freq: 440 * Math.pow(2, (midi - 69) / 12) };
+      // The course rides along so a laouto octave course sounds both strings.
+      return { midi, stringIndex: placement.stringIndex, freq: 440 * Math.pow(2, (midi - 69) / 12) };
     });
   }
 
@@ -2025,7 +2026,7 @@
     const chosen = !location ? "No compact shape in this range"
       : state.position == null ? "Auto-selected " + location
         : "Near pinned position " + state.position + " · " + location;
-    holder.innerHTML = `<section class="instrument-answer"><div><span>Instrument map</span><h3>${escapeHtml(record.chord.raw)} on ${escapeHtml(window.Tuning.current().name)}</h3><p>${escapeHtml(chosen)}. Gold rings mark the strong arrival tones.</p></div><div class="analysis-fretboard-wrap"><svg id="analysisFretboard" role="img" aria-label="${escapeHtml(record.chord.raw)} chord chart"></svg></div><div class="analysis-tab"><b>Playable tab · high to low</b><pre>${escapeHtml(tabForGrip(grip))}</pre><p>Strong targets: ${record.strong.map((tone) => escapeHtml(tone.name + " (" + tone.role + ")")).join(" · ")}</p></div></section>`;
+    holder.innerHTML = `<section class="instrument-answer"><div><span>Instrument map</span><h3>${escapeHtml(record.chord.raw)} on ${escapeHtml(window.Tuning.current().name)}</h3><p>${escapeHtml(chosen)}. Gold rings mark the strong arrival tones.</p></div><div class="analysis-fretboard-wrap"><svg id="analysisFretboard" role="img" aria-label="${escapeHtml(record.chord.raw)} chord chart"></svg></div><div class="analysis-tab"><b>Playable tab · ${window.Tuning.isMonotonic() ? "high to low" : "1st course to 4th"}</b><pre>${escapeHtml(tabForGrip(grip))}</pre><p>Strong targets: ${record.strong.map((tone) => escapeHtml(tone.name + " (" + tone.role + ")")).join(" · ")}</p></div></section>`;
     if (!grip) return;
     FB.render($("analysisFretboard"), {
       grip,
@@ -3116,7 +3117,7 @@
     const L = state.lab;
     return {
       layout: L.layout, position: L.position, startDegree: L.startDegree,
-      startString: L.startString, firstStroke: L.firstStroke, updown: L.updown
+      startString: crossStartString(L.layout, L.startString), firstStroke: L.firstStroke, updown: L.updown
     };
   }
 
@@ -3344,6 +3345,32 @@
         colorGroup: note.colorGroup || (String(note.role || "").includes("3") ? "third" : note.role === "R" ? "root" : "scaledeg")
       })
     };
+  }
+
+  // ---- Course order on re-entrant tunings ---------------------------------
+  // The laouto's courses are C3 G2 D3 A3: pitch does not rise with the course
+  // index. These helpers give "higher course" a pitch meaning. On every
+  // monotonic tuning the rank IS the index and the rising tail starts at 0,
+  // so the drills built on them are unchanged there.
+  function coursePitchRank() {
+    const open = window.Tuning.open();
+    const rank = [];
+    open.map((midi, index) => index).sort((a, b) => open[a] - open[b] || a - b)
+      .forEach((stringIndex, position) => { rank[stringIndex] = position; });
+    return rank;
+  }
+  // First course of the highest run of courses that rise in pitch one after
+  // another (laouto: G D A, index 1). Runs across the strings start there.
+  function risingTailStart() {
+    const open = window.Tuning.open();
+    let start = open.length - 1;
+    while (start > 0 && open[start - 1] < open[start]) start--;
+    return start;
+  }
+  // Start course for a run that crosses the strings in index order (n per
+  // string): never below the rising tail, so each new course is higher.
+  function crossStartString(layout, requested) {
+    return layout === "horizontal" ? requested : Math.max(requested || 0, risingTailStart());
   }
 
   function nearestPickingPlacement(note, anchor, position) {
@@ -3667,10 +3694,17 @@
     const pairs = [];
     for (let index = 0; index + 2 < road.length && pairs.length < 7; index++) {
       const lower = road[index], third = road[index + 2];
-      const course = lower.stringIndex + 1;
-      if (course >= open.length) continue;
-      const fret = third.midi - open[course];
-      if (fret < 0 || fret > 15 || Math.abs(fret - lower.fret) > 3) continue;
+      // The next course up in PITCH among the two neighbours: course + 1 on
+      // a monotonic tuning; on the laouto the G course's other neighbour, C,
+      // also sits above it.
+      const reach = (stringIndex) => {
+        if (stringIndex < 0 || stringIndex >= open.length || open[stringIndex] <= open[lower.stringIndex]) return null;
+        const at = third.midi - open[stringIndex];
+        return at < 0 || at > 15 || Math.abs(at - lower.fret) > 3 ? null : at;
+      };
+      const course = reach(lower.stringIndex + 1) != null ? lower.stringIndex + 1 : lower.stringIndex - 1;
+      const fret = reach(course);
+      if (fret == null) continue;
       pairs.push({
         lower: Object.assign({}, lower),
         upper: pickingNode({ stringIndex: course, fret }, Object.assign({}, third.note)),
@@ -3763,7 +3797,7 @@
     } else {
       const path = P.buildPath(context.tonic, modeId, {
         layout: wb.route === "diagonal" ? "3nps" : "box", position: context.position,
-        startDegree: wb.route === "diagonal" ? wb.startDegree + 1 : 1, startString: 0,
+        startDegree: wb.route === "diagonal" ? wb.startDegree + 1 : 1, startString: crossStartString(wb.route === "diagonal" ? "3nps" : "box", 0),
         firstStroke: state.picking.firstStroke, updown: false
       });
       pool = path ? path.nodes.map((node) => Object.assign({}, node)) : [];
@@ -3839,7 +3873,11 @@
     road.forEach((node) => { (byCourse[node.stringIndex] = byCourse[node.stringIndex] || []).push(node); });
     const courses = Object.keys(byCourse).map(Number).sort((a, b) => a - b);
     let best = null;
+    const openMidi = window.Tuning.open();
     for (let i = 0; i + 1 < courses.length; i++) {
+      // The cell climbs: skip a pair whose next course sounds lower (the
+      // laouto's C course sits above its G course in pitch).
+      if (openMidi[courses[i + 1]] <= openMidi[courses[i]]) continue;
       const lower = byCourse[courses[i]], upper = byCourse[courses[i + 1]];
       if (!best || Math.min(lower.length, 3) + Math.min(upper.length, 2) > best.score) {
         best = { lower, upper, score: Math.min(lower.length, 3) + Math.min(upper.length, 2) };
@@ -3873,6 +3911,9 @@
     const rotations = [[0, 1, 2], [1, 2, 0], [2, 0, 1]];
     const climb = [];
     let floorMidi = midiOf(lowestRoot);
+    // "A higher course" means higher in pitch order (the same as the index
+    // everywhere but the re-entrant laouto).
+    const rank = coursePitchRank();
     rotations.forEach((rotation, inversionIndex) => {
       let prevMidi = floorMidi - 1;
       let prevString = -1;
@@ -3887,7 +3928,7 @@
         // ladder form - instead of collapsing onto the open strings.
         const pool = all.filter((placement) => placement.note.pc === tone.pc && midiOf(placement) > prevMidi
           && (noteIndex > 0 || placement.stringIndex === lowestRoot.stringIndex));
-        const climbing = pool.filter((placement) => placement.stringIndex > prevString);
+        const climbing = pool.filter((placement) => rank[placement.stringIndex] > prevString);
         // After the shape's first note fixes the window, later tones stay in
         // that window (closest fret wins) - a CLOSED, movable shape, not a
         // voicing that borrows open strings and stops being transposable.
@@ -3905,7 +3946,7 @@
         if (candidates.length) {
           shape.push({ placement: candidates[0], tone });
           prevMidi = midiOf(candidates[0]);
-          prevString = candidates[0].stringIndex;
+          prevString = rank[candidates[0].stringIndex];
         }
       });
       if (shape.length === 3) {
@@ -4048,9 +4089,14 @@
   // The four-string group a drill works in: the top four by default; the
   // guitar can also use the middle and low groups. Three-course instruments
   // use all three courses (no course to skip).
+  // A re-entrant tuning (the laouto, C3 G2 D3 A3, in fifths) works on its
+  // highest run of rising courses, G D A: in fifths a spread fits three
+  // neighbouring courses with no skip.
   function spreadGroup(kind) {
     const count = window.Tuning.open().length;
     if (count < 4) return [0, count - 1];
+    const tail = risingTailStart();
+    if (tail > count - 4) return [tail, count - 1];
     if (kind === "middle" && count >= 5) return [count - 5, count - 2];
     if (kind === "low" && count >= 6) return [count - 6, count - 3];
     return [count - 4, count - 1];
@@ -4505,7 +4551,7 @@
     const layout = ROUTE_LOCKED[exercise.id] ? exercise.layout : routedLayout;
     const path = P.buildPath(context.tonic, pickingModeId(context), {
       layout, position: context.position, startDegree: state.lab.startDegree,
-      startString: layout === "horizontal" ? window.Tuning.open().length - 1 : state.lab.startString,
+      startString: layout === "horizontal" ? window.Tuning.open().length - 1 : crossStartString(layout, state.lab.startString),
       firstStroke: state.picking.firstStroke,
       // Every generic line goes up AND back: an ascending-only loop leaps an
       // octave back to its start every pass, drilling a jump no phrase uses.
@@ -4585,6 +4631,9 @@
   // each higher tone on the same or a higher course, smallest stretch wins.
   function pickingArpShape(pitches, rootCourse, rootFret) {
     const open = window.Tuning.open();
+    const rank = coursePitchRank();
+    const byRank = [];
+    rank.forEach((position, stringIndex) => { byRank[position] = stringIndex; });
     const limit = pitches.length > 3 ? 5 : 4;
     let best = null;
     const walk = (index, placed) => {
@@ -4596,14 +4645,16 @@
           if (!at) return;
           const before = placed[at - 1];
           if (item.stringIndex === before.stringIndex) cost += 2 + Math.abs(item.fret - before.fret) * 0.5;
-          if (item.stringIndex - before.stringIndex > 1) cost += 4;
+          if (Math.abs(item.stringIndex - before.stringIndex) > 1) cost += 4;
           if (item.fret === 0 && rootFret > 3) cost += 6;
         });
         if (!best || cost < best.cost) best = { cost, placed: placed.slice() };
         return;
       }
       const before = placed[index - 1];
-      for (let stringIndex = before.stringIndex; stringIndex < open.length; stringIndex++) {
+      // Same or higher course in pitch order (string order on monotonic tunings).
+      for (let r = rank[before.stringIndex]; r < open.length; r++) {
+        const stringIndex = byRank[r];
         const fret = pitches[index] - open[stringIndex];
         if (fret < 0 || fret > 19) continue;
         placed.push({ stringIndex, fret });
@@ -4726,9 +4777,16 @@
     const tones = [root, third].concat(seventh ? [seventh] : [chord.notes.find((note) => /5/.test(String(note.role)))]).filter(Boolean);
     if (tones.length < 3) return [];
     const out = [];
-    for (let bass = 0; bass < open.length - 2; bass++) for (let fret = 0; fret <= 13; fret++) {
+    // Courses walked in pitch order (string order on monotonic tunings), so
+    // the laouto's G course can carry the bass under its C course.
+    const rank = coursePitchRank();
+    const byRank = [];
+    rank.forEach((position, stringIndex) => { byRank[position] = stringIndex; });
+    for (let b = 0; b < open.length - 2; b++) for (let fret = 0; fret <= 13; fret++) {
+      const bass = byRank[b];
       if ((((open[bass] + fret) % 12) + 12) % 12 !== root.pc) continue;
-      for (let s1 = bass + 1; s1 < open.length - 1; s1++) for (let s2 = s1 + 1; s2 < open.length && s2 <= bass + 3; s2++) {
+      for (let r1 = b + 1; r1 < open.length - 1; r1++) for (let r2 = r1 + 1; r2 < open.length && r2 <= b + 3; r2++) {
+        const s1 = byRank[r1], s2 = byRank[r2];
         [[tones[1], tones[2]], [tones[2], tones[1]]].forEach(([low, high]) => {
           const f1 = (((low.pc - open[s1]) % 12) + 12) % 12, f2 = (((high.pc - open[s2]) % 12) + 12) % 12;
           const options1 = [f1, f1 + 12].filter((value) => value <= 15), options2 = [f2, f2 + 12].filter((value) => value <= 15);
@@ -5067,7 +5125,9 @@
     const nameOf = (pc) => { const hit = scale.find((note) => note.pc === pc); return hit ? hit.name : M.simplify(M.nameFor(0, pc)); };
     const { chords } = M.buildProgression(context.tonic, modeId, state.progId);
     const open = window.Tuning.open();
-    const lowString = state.picking.variant === "middle" ? Math.max(0, open.length - 4) : open.length - 3;
+    // Default: the triads' own default set (the top three strings, or C-G-D
+    // on the re-entrant laouto, whose G-D-A set is too wide for close triads).
+    const lowString = state.picking.variant === "middle" ? Math.max(0, open.length - 4) : (TR.defaultStringSet ? TR.defaultStringSet() : open.length - 3);
     const nodes = [];
     let rising = true;
     chords.forEach((chord, chordIndex) => {
@@ -5565,8 +5625,11 @@
     if (variant !== "cross") { const [lower, upper] = pickingPairStrings(variant); return buildOn(lower, upper); }
     const window_ = [Math.max(0, context.position - 1), context.position + 5];
     const cells = [];
-    for (let lower = 0; lower + 1 < open.length; lower++) {
-      buildOn(lower, lower + 1, window_).forEach((cell) => cells.push(Object.assign(cell, { label: `${cell.numeral} ${cell.symbol} · pair ${window.Tuning.names()[lower]}-${window.Tuning.names()[lower + 1]}` })));
+    for (let course = 0; course + 1 < open.length; course++) {
+      // The lower-tuned course of the pair takes the low tone (on the laouto
+      // the G course sits under the C course next to it).
+      const [lower, upper] = open[course + 1] > open[course] ? [course, course + 1] : [course + 1, course];
+      buildOn(lower, upper, window_).forEach((cell) => cells.push(Object.assign(cell, { label: `${cell.numeral} ${cell.symbol} · pair ${window.Tuning.names()[lower]}-${window.Tuning.names()[upper]}` })));
     }
     return cells;
   }
@@ -5619,7 +5682,7 @@
       road.degrees.forEach((startDegree) => {
         const path = P.buildPath(context.tonic, modeId, {
           layout: road.layout, position: context.position, startDegree,
-          startString: road.layout === "horizontal" ? top : 0, firstStroke: state.picking.firstStroke, updown: true
+          startString: road.layout === "horizontal" ? top : crossStartString(road.layout, 0), firstStroke: state.picking.firstStroke, updown: true
         });
         if (!path || path.nodes.length < 3) return;
         const key = signature(path.nodes);
@@ -6144,7 +6207,7 @@
     const layout = exercise.sequence === "arpeggio" ? "2nps" : exercise.compare ? compareLayout : exercise.layout;
     const options = {
       layout, position: state.lab.position, startDegree: state.lab.startDegree,
-      startString: state.lab.startString, firstStroke: state.picking.firstStroke,
+      startString: crossStartString(layout, state.lab.startString), firstStroke: state.picking.firstStroke,
       updown: exercise.id === "outside-pairs" || exercise.id === "mixed-crossings" || exercise.id === "triplet-grammar"
     };
     const positions = P.positionsFor(tonic, state.modeId, options, state.lab.position).filter((item) => item.lowFret <= 15);
@@ -7029,7 +7092,7 @@
     const cur = path[Math.min(state.triads.step, path.length - 1)];
     if (!cur) return;
     AU.ensure();
-    AU.playChord(cur.placements.map((p) => ({ freq: 440 * Math.pow(2, (p.midi - 69) / 12) })), "strum", undefined, chordReferenceVoice());
+    AU.playChord(cur.placements.map((p) => ({ stringIndex: p.stringIndex, freq: 440 * Math.pow(2, (p.midi - 69) / 12) })), "strum", undefined, chordReferenceVoice());
   }
 
   function stepTriad(d) {
@@ -7041,7 +7104,7 @@
   function syncTriadControls() {
     const sets = TR.stringSets3();
     const names = window.Tuning.names();
-    const automatic = Math.max(0, window.Tuning.count() - 3);
+    const automatic = TR.defaultStringSet ? TR.defaultStringSet() : Math.max(0, window.Tuning.count() - 3);
     $("setSel").innerHTML = `<option value="">Auto · ${names.slice(automatic, automatic + 3).join("–")}</option>` +
       sets.map((s) => `<option value="${s[0]}"${state.triads.stringSet === s[0] ? " selected" : ""}>${
         names.slice(s[0], s[0] + 3).join("-")} strings</option>`).join("");
