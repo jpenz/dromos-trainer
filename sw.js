@@ -1,6 +1,6 @@
-const CACHE = "dromos-trainer-v116";
+const CACHE = "dromos-trainer-v117";
 const APP_SHELL = [
-  "./", "./index.html", "./manifest.webmanifest", "./css/styles.css?v=116", "./css/fonts.css?v=116",
+  "./", "./index.html", "./manifest.webmanifest", "./css/styles.css?v=117", "./css/fonts.css?v=116",
   "./assets/fonts/inter-var-latin.woff2", "./assets/fonts/inter-var-latin-ext.woff2", "./assets/fonts/inter-var-greek.woff2", "./assets/fonts/inter-var-greek-ext.woff2", "./assets/fonts/gfs-didot-400-greek.woff2",
   "./js/tuning.js?v=116", "./js/profiles.js?v=116", "./js/theory.js?v=95", "./js/harmony-journey.js?v=15", "./js/modes.js?v=95", "./js/scale-library.js?v=116", "./js/chord-map.js?v=17", "./js/chord-path.js?v=25", "./js/melody-harmony.js?v=27", "./js/pitch-lab.js?v=23", "./js/ear-drills.js?v=53", "./js/styles.js?v=95", "./js/analysis.js?v=95", "./js/studies.js?v=14", "./js/musicxml.js?v=14", "./js/resources.js?v=95", "./js/video.js?v=95", "./js/coach.js?v=115", "./js/practice.js?v=116", "./js/bouzouki-knowledge.js?v=114", "./js/picking-lab.js?v=116", "./js/picking-view.js?v=115", "./js/neck-hdr.js?v=116", "./js/practice-engine.js?v=88", "./js/onset-listener.js?v=91", "./js/take-recorder.js?v=100", "./js/toolkit.js?v=95", "./js/songs.js?v=95", "./js/tactical-examples.js?v=95",
   "./js/triads.js?v=116", "./js/fretboard.js?v=116", "./js/guitar-voicings.js?v=14", "./js/audio.js?v=116", "./js/page-guides.js?v=116", "./js/neck-explorer.js?v=116", "./js/explorer.js?v=116", "./js/app.js?v=116",

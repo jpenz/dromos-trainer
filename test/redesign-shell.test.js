@@ -595,7 +595,8 @@ test("the shell is one quiet row: value-only chips, a folding Sound sheet, keys 
     assert.match(html, new RegExp(`title="${label}"><span class="visually-hidden">${label} </span><b id=`), `the ${label} chip shows its value only`));
   assert.doesNotMatch(html, /class="chip"[^>]*><small>/, "no visible chip labels");
   assert.match(html, /<details class="sound-more" id="soundMore" open>\s*<summary>Sound<\/summary>/, "secondary sound options fold behind Sound");
-  assert.match(html, /window\.matchMedia\("\(max-width: 900px\)"\)/, "the fold follows the 900px breakpoint");
+  assert.match(html, /window\.matchMedia\("\(max-width: 1100px\)"\)/, "the fold follows the 1100px breakpoint");
+  assert.match(css, /@media \(max-width: 1100px\) \{\s*\.sound-more \{ position: relative; \}/, "the Sound sheet styles use the same 1100px breakpoint as the script");
   const drawer = html.slice(html.indexOf('id="coachDrawer"'), html.indexOf("</aside>", html.indexOf('id="coachDrawer"')));
   assert.match(drawer, /id="keyboardHint"/, "the keyboard line lives in the coach drawer, out of the page flow");
   assert.equal((html.match(/id="keyboardHint"/g) || []).length, 1);

@@ -28,7 +28,7 @@
     })();
   </script>
   <link rel="stylesheet" href="css/fonts.css?v=116" />
-  <link rel="stylesheet" href="css/styles.css?v=116" />
+  <link rel="stylesheet" href="css/styles.css?v=117" />
 </head>
 <body>
   <div class="app">
@@ -819,7 +819,7 @@
             <label for="bpm">Tempo <b id="bpmVal">84</b> BPM</label>
             <input id="bpm" type="range" min="40" max="200" value="84" />
           </div>
-          <!-- Sound options sit inline on wide screens and fold behind one Sound button under 900px
+          <!-- Sound options sit inline on wide screens and fold behind one Sound button under 1100px
                (the shell script at the end of the page opens or closes the fold by width). -->
           <details class="sound-more" id="soundMore" open>
             <summary>Sound</summary>
@@ -952,11 +952,11 @@
       });
       sync();
     })();
-    // Dock: the sound options fold behind one Sound button under 900px and close on an outside tap.
+    // Dock: the sound options fold behind one Sound button under 1100px and close on an outside tap.
     (function () {
       var fold = document.getElementById("soundMore");
       if (!fold || !window.matchMedia) return;
-      var narrow = window.matchMedia("(max-width: 900px)");
+      var narrow = window.matchMedia("(max-width: 1100px)");
       function fit() { fold.open = !narrow.matches; }
       if (narrow.addEventListener) narrow.addEventListener("change", fit); else narrow.addListener(fit);
       document.addEventListener("click", function (event) {
