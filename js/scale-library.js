@@ -18,6 +18,7 @@
     bouzoukispot: { url: "https://www.bouzoukispot.com/", type: "fan directory site" },
     mixingaband: { url: "https://mixingaband.com/bouzouki-chords-and-scales/", type: "blog" },
     goumas: { url: "https://www.rebetikoseminar.com/wp-content/uploads/2015/12/praktika_5_2013.pdf", type: "seminar proceedings (teacher)" },
+    sarakatsianos: { url: "https://olympias.lib.uoi.gr/jspui/bitstream/teiep/512/1/lpm_000146.pdf", type: "academic thesis" },
     ordoulidis: { url: "https://etheses.whiterose.ac.uk/id/eprint/3230/1/Ordoulidis_Final.Thesis.pdf", type: "academic thesis" },
     papageorgiou: { url: "https://pergamos.lib.uoa.gr/uoa/dl/frontend/file/lib/default/data/2921734/theFile", type: "academic thesis" },
     katsanevaki: { url: "https://amsacta.unibo.it/id/eprint/3203/1/Microsoft_Word_-_Katsanevaki_MOISA%2CBologna__2_.pdf", type: "academic paper" },
@@ -136,11 +137,10 @@
       note: "Ordoulidis, bouzoukispot and MaqamWorld give this form, the same notes as Neveser. Goumas seems to use the name for the minor dromos instead.",
       src: ["ordoulidis", "bouzoukispot", "mwNawaAthar", "goumas"]
     }),
-    S("niavent_minor", "Niavent as minor (inferred)", "Νιαβέντ", "dromos", [0, 2, 3, 5, 7, 8, 11], {
+    S("niavent_minor", "Niavent (Zotos) / harmonic minor", "Νιαβέντ", "dromos", [0, 2, 3, 5, 7, 8, 11], {
       disputed: true,
-      descending: [0, 2, 3, 5, 7, 8, 10],
-      note: "No source gives these notes. Goumas files minor songs under Niavent; Ordoulidis matches Nihavend to harmonic minor. Comes down as natural minor.",
-      src: ["goumas", "ordoulidis"]
+      note: "The laouto teacher Christos Zotos teaches Niavent with these notes, the same going up and coming down. Mystakidis calls this scale the harmonic minor and gives the name Niavent to the Neveser form.",
+      src: ["sarakatsianos", "ordoulidis", "goumas"]
     }),
     S("neveser", "Neveser", "Νεβεσέρ", "dromos", [0, 2, 3, 6, 7, 8, 11], {
       disputed: true,

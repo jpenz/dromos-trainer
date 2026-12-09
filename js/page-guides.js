@@ -26,6 +26,27 @@
       terms: [["Root", "The home note of the scale, drawn with a double ring."], ["Custom", "A set of notes changed from a named scale. Save keeps it under My scales on this device."], ["Octave pair", "On the laouto the C, G and D courses pair a thick string with a thin one an octave higher."]],
       targetId: "exploreNeck"
     },
+    chords: {
+      purpose: "Every way to hold a chord",
+      answer: "Pick a chord, see every way to hold it, pick one, hear it.",
+      result: "The table under the neck shows the best grip for each bass note in each part of the neck.",
+      steps: ["Choose the root and the chord type.", "Read the table: each row is a bass note, each column a part of the neck. Tap a box to put that grip on the neck and hear it.", "Use ← and → to walk the grips up the neck and ↑ and ↓ to change the bass note; Strum and Arpeggiate play the grip again."],
+      done: "You can play the chord with the root, the 3rd and the 5th in the bass in two parts of the neck.",
+      why: "The lowest note decides how a chord sits under a melody, so the same chord in another inversion or position is a different colour, not a spare fingering.",
+      terms: [
+        ["Chord box", "Courses run left to right as they sit on the instrument, frets run down. A dot is a fretted note with its finger number, ○ is an open course, × is a course you do not play, a long bar is an index barre. A number at the side is the first fret shown."],
+        ["Bass note", "The lowest sounding note of the grip. On the laouto the G course is the lowest string, so near the nut the bass is whatever the G course plays: open C is C with G in the bass; A (1-2-2-0) and G (2-0-0-2) have the root in the bass. From about fret 5 up the C course can be lower."],
+        ["One finger per note", "Christos Zotos teaches one finger for each note of the chord."],
+        ["Index barre", "Dimitris Mystakidis lays the index across two courses and the other fingers take the rest; his movable shapes come in two families, root on the C course and root on the G course (Skotis 2008, Machairiotis 2015)."],
+        ["Stretch", "A grip wider than a comfortable hand on this neck, measured in millimetres. On the 71 cm laouto two frets fit the hand anywhere, three from about fret 3 up, four from about fret 7 up."]
+      ],
+      notes: [
+        "The laouto keeps the beat and holds the tonal centre with few chords: the main chords of the dromos, about one per bar (Zotos, reported in Sarakatsianos 2011).",
+        "Teachers disagree about the 3rd. Dimitris Mystakidis teaches root-and-5th chords under klarino, violin or oud, because those instruments do not play tempered 3rds, and Dimitris Grigoriadis starts from a drone or a root-and-5th chord. Christos Zotos rejects that and plays chords with their 3rd.",
+        "Two ways to finger a chord are taught: Zotos, one finger for each note; Mystakidis, an index barre with two families of movable shapes. Options switches between them."
+      ],
+      targetId: "chordsNeck"
+    },
     cycle: {
       purpose: "Hear where the chords are going",
       answer: "Learn to hear the next chord before it arrives.",
@@ -273,14 +294,38 @@
     return GUIDES[current.view] ? current.view : "cycle";
   }
 
+  // The Chords page's "About this page" notes come from js/chord-practice.js
+  // (where teachers agree and disagree) when it has any; otherwise the
+  // hand-written notes above stand.
+  function practiceNotes() {
+    const practice = typeof window !== "undefined" ? window.ChordPractice : null;
+    const views = practice && Array.isArray(practice.VIEWS) ? practice.VIEWS : [];
+    const teachers = (practice && practice.TEACHERS) || {};
+    const out = [];
+    views.forEach((view) => {
+      if (!view || !Array.isArray(view.points) || !view.points.length) return;
+      const said = view.points.filter((p) => p && p.says).map((p) => {
+        const who = Object.prototype.hasOwnProperty.call(teachers, p.who) ? teachers[p.who] : String(p.who || "");
+        return (who ? who + ": " : "") + String(p.says);
+      });
+      if (said.length) out.push((view.title ? String(view.title) + ". " : "") + said.join(" "));
+    });
+    return out;
+  }
+
   function resolve(context) {
     const key = guideKey(context);
-    return Object.assign({ key }, GUIDES[key]);
+    const guide = Object.assign({ key }, GUIDES[key]);
+    if (key === "chords") {
+      const notes = practiceNotes();
+      if (notes.length) guide.notes = notes;
+    }
+    return guide;
   }
 
   function selfTest() {
     const results = [];
-    const requiredViews = ["today", "explore", "cycle", "prog", "chordmap", "ear", "melody", "triads", "solo", "styles", "video", "examples", "songs", "analyze", "concepts", "coach", "progress"];
+    const requiredViews = ["today", "explore", "chords", "cycle", "prog", "chordmap", "ear", "melody", "triads", "solo", "styles", "video", "examples", "songs", "analyze", "concepts", "coach", "progress"];
     // A view with no entry of its own silently inherits the Cycle guide, so a
     // page can ship teaching copy about a different page. That is the failure
     // this checks for — not merely that resolve() returned an object.

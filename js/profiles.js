@@ -10,7 +10,7 @@
 
   const STORAGE_KEY = "dromos-trainer-player-profiles-v1";
   const TUNINGS = ["guitar", "bouzouki4", "laouto4", "bouzouki3", "guitarDropD"];
-  const VIEWS = ["today", "explore", "cycle", "prog", "chordmap", "ear", "melody", "triads", "solo", "picking", "styles", "video", "examples", "songs", "analyze", "concepts", "coach", "progress"];
+  const VIEWS = ["today", "explore", "chords", "cycle", "prog", "chordmap", "ear", "melody", "triads", "solo", "picking", "styles", "video", "examples", "songs", "analyze", "concepts", "coach", "progress"];
   const TONICS = ["C", "D♭", "D", "E♭", "E", "F", "G♭", "G", "A♭", "A", "B♭", "B"];
   const MODES = ["major", "minor", "harmonicMinor", "ousak", "hijaz"];
   const CYCLE_MODES = ["full", "iiVI", "pivot"];
@@ -55,6 +55,21 @@
     } catch { return null; }
   }
 
+  // The Chords page's state (chord, selected grip, options). js/chords-page.js
+  // owns the shape and its cleaner, the same way the Fretboard page does.
+  function cleanChords(value) {
+    const model = typeof window !== "undefined" ? window.ChordsModel : null;
+    if (model && typeof model.cleanPrefs === "function") {
+      if (value == null) return null;
+      try { return model.cleanPrefs(value); } catch { return null; }
+    }
+    if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+    try {
+      const text = JSON.stringify(value);
+      return text.length <= 2000 ? JSON.parse(text) : null;
+    } catch { return null; }
+  }
+
   function cleanPreferences(value) {
     const raw = value && typeof value === "object" ? value : {};
     return {
@@ -75,7 +90,8 @@
       scaleOverlay: typeof raw.scaleOverlay === "boolean" ? raw.scaleOverlay : false,
       metronome: typeof raw.metronome === "boolean" ? raw.metronome : false,
       holdI: typeof raw.holdI === "boolean" ? raw.holdI : true,
-      explore: cleanExplore(raw.explore)
+      explore: cleanExplore(raw.explore),
+      chords: cleanChords(raw.chords)
     };
   }
 

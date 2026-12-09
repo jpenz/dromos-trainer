@@ -28,7 +28,7 @@
     })();
   </script>
   <link rel="stylesheet" href="css/fonts.css?v=116" />
-  <link rel="stylesheet" href="css/styles.css?v=117" />
+  <link rel="stylesheet" href="css/styles.css?v=118" />
 </head>
 <body>
   <div class="app">
@@ -49,6 +49,7 @@
           <button type="button" class="nav-group-label" data-nav-group="neck" aria-expanded="false" aria-controls="navGroup-neck"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h18M3 12h18M3 16h18M8 5v14M14 5v14"/></svg><span class="ng-full">Learn the neck</span><span class="ng-short">Neck</span></button>
           <div class="nav-group-items" id="navGroup-neck">
             <button data-nav="explore">Fretboard</button>
+            <button data-nav="chords">Chords</button>
             <button data-nav="matrix">Harmony matrix</button>
             <button data-nav="melody">Melody to harmony</button>
             <button data-view="concepts">Concepts</button>
@@ -296,6 +297,32 @@
               <p id="exploreSame" class="nx-quiet" hidden></p>
               <p id="explorePairs" class="nx-quiet" hidden></p>
               <section id="exploreChords" class="nx-chords" aria-labelledby="exploreChordsTitle"><h3 id="exploreChordsTitle" class="nx-chords-title">Chords</h3></section>
+            </div>
+
+            <!-- Chords: every way to hold a chord, by bass note and part of the neck. -->
+            <div id="panelChords" class="panel chords hidden">
+              <!-- js/chords-page.js fills the controls; this is the page's skeleton. -->
+              <header class="nx-head cx-head">
+                <div class="nx-heading">
+                  <h2 id="chordsTitle" class="nx-title">Chords</h2>
+                  <span id="chordsNotes" class="cx-notes"></span>
+                  <span id="chordsFormula" class="cx-formula"></span>
+                </div>
+                <div id="chordsActions" class="nx-actions"></div>
+              </header>
+              <div id="chordsPickers" class="cx-pickers"></div>
+              <div id="chordsNeckWrap" class="nx-neck-wrap cx-neck-wrap">
+                <svg id="chordsNeck" class="nx-neck" role="img" aria-label="Chord on the neck"></svg>
+              </div>
+              <p id="chordsSentence" class="cx-sentence"></p>
+              <p id="chordsStatus" class="nx-status" role="status" aria-live="polite"></p>
+              <div class="cx-work">
+                <section id="chordsMatrix" class="cx-matrix" aria-label="Inversions by position"></section>
+                <aside id="chordsSpelled" class="cx-spelled" aria-label="Selected grip"></aside>
+              </div>
+              <section id="chordsScale" class="cx-strip" hidden></section>
+              <section id="chordsTeachers" class="cx-strip" hidden></section>
+              <div id="chordsSources" class="cx-foot" hidden></div>
             </div>
 
             <!-- Cycle / Harmony -->
@@ -867,12 +894,12 @@
     </div>
   </div>
 
-  <script src="js/tuning.js?v=116"></script>
-  <script src="js/profiles.js?v=116"></script>
+  <script src="js/tuning.js?v=118"></script>
+  <script src="js/profiles.js?v=118"></script>
   <script src="js/theory.js?v=95"></script>
   <script src="js/harmony-journey.js?v=15"></script>
   <script src="js/modes.js?v=95"></script>
-  <script src="js/scale-library.js?v=116"></script>
+  <script src="js/scale-library.js?v=118"></script>
   <script src="js/chord-map.js?v=17"></script>
   <script src="js/chord-path.js?v=25"></script>
   <script src="js/melody-harmony.js?v=27"></script>
@@ -884,7 +911,7 @@
   <script src="js/musicxml.js?v=14"></script>
   <script src="js/resources.js?v=95"></script>
   <script src="js/video.js?v=95"></script>
-  <script src="js/coach.js?v=115"></script>
+  <script src="js/coach.js?v=118"></script>
   <script src="js/practice.js?v=116"></script>
   <script src="js/bouzouki-knowledge.js?v=114"></script>
   <script src="js/picking-lab.js?v=116"></script>
@@ -900,10 +927,13 @@
   <script src="js/fretboard.js?v=116"></script>
   <script src="js/guitar-voicings.js?v=14"></script>
   <script src="js/audio.js?v=116"></script>
-  <script src="js/page-guides.js?v=116"></script>
+  <script src="js/page-guides.js?v=118"></script>
   <script src="js/neck-explorer.js?v=116"></script>
-  <script src="js/explorer.js?v=116"></script>
-  <script src="js/app.js?v=116"></script>
+  <script src="js/explorer.js?v=118"></script>
+  <script src="js/chord-shapes.js?v=118"></script>
+  <script src="js/chord-practice.js?v=118"></script>
+  <script src="js/chords-page.js?v=118"></script>
+  <script src="js/app.js?v=118"></script>
   <script>
     if ("serviceWorker" in navigator && location.protocol !== "file:") {
       navigator.serviceWorker.register("sw.js");

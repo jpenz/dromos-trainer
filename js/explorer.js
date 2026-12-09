@@ -592,6 +592,18 @@
     }
     const chip = t.closest("[data-nx-chip]");
     if (chip) { notePressed(+chip.getAttribute("data-nx-chip")); return; }
+    const shapes = t.closest("[data-nx-shapes]");
+    if (shapes) {
+      const [row, i] = shapes.getAttribute("data-nx-shapes").split(":");
+      const c = chords();
+      const picked = c && (row === "t" ? c.triads : c.sevenths)[+i];
+      const type = picked && host.chordTypeFor ? host.chordTypeFor(picked.quality) : null;
+      if (picked && type && host.openChords) {
+        const acc = /♭/.test(picked.rootName) ? "flat" : /♯/.test(picked.rootName) ? "sharp" : st.acc;
+        host.openChords({ rootPc: picked.pcs[0], acc, type });
+      }
+      return;
+    }
     const chord = t.closest("[data-nx-chord]");
     if (chord) {
       const [row, i] = chord.getAttribute("data-nx-chord").split(":");
@@ -930,11 +942,15 @@
     const on = !!ui.chord && ui.chord.row === row && ui.chord.i === i;
     const name = chord.standard ? chord.name : "";
     const label = chord.roman + ", " + (name ? words(name) : (chord.alias ? words(chord.alias) + ", " : "") + "no standard name") + ", " + words(chord.notes.join(" "));
-    return `<button type="button" class="nx-chord" data-nx-chord="${row}:${i}" aria-pressed="${on}" aria-label="${esc(label)}">` +
+    // A chord the Chords page can draw gets a quiet Shapes action beside the card.
+    const type = chord.standard && host && host.chordTypeFor ? host.chordTypeFor(chord.quality) : null;
+    return `<div class="nx-chord-cell"><button type="button" class="nx-chord" data-nx-chord="${row}:${i}" aria-pressed="${on}" aria-label="${esc(label)}">` +
       `<b class="nx-roman">${esc(chord.roman)}</b>` +
       `<span class="nx-chord-name">${chord.standard ? esc(name) : (chord.alias ? esc(chord.alias) + " " : "") + '<span class="nx-tag">No standard name</span>'}</span>` +
       `<span class="nx-chord-meta">${chord.standard ? esc(chord.symbol) + " · " : ""}${esc(chord.formula)}</span>` +
-      `<span class="nx-chord-notes">${esc(chord.notes.join(" "))}</span></button>`;
+      `<span class="nx-chord-notes">${esc(chord.notes.join(" "))}</span></button>` +
+      (type ? `<button type="button" class="nx-shapes" data-nx-shapes="${row}:${i}" aria-label="${esc("Shapes for " + words(name))}">Shapes</button>` : "") +
+      "</div>";
   }
 
   function renderChords() {
