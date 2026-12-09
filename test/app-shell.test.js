@@ -79,8 +79,10 @@ test("the installable app shell links its offline assets", () => {
   assert.match(html, /data-chord-map-depth="seventh"/);
   assert.match(html, /id="matrixProgressions"/);
   assert.match(html, /id="matrixRelationships"/);
-  assert.match(html, /Returns directly to home/,
-    "the working-role legend must describe a direct return without overclaiming a formal cadence");
+  // The matrix cells carry their role word; the definitions live in the
+  // page's guide (Coach drawer) instead of a swatch legend on the surface.
+  assert.match(read("js/page-guides.js"), /Returns directly to home/,
+    "the working-role definitions must describe a direct return without overclaiming a formal cadence");
   assert.match(html, /js\/chord-map\.js\?v=\d+/);
   assert.match(html, /js\/chord-path\.js\?v=\d+/);
   assert.match(html, /js\/page-guides\.js\?v=\d+/);

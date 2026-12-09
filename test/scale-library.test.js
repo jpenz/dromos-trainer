@@ -204,8 +204,8 @@ test("spell handles all twelve roots for every catalogue scale without triple ac
         const names = L.spell(rootName, s.offsets, { prefer });
         assert.equal(names.length, s.offsets.length);
         names.forEach((n) => assert.ok(/^[A-G](♭{0,2}|♯{0,2})$/.test(n), s.id + " " + rootName + " " + n));
-        if (s.offsets.length !== 7) {
-          names.forEach((n) => assert.ok(!/♭♭|♯♯/.test(n), s.id + " " + rootName + " no double outside seven-note scales"));
+        if (!L.oneLetter(s.offsets)) {
+          names.forEach((n) => assert.ok(!/♭♭|♯♯/.test(n), s.id + " " + rootName + " no double outside letter-per-degree scales"));
         } else {
           assert.equal(new Set(names.map((n) => n[0])).size, 7, s.id + " " + rootName + " one letter per degree");
         }
@@ -223,7 +223,11 @@ test("degree and interval labels follow the letter logic", () => {
   assert.deepEqual(L.degreeLabels(L.get("epirus_penta_minor_sharp4").offsets), ["1", "♭3", "♯4", "5", "♭7"]);
   assert.deepEqual(L.intervalLabels(L.get("epirus_penta_minor_sharp4").offsets), ["R", "m3", "A4", "P5", "m7"]);
   assert.deepEqual(L.degreeLabels(L.get("whole_tone").offsets), ["1", "2", "3", "♯4", "♯5", "♭7"]);
-  assert.deepEqual(L.degreeLabels(L.get("houzam_list").offsets), ["1", "♯2", "3", "4", "5", "6", "7"]);
+  // Houzam and Segiah: the sources write D F F♯ G, a ♭3 and a 3, not E♯.
+  assert.deepEqual(L.degreeLabels(L.get("houzam_list").offsets), ["1", "♭3", "3", "4", "5", "6", "7"]);
+  assert.deepEqual(L.spell("D", L.get("houzam_list").offsets), ["D", "F", "F♯", "G", "A", "B", "C♯"]);
+  assert.deepEqual(L.spell("D", L.get("segiah_list").offsets), ["D", "F", "F♯", "G", "A", "B♭", "C♯"]);
+  assert.equal(L.chords("D", L.get("houzam_list").offsets, {}).mode, "subset", "no 2nd to stack thirds from");
   assert.deepEqual(L.intervalLabels(L.get("sabah").offsets), ["R", "M2", "m3", "d4", "P5", "m6", "m7"]);
   assert.deepEqual(L.spell("D", L.get("sabah").offsets), ["D", "E", "F", "G♭", "A", "B♭", "C"]);
 });
@@ -237,13 +241,64 @@ test("custom sets of 3 to 12 notes work in chords() and spell()", () => {
       assert.equal(names.length, size);
       names.forEach((n) => assert.ok(!/♭♭♭|♯♯♯/.test(n)));
       const r = L.chords(rootName, set, { sevenths: true });
-      assert.equal(r.mode, size === 7 ? "stacked" : "subset");
+      assert.equal(r.mode, size === 7 && L.oneLetter(set) ? "stacked" : "subset");
     }
   }
   // Unsorted input with duplicates is normalised.
   assert.deepEqual(L.spell("C", [7, 0, 4, 4]), ["C", "E", "G"]);
   assert.deepEqual(L.chords("C", [0, 4, 7], {}).triads.map((c) => c.name), ["C major"]);
   assert.deepEqual(L.chords("C", [0, 4], {}).triads, []);
+});
+
+test("custom seven-note sets never force letters: the 5th stays 5, no double-accidental degrees", () => {
+  // Every 7-note set containing the root.
+  for (let m = 0; m < 2048; m++) {
+    const set = [0];
+    for (let b = 0; b < 11; b++) if ((m >> b) & 1) set.push(b + 1);
+    if (set.length !== 7) continue;
+    const degrees = L.degreeLabels(set);
+    assert.ok(degrees.every((d) => !/♭♭|♯♯/.test(d)), set.join(",") + " " + degrees.join(" "));
+    if (set.includes(7)) assert.equal(degrees[set.indexOf(7)], "5", set.join(",") + " perfect fifth");
+    if (set.includes(5)) assert.equal(degrees[set.indexOf(5)], "4", set.join(",") + " perfect fourth");
+    if (!L.oneLetter(set)) assert.equal(L.chords("C", set, {}).mode, "subset", set.join(",") + " subset mode");
+  }
+  // A blues plus the 2nd (A B C D E♭ E G): the tonic minor survives.
+  const bluesPlus2 = [0, 2, 3, 5, 6, 7, 10];
+  assert.deepEqual(L.spell("A", bluesPlus2), ["A", "B", "C", "D", "E♭", "E", "G"]);
+  assert.deepEqual(L.degreeLabels(bluesPlus2), ["1", "2", "♭3", "4", "♭5", "5", "♭7"]);
+  const r = L.chords("A", bluesPlus2, {});
+  assert.equal(r.mode, "subset");
+  assert.ok(r.triads.some((c) => c.name === "A minor" && c.roman === "i"));
+  // Major with ♭5 in place of the 6th (D E F♯ G A♭ A B).
+  assert.deepEqual(L.degreeLabels([0, 2, 4, 5, 6, 7, 9]), ["1", "2", "3", "4", "♭5", "5", "6"]);
+  assert.deepEqual(L.spell("D", [0, 2, 4, 5, 6, 7, 9]), ["D", "E", "F♯", "G", "A♭", "A", "B"]);
+  // 0,3,5,6,7,10,11 used to read 1 ♯2 ♯3 ♯4 5 ♯6 7.
+  assert.deepEqual(L.degreeLabels([0, 3, 5, 6, 7, 10, 11]), ["1", "♭3", "4", "♭5", "5", "♭7", "7"]);
+  // Harmonic minor keeps its letter reading and stacked chords.
+  assert.equal(L.chords("A", L.get("harmonic_minor").offsets, {}).mode, "stacked");
+});
+
+test("subset chords and non-letter scales keep chord tones a third apart", () => {
+  const minor = L.chords("A♭", L.get("epirus_penta_minor").offsets, {}).triads.find((c) => c.quality === "min" && c.degreeIndex === 0);
+  assert.deepEqual([...minor.notes], ["A♭", "C♭", "E♭"]);
+  assert.deepEqual(L.spell("A♭", L.get("epirus_penta_minor").offsets), ["A♭", "C♭", "D♭", "E♭", "G♭"]);
+  const gs = L.chords("G♯", L.get("major_pentatonic").offsets, {}).triads.find((c) => c.degreeIndex === 0);
+  assert.deepEqual([...gs.notes], ["G♯", "B♯", "D♯"]);
+});
+
+test("stacked chords with no standard name carry a known reading where one exists", () => {
+  const r = L.chords("D", L.get("piraeotikos").offsets, { sevenths: true });
+  const odd = r.triads.concat(r.sevenths).filter((c) => !c.standard);
+  assert.ok(odd.some((c) => c.alias === "E♭sus4"));
+  assert.ok(odd.some((c) => c.alias === "C♯sus2"));
+  assert.ok(odd.some((c) => c.alias === "Amaj7♭5"));
+  assert.ok(odd.every((c) => typeof c.alias === "string"));
+  assert.ok(r.triads.filter((c) => c.standard).every((c) => c.alias === ""));
+});
+
+test("get() ignores Object.prototype names", () => {
+  for (const id of ["__proto__", "constructor", "toString", "hasOwnProperty", "valueOf"]) assert.equal(lib.get(id), null, id);
+  assert.equal(lib.get(undefined), null);
 });
 
 test("validate() guards custom scales before saving", () => {

@@ -170,10 +170,13 @@
     });
   }
 
+  // padL holds two columns left of the nut: the string names (nameW) and
+  // the open-string cell (openW), so a fret-0 marker never covers a name.
   const GEO = {
-    padL: 54, padR: 24, padT: 30, padB: 26,
-    fretW: 66, stringGap: 34, nutW: 8
+    padL: 66, padR: 24, padT: 30, padB: 26,
+    fretW: 66, stringGap: 34, nutW: 8, nameW: 24, openW: 42
   };
+  const OPEN_X = GEO.nameW + GEO.openW / 2;
 
   function neckLayout(nFrets, folded) {
     const fretsPerRow = folded ? Math.min(12, nFrets) : nFrets;
@@ -235,21 +238,31 @@
     const FRETS_PER_ROW = layout.fretsPerRow;
     const ROWS = layout.rows;
     const PAD_T = opts.largeNeck ? 36 : GEO.padT;
-    const PAD_B = opts.largeNeck ? 32 : GEO.padB;
+    // Room under the outer string for the fret numbers, past any marker ring.
+    const PAD_B = opts.largeNeck ? 46 : GEO.padB + 12;
     const STRING_GAP = opts.largeNeck ? 42 : GEO.stringGap;
     const rowHeight = PAD_T + LAST * STRING_GAP + PAD_B + (fold ? 20 : 0);
-    const width = GEO.padL + GEO.nutW + Math.min(FRETS_PER_ROW, N_FRETS) * GEO.fretW + GEO.padR;
+    // Frets take the width the page gives (34 to 66 units each), so the
+    // neck draws close to one unit per CSS pixel and text keeps its size.
+    const cols = Math.min(FRETS_PER_ROW, N_FRETS);
+    const fitW = availableWidth > 0 ? Math.floor((availableWidth - GEO.padL - GEO.nutW - GEO.padR) / cols) : GEO.fretW;
+    const FRET_W = Math.max(34, Math.min(GEO.fretW, fitW));
+    const width = GEO.padL + GEO.nutW + cols * FRET_W + GEO.padR;
     const height = ROWS * rowHeight - (fold ? 18 : 0);
     const fretRow = (fret) => fret === 0 ? 0 : Math.floor((fret - 1) / FRETS_PER_ROW);
     const localFret = (fret) => fret === 0 ? 0 : (fret - 1) % FRETS_PER_ROW + 1;
     const rowTop = (row) => row * rowHeight;
-    const xForFret = (fret) => GEO.padL + GEO.nutW + (localFret(fret) - 0.5) * GEO.fretW;
-    const xForLine = (fret) => GEO.padL + GEO.nutW + localFret(fret) * GEO.fretW;
+    const xForFret = (fret) => GEO.padL + GEO.nutW + (localFret(fret) - 0.5) * FRET_W;
+    const xForLine = (fret) => GEO.padL + GEO.nutW + localFret(fret) * FRET_W;
     const yForString = (sIdxFromTop, fret) => rowTop(fretRow(fret)) + PAD_T + sIdxFromTop * STRING_GAP;
     svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
     svg.setAttribute("preserveAspectRatio", "xMidYMid meet");
     svg.setAttribute("data-neck-layout", fold ? "folded" : "continuous");
     svg.setAttribute("data-neck-emphasis", opts.largeNeck ? "large" : "standard");
+    // Where the page is still narrower than the neck, labels and numbers are
+    // scaled back up (capped so they stay inside their markers).
+    const shown = availableWidth > 0 ? Math.min(1, availableWidth / width) : 1;
+    svg.style.setProperty("--fb-inv", String(Math.min(1.8, 1 / shown).toFixed(3)));
 
     // The ink neck (FR-88): flat vector in the page's own material. Necks
     // read at music-stand distance, so every board takes the large layout.
@@ -266,7 +279,7 @@
       const last = Math.min(N_FRETS, first + FRETS_PER_ROW - 1);
       const count = last - first + 1;
       const top = rowTop(row);
-      const faceAttrs = { x: GEO.padL + GEO.nutW, y: top + PAD_T - 7, width: count * GEO.fretW, height: LAST * STRING_GAP + 14 };
+      const faceAttrs = { x: GEO.padL + GEO.nutW, y: top + PAD_T - 7, width: count * FRET_W, height: LAST * STRING_GAP + 14 };
       g.appendChild(el("rect", Object.assign({}, faceAttrs, { rx: 4, class: "fb-face" })));
       if (grainURL) {
         const grain = el("image", Object.assign({}, faceAttrs, { preserveAspectRatio: "none", class: "fb-grain" }));
@@ -294,7 +307,7 @@
       }
       for (let i = 0; i < NSTR; i++) {
         const sIdx = LAST - i;
-        const x1 = GEO.padL, x2 = GEO.padL + GEO.nutW + count * GEO.fretW, y = yForString(i, first);
+        const x1 = GEO.nameW, x2 = GEO.padL + GEO.nutW + count * FRET_W, y = yForString(i, first);
         // Gauge follows pitch, not position: on the re-entrant laouto the
         // G course (3rd from the top) is the thickest. Same as before on
         // monotonic tunings, where pitch rank equals the string index.
@@ -316,13 +329,13 @@
       .filter((f) => f > 0 && f <= N_FRETS);
     numberedFrets.forEach((f) => {
       const cx = opts.lefty ? width - xForFret(f) : xForFret(f);
-      const y = rowTop(fretRow(f)) + PAD_T + LAST * STRING_GAP + PAD_B - 8;
+      const y = rowTop(fretRow(f)) + PAD_T + LAST * STRING_GAP + PAD_B - 8;   // below the outer marker rings
       overlay.appendChild(el("text", { x: cx, y, class: "fb-fretnum", "text-anchor": "middle" }, String(f)));
     });
     for (let row = 0; row < ROWS; row++) {
       for (let i = 0; i < NSTR; i++) {
         const sIdx = LAST - i;
-        const lx = opts.lefty ? width - (GEO.padL - 14) : GEO.padL - 14;
+        const lx = opts.lefty ? width - GEO.nameW / 2 : GEO.nameW / 2;
         const rowFret = row * FRETS_PER_ROW + 1;
         overlay.appendChild(el("text", { x: lx, y: yForString(i, rowFret) + 4, class: "fb-openname", "text-anchor": "middle" }, OPEN_NAMES[sIdx]));
       }
@@ -344,7 +357,7 @@
     function dot(p, kind) {
       const sIdx = p.stringIndex;
       const rowFromTop = LAST - sIdx;
-      const cx = p.fret === 0 ? GEO.padL - 0 : xForFret(p.fret);
+      const cx = p.fret === 0 ? OPEN_X : xForFret(p.fret);
       const cy = yForString(rowFromTop, p.fret);
       const isFlavour = flavourSet ? flavourSet.has(p.note.pc) : !!p.note.isFlavour;
       const isTarget = targetSet ? targetSet.has(p.note.pc) : false;
@@ -417,7 +430,7 @@
 
     // ---- practice path: connectors, stroke marks, order numbers ----------
     if (opts.path && opts.path.length) {
-      const cx = (n) => (n.fret === 0 ? GEO.padL : xForFret(n.fret));
+      const cx = (n) => (n.fret === 0 ? OPEN_X : xForFret(n.fret));
       const cy = (n) => yForString(LAST - n.stringIndex, n.fret);
       const upto = opts.pathIndex == null ? opts.path.length - 1 : opts.pathIndex;
 
@@ -534,8 +547,8 @@
       const from = opts.tracer.fromPlacement;
       const to = opts.tracer.toPlacement;
       if (fretRow(from.fret) === fretRow(to.fret)) {
-        const fromX = from.fret === 0 ? GEO.padL : xForFret(from.fret);
-        const toX = to.fret === 0 ? GEO.padL : xForFret(to.fret);
+        const fromX = from.fret === 0 ? OPEN_X : xForFret(from.fret);
+        const toX = to.fret === 0 ? OPEN_X : xForFret(to.fret);
         const x1 = opts.lefty ? width - fromX : fromX;
         const x2 = opts.lefty ? width - toX : toX;
         const y1 = yForString(LAST - from.stringIndex, from.fret);
@@ -565,8 +578,8 @@
           }
           if (!best) continue;
           const y = yForString(LAST - s, best.fa) - 20;
-          const xa = best.fa === 0 ? GEO.padL : xForFret(best.fa);
-          const xb = best.fb === 0 ? GEO.padL : xForFret(best.fb);
+          const xa = best.fa === 0 ? OPEN_X : xForFret(best.fa);
+          const xb = best.fb === 0 ? OPEN_X : xForFret(best.fb);
           const x1 = opts.lefty ? width - xa : xa;
           const x2 = opts.lefty ? width - xb : xb;
           g.appendChild(el("line", { x1, y1: y, x2, y2: y, class: "tracer-line" }));

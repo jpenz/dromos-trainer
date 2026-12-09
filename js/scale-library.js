@@ -105,7 +105,7 @@
     }),
     S("houzam_forum", "Houzam (forum naming)", "Χουζάμ", "dromos", [0, 3, 4, 5, 7, 8, 11], {
       disputed: true,
-      note: "Forum posters say the two names are swapped in use and give Houzam a Hijaz upper half (♭6 and 7). Same notes as the bouzouki list Segiah.",
+      note: "A forum poster (John88) gives the notes D F G♭ G A B♭ C♯ D. Others say the two names are swapped in use and give Houzam a Hijaz upper half (♭6 and 7). Same notes as the bouzouki list Segiah.",
       src: ["forumHouzam"]
     }),
     S("segiah_list", "Segiah (bouzouki list)", "Σεγκιάχ", "dromos", [0, 3, 4, 5, 7, 8, 11], {
@@ -115,7 +115,7 @@
     }),
     S("segiah_forum", "Segiah (forum naming)", "Σεγκιάχ", "dromos", [0, 3, 4, 5, 7, 9, 11], {
       disputed: true,
-      note: "A forum poster gives Segiah a Rast upper half (6 and 7), and another says the names were swapped. Same notes as the bouzouki list Houzam.",
+      note: "A forum poster gives Segiah a Rast upper half (6 and 7), and another says the names were swapped. The source puts the 7th between C and C♯; frets give C♯. Same notes as the bouzouki list Houzam.",
       src: ["forumHouzam"]
     }),
     S("sabah", "Sabah", "Σαμπάχ", "dromos", [0, 2, 3, 4, 7, 8, 10], {
@@ -136,9 +136,10 @@
       note: "Ordoulidis, bouzoukispot and MaqamWorld give this form, the same notes as Neveser. Goumas seems to use the name for the minor dromos instead.",
       src: ["ordoulidis", "bouzoukispot", "mwNawaAthar", "goumas"]
     }),
-    S("niavent_minor", "Niavent (Goumas, minor)", "Νιαβέντ", "dromos", [0, 2, 3, 5, 7, 8, 11], {
+    S("niavent_minor", "Niavent as minor (inferred)", "Νιαβέντ", "dromos", [0, 2, 3, 5, 7, 8, 11], {
       disputed: true,
-      note: "Goumas files minor songs under Niavent, which points to makam Nihavend; Ordoulidis matches Nihavend to harmonic minor. Read from song lists, not a note list.",
+      descending: [0, 2, 3, 5, 7, 8, 10],
+      note: "No source gives these notes. Goumas files minor songs under Niavent; Ordoulidis matches Nihavend to harmonic minor. Comes down as natural minor.",
       src: ["goumas", "ordoulidis"]
     }),
     S("neveser", "Neveser", "Νεβεσέρ", "dromos", [0, 2, 3, 6, 7, 8, 11], {
@@ -205,12 +206,12 @@
   const FAMILY_ORDER = FAMILIES.map((f) => f.id);
   const SCALES = deepFreeze(RAW.slice().sort((a, b) =>
     FAMILY_ORDER.indexOf(a.family) - FAMILY_ORDER.indexOf(b.family)));
-  const BY_ID = {};
+  const BY_ID = Object.create(null);
   SCALES.forEach((s) => { BY_ID[s.id] = s; });
 
   function families() { return FAMILIES.map((f) => ({ id: f.id, label: f.label })); }
   function byFamily(id) { return SCALES.filter((s) => s.family === id); }
-  function get(id) { return BY_ID[id] || null; }
+  function get(id) { return typeof id === "string" && Object.prototype.hasOwnProperty.call(BY_ID, id) ? BY_ID[id] : null; }
 
   // ---- pitch helpers --------------------------------------------------------
   const LETTERS = ["C", "D", "E", "F", "G", "A", "B"];
@@ -288,14 +289,26 @@
     }
   }
 
-  function degreesOf(set) {
-    if (set.length === 7) {
-      return set.map((off, i) => {
-        const dev = off - MAJOR[i];
-        return Math.abs(dev) <= 2 ? { num: i + 1, dev } : contextDegree(off, set);
-      });
+  // The one-letter-per-degree reading of a seven-note set: each note on the
+  // next letter, at most one accidental off the major-scale degree, the 4th
+  // (5 semitones) and 5th (7 semitones) on their own numbers. A ♯2 beside a
+  // natural 3 and 4 reads as ♭3 instead (Houzam and Segiah: the sources write
+  // D F F♯ G). Sets that fail are named by interval, as other sizes are.
+  function letterDegrees(set) {
+    if (set.length !== 7) return null;
+    const degs = set.map((off, i) => ({ num: i + 1, dev: off - MAJOR[i] }));
+    if (degs.some((d) => Math.abs(d.dev) > 1)) return null;
+    for (let i = 0; i < 7; i++) {
+      if (set[i] === 5 && degs[i].num !== 4) return null;
+      if (set[i] === 7 && degs[i].num !== 5) return null;
     }
-    return set.map((off) => contextDegree(off, set));
+    if (set[1] === 3 && set[2] === 4 && set[3] === 5) return null;
+    return degs;
+  }
+  function oneLetter(offsets) { return !!letterDegrees(normalize(offsets)); }
+
+  function degreesOf(set) {
+    return letterDegrees(set) || set.map((off) => contextDegree(off, set));
   }
 
   function degreeText(d) { return glyphs(d.dev) + d.num; }
@@ -319,16 +332,19 @@
     const prefer = (opts && opts.prefer) || "auto";
     const root = parseRoot(rootName);
     const set = normalize(offsets);
-    const seven = set.length === 7;
-    const degs = degreesOf(set);
+    const letters = letterDegrees(set);
+    const seven = !!letters;
+    const degs = letters || degreesOf(set);
     return set.map((off, i) => {
       const pc = mod12(root.pc + off);
       if (off === 0) return root.name;
       const letter = root.letterIdx + degs[i].num - 1;
-      // Seven-note scales keep one letter per degree (double accidentals allowed);
-      // other sizes take the interval's letter but never a double accidental.
+      // Letter-per-degree sets keep their letters (one accidental at most off
+      // the degree, so a double accidental only on a flat or sharp root).
+      // Other sets take the interval's letter but never a double accidental;
+      // C♭/F♭/E♯/B♯ simplify only on an unaltered degree, so ♭3 on A♭ stays C♭.
       const nm = onLetter(letter, pc, seven ? 2 : 1);
-      if (nm) return seven ? nm : (SIMPLIFY[nm] || nm);
+      if (nm) return seven || degs[i].dev !== 0 ? nm : (SIMPLIFY[nm] || nm);
       let dir = prefer;
       if (dir !== "sharp" && dir !== "flat") {
         const raw = onLetter(letter, pc, 6) || "";
@@ -357,6 +373,13 @@
     { id: "dom7sharp5", iv: [0, 4, 8, 10], words: "augmented seventh", sym: "7♯5", rn: "7♯5", upper: true },
     { id: "dom7flat5", iv: [0, 4, 6, 10], words: "dominant seventh flat five", sym: "7♭5", rn: "7♭5", upper: true }
   ];
+  // Common chords outside the stacked-thirds qualities, used only to give a
+  // stacked chord with no standard name a reading the player knows.
+  const EXTRAS = [
+    { iv: [0, 5, 7], sym: "sus4" }, { iv: [0, 2, 7], sym: "sus2" },
+    { iv: [0, 4, 7, 9], sym: "6" }, { iv: [0, 3, 7, 9], sym: "m6" },
+    { iv: [0, 5, 7, 10], sym: "7sus4" }, { iv: [0, 4, 6, 11], sym: "maj7♭5" }
+  ];
   const ROLES = ["root", "third", "fifth", "seventh"];
   const CHORD_NUM = [1, 3, 5, 7];
 
@@ -377,6 +400,21 @@
     }).join(" ");
   }
 
+  // "E♭sus4", or "Same notes as G7 over F" when another tone of the chord
+  // is the root of a standard chord with these notes. Empty when neither fits.
+  function aliasOf(iv, notes) {
+    const key = (list) => list.join(",");
+    const extra = EXTRAS.find((q) => key(q.iv) === key(iv));
+    if (extra) return notes[0] + extra.sym;
+    const pcs = iv.slice();
+    for (let r = 1; r < pcs.length; r++) {
+      const rot = pcs.map((p) => mod12(p - pcs[r])).sort((a, b) => a - b);
+      const q = findQuality(rot) || EXTRAS.find((x) => key(x.iv) === key(rot));
+      if (q) return "Same notes as " + notes[r] + q.sym + " over " + notes[0];
+    }
+    return "";
+  }
+
   function romanOf(deg, upper, suffix) {
     const base = ROMAN[deg.num - 1];
     return glyphs(deg.dev) + (upper ? base : base.toLowerCase()) + suffix;
@@ -392,13 +430,14 @@
 
   // Chord tones spelled from the chord root (letters a third apart) when that
   // needs at most one accidental; otherwise the scale's own name for the note.
+  // No C♭/F♭ simplification here: chord tones must sit a third apart.
   function spellFromRoot(rootName, pcs, scaleNameOf) {
     const m = /^([A-G])/.exec(rootName);
     const li = LETTERS.indexOf(m[1]);
     return pcs.map((pc, k) => {
       if (k === 0) return rootName;
       const nm = onLetter(li + 2 * k, pc, 1);
-      return nm ? (SIMPLIFY[nm] || nm) : scaleNameOf(pc);
+      return nm || scaleNameOf(pc);
     });
   }
 
@@ -423,6 +462,7 @@
       formula,
       notes,
       pcs,
+      alias: standard ? "" : aliasOf(iv, notes),
       roles: ROLES.slice(0, iv.length),
       standard
     };
@@ -432,19 +472,19 @@
     const sevenths = !!(opts && opts.sevenths);
     const set = normalize(offsets);
     const root = parseRoot(rootName);
+    const stacked = !!letterDegrees(set);
     if (set.length < 3 || set[0] !== 0) {
-      return { mode: set.length === 7 ? "stacked" : "subset", triads: [], sevenths: [] };
+      return { mode: stacked ? "stacked" : "subset", triads: [], sevenths: [] };
     }
     const ctx = {
       set,
       rootPc: root.pc,
       names: spell(rootName, set, opts),
       degs: degreesOf(set),
-      stacked: set.length === 7
+      stacked
     };
-    const n = set.length;
 
-    if (n === 7) {
+    if (stacked) {
       const build = (size) => set.map((off, i) => {
         const toneIdx = [];
         for (let k = 0; k < size; k++) toneIdx.push((i + 2 * k) % 7);
@@ -502,7 +542,7 @@
   window.ScaleLibrary = {
     SCALES, FAMILIES: deepFreeze(families()),
     families, byFamily, get, match,
-    spell, degreeLabels, intervalLabels, chords, validate,
+    spell, degreeLabels, intervalLabels, chords, validate, oneLetter,
     parseRoot, normalize
   };
 })();

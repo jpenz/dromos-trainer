@@ -10,7 +10,7 @@
 
   const STORAGE_KEY = "dromos-trainer-player-profiles-v1";
   const TUNINGS = ["guitar", "bouzouki4", "laouto4", "bouzouki3", "guitarDropD"];
-  const VIEWS = ["today", "cycle", "prog", "chordmap", "ear", "melody", "triads", "solo", "picking", "styles", "video", "examples", "songs", "analyze", "concepts", "coach", "progress"];
+  const VIEWS = ["today", "explore", "cycle", "prog", "chordmap", "ear", "melody", "triads", "solo", "picking", "styles", "video", "examples", "songs", "analyze", "concepts", "coach", "progress"];
   const TONICS = ["C", "D♭", "D", "E♭", "E", "F", "G♭", "G", "A♭", "A", "B♭", "B"];
   const MODES = ["major", "minor", "harmonicMinor", "ousak", "hijaz"];
   const CYCLE_MODES = ["full", "iiVI", "pivot"];
@@ -38,6 +38,23 @@
     return { correct, attempts, streak, best };
   }
 
+  // The Fretboard page's state (root, notes, labels, fret range, options and
+  // saved scales). js/explorer.js owns the shape and its cleaner; without it
+  // (this module alone under Node) a plain object is kept as it is, bounded.
+  function cleanExplore(value) {
+    const model = typeof window !== "undefined" ? window.ExplorerModel : null;
+    if (model && typeof model.cleanPrefs === "function") {
+      // One bad stored field must never stop the profile from loading.
+      if (value == null) return null;
+      try { return model.cleanPrefs(value); } catch { return null; }
+    }
+    if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+    try {
+      const text = JSON.stringify(value);
+      return text.length <= 20000 ? JSON.parse(text) : null;
+    } catch { return null; }
+  }
+
   function cleanPreferences(value) {
     const raw = value && typeof value === "object" ? value : {};
     return {
@@ -57,7 +74,8 @@
       ghosts: typeof raw.ghosts === "boolean" ? raw.ghosts : false,
       scaleOverlay: typeof raw.scaleOverlay === "boolean" ? raw.scaleOverlay : false,
       metronome: typeof raw.metronome === "boolean" ? raw.metronome : false,
-      holdI: typeof raw.holdI === "boolean" ? raw.holdI : true
+      holdI: typeof raw.holdI === "boolean" ? raw.holdI : true,
+      explore: cleanExplore(raw.explore)
     };
   }
 
@@ -231,5 +249,5 @@
     return { ok: results.every((result) => result.pass), results };
   }
 
-  window.PlayerProfiles = Object.assign(store, { createStore, selfTest, DEFAULT_PREFERENCES, VIEWS });
+  window.PlayerProfiles = Object.assign(store, { createStore, selfTest, cleanPreferences, DEFAULT_PREFERENCES, VIEWS });
 })();

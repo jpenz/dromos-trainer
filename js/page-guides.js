@@ -13,13 +13,24 @@
       done: "You can describe what changed before you try to play it.",
       why: "A fixed order prevents random practice. Your ear learns the sound first, your mind gives it a name, and your hands receive a clear destination.",
       terms: [["Practice card", "A button that opens one exercise."], ["Pass", "One honest attempt where you can hear or explain the goal; it does not mean perfect performance."]],
+      notes: ["The spacing (1, 3, 7, 16, 35, 80 days), the three-clean-loop set and the five-part session are the app's method, built on spacing, mixing and recall findings in motor-skill research."],
       targetId: "todayApp"
+    },
+    explore: {
+      purpose: "See a scale on the whole neck",
+      answer: "Pick the instrument, a key and a scale, or tap notes to build your own.",
+      result: "Every note you turn on shows on every string at once, and the chords those notes make sit under the neck.",
+      steps: ["Choose the instrument, the key and a scale, then set the frets you want to see.", "Tap a note on the neck or in the note row to add or remove it everywhere. Set root, then a note, moves the root.", "Tap a chord under the neck to light its tones; tap it again to go back to the scale."],
+      done: "You can find the root, 3rd and 5th of the scale on every string without counting frets.",
+      why: "Seeing one note on every string at once joins the positions up, so the neck stops being a set of separate boxes.",
+      terms: [["Root", "The home note of the scale, drawn with a double ring."], ["Custom", "A set of notes changed from a named scale. Save keeps it under My scales on this device."], ["Octave pair", "On the laouto the C, G and D courses pair a thick string with a thin one an octave higher."]],
+      targetId: "exploreNeck"
     },
     cycle: {
       purpose: "Hear where the chords are going",
       answer: "Learn to hear the next chord before it arrives.",
       result: "The Changes Gym repeats ii–V–I, then turns the old home chord into the ii chord of a new key.",
-      steps: ["Press ▶ Play in the bottom bar and watch the orange Now chord.", "Say ii, V, or I aloud while the chord sounds; the turquoise card is the next chord.", "When I becomes the next ii, keep hearing the same root but notice its new minor job."],
+      steps: ["Press ▶ Play in the bottom bar and watch the Now chord.", "Say ii, V, or I aloud while the chord sounds; the card after it is the next chord.", "When I becomes the next ii, keep hearing the same root but notice its new minor job."],
       done: "You expect the next chord before its card turns orange.",
       why: "Live players do not wait for a chord name and then search. They hear the pull in advance and move the nearest important notes into the new chord.",
       terms: [["ii–V–I", "Chord jobs numbered from the key; these are not fret numbers."], ["Pivot", "One chord or root is reinterpreted as a different job in the next key."], ["Home / I", "The chord that sounds settled or finished."]],
@@ -52,7 +63,8 @@
       steps: ["Choose Key and leave Triads selected for the clearest foundation.", "Read across one scale row, then click the chord you want to understand.", "Use Play it, Outline it, Enter it, and Leave it in order before opening a sister scale."],
       done: "You can name the selected chord's number, find a usable shape, and hear one likely next chord.",
       why: "The table separates chords that mathematically belong to the scale from chords that the verified Song Maps actually use often.",
-      terms: [["Scale degree", "A note's numbered position in the selected scale."], ["Derived only", "The chord belongs to the notes, but this curriculum does not claim it is a common working chord."], ["Sister scale", "A closely related scale reached through shared notes, one changed color, or a documented progression door."]],
+      terms: [["Scale degree", "A note's numbered position in the selected scale."], ["Home", "The chord on degree 1, where the scale rests."], ["Returns home", "Returns directly to home: the next chord is the home chord in at least one of this dromos's Song Maps. It is not a claim about a formal cadence."], ["Primary", "Primary working chord: it appears in at least half of this dromos's Song Maps."], ["Working colour", "It appears in at least one of this dromos's Song Maps, but in fewer than half."], ["Derived only", "The chord belongs to the notes, but this curriculum does not claim it is a common working chord."], ["Sister scale", "A closely related scale reached through shared notes, one changed color, or a documented progression door."]],
+      notes: ["Read across for the chords inside one scale. Read down to compare what changes between scales. The role word in each cell shows documented working use; it never turns a mathematical chord into a claim about an entire Greek style.", "Chord tones are derived from the displayed equal-tempered scale. Progression strips are the separate, verified working layer."],
       targetId: "chordMapCompare"
     },
     earColour: {
@@ -94,13 +106,15 @@
       done: "A listener can identify the pulse and the chord changes even when you remove every fill.",
       why: "The dance feel carries the accompaniment. Extra chord tones and ornaments help only after the time and harmonic direction are stable.",
       terms: [["Comping", "Rhythmic chord accompaniment behind a singer or soloist."], ["Pulse", "The repeating beat grouping that makes the rhythm recognizable."], ["Close position", "Chord notes placed near one another so changes require less movement."]],
+      boundary: "The pulse skeleton is a trainer, not a complete style arrangement.",
+      notes: ["Bass and drums are optional timing aids in Settings → Practice ensemble."],
       targetId: "compSkeleton"
     },
     soloTargets: {
       purpose: "Make a solo follow the chord changes",
       answer: "Keep the full scale visible, but aim for the current chord's 3rd and prepare the next chord's 3rd before it arrives.",
-      result: "The scale is your road; the solid triad is the current harmony; orange Now and dashed Next rings are your landing targets.",
-      steps: ["Choose home, dromos, and progression in the setup above the fretboard.", "Leave 3rds · start here selected and sing the orange Now note.", "Press ▶ Play and move to the dashed Next note only when the chord changes and it becomes Now."],
+      result: "The scale is your road; the solid triad is the current harmony; the thick Now ring and the dashed Next diamond are your landing targets.",
+      steps: ["Choose home, dromos, and progression in the setup above the fretboard.", "Leave 3rds · start here selected and sing the Now note in the thick ring.", "Press ▶ Play and move to the dashed Next diamond only when the chord changes and it becomes Now."],
       done: "The chord change is audible from your landing note even without a fast phrase.",
       why: "Scale notes provide motion, but chord tones reveal the song. Pre-hearing the next 3rd turns a shape into a melodic destination.",
       terms: [["Landing target", "The note you intend to reach on a strong beat."], ["3rd", "The chord tone that most clearly tells major from minor."], ["Now / Next", "Now belongs to the sounding chord; Next previews the coming chord."]],
@@ -266,7 +280,7 @@
 
   function selfTest() {
     const results = [];
-    const requiredViews = ["today", "cycle", "prog", "chordmap", "ear", "melody", "triads", "solo", "styles", "video", "examples", "songs", "analyze", "concepts", "coach", "progress"];
+    const requiredViews = ["today", "explore", "cycle", "prog", "chordmap", "ear", "melody", "triads", "solo", "styles", "video", "examples", "songs", "analyze", "concepts", "coach", "progress"];
     // A view with no entry of its own silently inherits the Cycle guide, so a
     // page can ship teaching copy about a different page. That is the failure
     // this checks for — not merely that resolve() returned an object.
