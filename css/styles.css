@@ -282,6 +282,8 @@ body.focus-mode #ctxKey { display: inline; }
 /* Context chips show the value only. The label is the chip's title and its hidden accessible text. */
 .ctx-chips { flex: 1 1 auto; display: flex; align-items: center; gap: var(--sp-2); min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .ctx-chips::-webkit-scrollbar { display: none; }
+/* The hidden "Key" prefix inside a chip is absolutely placed: anchor it to the chip so it scrolls with the row and never widens the page. */
+.ctx-chips .chip { position: relative; }
 .chip {
   flex: none; display: inline-flex; align-items: center; height: var(--h-control); padding: 0 var(--sp-3);
   border: var(--bw) solid var(--border-strong); border-radius: var(--r-pill); background: transparent;
@@ -1632,11 +1634,11 @@ details.analysis-setup > summary { font-size: var(--fs-label); }
 .progress-head h2 { margin: 0; font-family: var(--font-display); font-size: var(--fs-display); font-weight: 400; }
 .progress-head p { margin: 0; color: var(--text-2); font-size: var(--fs-label); }
 .progress-list { display: grid; gap: var(--sp-2); margin-top: var(--sp-3); }
-.progress-card { display: grid; grid-template-columns: 40px 1fr auto; gap: var(--sp-1) var(--sp-3); align-items: center; padding: var(--sp-3) var(--sp-4); border: 0; border-radius: var(--r-panel); background: var(--surface-panel); }
+.progress-card { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; min-width: 0; gap: var(--sp-1) var(--sp-3); align-items: center; padding: var(--sp-3) var(--sp-4); border: 0; border-radius: var(--r-panel); background: var(--surface-panel); }
 .progress-card .player-avatar { grid-row: span 2; width: 36px; height: 36px; }
 .progress-card b { font-size: var(--fs-sec); }
 .progress-card small { grid-column: 2; color: var(--text-2); font-size: var(--fs-label); }
-.progress-card .progress-scores { grid-column: 3; grid-row: 1 / span 2; display: flex; gap: var(--sp-4); color: var(--text-2); font-size: var(--fs-label); text-align: right; }
+.progress-card .progress-scores { grid-column: 3; grid-row: 1 / span 2; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--sp-1) var(--sp-3); color: var(--text-2); font-size: var(--fs-label); text-align: right; }
 .progress-card .progress-scores b { display: block; font-family: var(--font-mono); font-size: var(--fs-sec); color: var(--text); }
 
 /* ========================= Transport bar ========================= */
@@ -1685,6 +1687,9 @@ details.analysis-setup > summary { font-size: var(--fs-label); }
   .transport-bar { bottom: 58px; justify-content: space-between; gap: var(--sp-3); padding: var(--sp-2) var(--sp-3); }
   .session-bar { flex: 1 1 auto; justify-content: flex-end; gap: var(--sp-3); }
   .tempo { flex: 1 1 auto; width: auto; min-width: 96px; max-width: 220px; }
+}
+/* The sound options fold behind one Sound button until the dock has room for them in a row (small iPad landscape included). */
+@media (max-width: 1100px) {
   .sound-more { position: relative; }
   .sound-more > summary {
     display: inline-flex; align-items: center; height: var(--h-primary); padding: 0 var(--sp-4);
@@ -1722,6 +1727,15 @@ body[data-view="solo"][data-solo-section="cell"] .transport-bar { display: none;
   .session-bar { gap: var(--sp-2); }
   .tempo { min-width: 64px; }
   .sound-more > summary { padding: 0 var(--sp-3); }
+}
+@media (max-width: 380px) {
+  .transport-bar { gap: var(--sp-1); padding-inline: var(--sp-2); }
+  .session-bar { gap: var(--sp-1); }
+  .tbtn.primary { padding: 0 var(--sp-3); }
+  .tempo { min-width: 48px; }
+  .tempo #bpm { width: 100%; min-width: 0; }
+  .sound-more { flex: 0 0 auto; }
+  .sound-more > summary { padding: 0 var(--sp-2); }
 }
 
 /* ========================= Melody -> Harmony =========================
@@ -2298,8 +2312,10 @@ body[data-view="solo"][data-solo-section="targets"] .guide-workflow > summary { 
   .picking-runner-grid > div:first-child, .picking-runner-grid > label:nth-child(4) { grid-column: 1 / -1; }
   .picking-run-map { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+@media (max-width: 760px) {
+  .picking-passes { grid-template-columns: minmax(0, 1fr); }
+}
 @media (max-width: 430px) {
-  .picking-passes { grid-template-columns: 1fr; }
   .picking-lesson-head { flex-direction: column; }
   .picking-articulation { grid-template-columns: auto 1fr; }
   .picking-articulation > p { grid-column: 1 / -1; }
@@ -2442,6 +2458,9 @@ body[data-view="picking"] .fretboard-wrap #fretboard[data-neck-layout="focus"] {
 @media (max-width: 860px) {
   .deck-primary { grid-template-columns: 1fr 1fr; }
   .deck-start { width: 100%; }
+}
+@media (max-width: 380px) {
+  .deck-primary { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* ---- picking board: finger + chunk-road marks (FR-72) ---- */
@@ -2648,6 +2667,10 @@ input[type="range"]:active::-webkit-slider-thumb { transform: scale(1.25); }
 
 /* ---- Rhythm comp (FR-77) ---- */
 .picking-lab-mode { max-width: 560px; }
+@media (max-width: 430px) {
+  body[data-view="picking"] #pickingSetup .picking-lab-mode { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  body[data-view="picking"] #pickingSetup .picking-lab-mode button { padding-inline: var(--sp-2); }
+}
 .comp-cue { display: grid; gap: var(--sp-1); margin: 0; color: var(--text-2); font-size: var(--fs-sec); line-height: var(--lh-text); }
 .comp-cue .comp-grid { color: var(--text); font-family: var(--font-mono); font-size: var(--fs-title); }
 .comp-cue small { color: var(--text-3); font-size: var(--fs-label); }
@@ -3087,6 +3110,11 @@ body:not([data-view="cycle"]) .cycle-focus-row { display: none; }
 .song-section > header b { color: var(--text); font-family: var(--font-text); font-weight: 700; }
 .roadmap-keys b, .roadmap-keys span { color: var(--text-2); }
 .style-detail-head strong { background: transparent; color: var(--text); border: 0; }
+/* Phone and narrow tablet: the Picking dock is two rows, so nothing runs off the screen. */
+@media (max-width: 700px) {
+  body[data-view="picking"] .transport-bar.picking-transport { flex-wrap: wrap; }
+  .picking-transport .ap-wrap { min-width: max-content; }
+}
 @media (max-width: 520px) {
   .picking-transport .picking-tempo { flex: 0 0 auto; font-size: 0; gap: 0; }
   .picking-transport .picking-tempo #pickingBpm { display: none; }
