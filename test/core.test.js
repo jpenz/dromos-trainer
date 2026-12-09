@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
@@ -859,15 +860,206 @@ test("audio mix reduces polyphonic gain before the master limiter", () => {
   assert.ok(AudioEngine.voiceGain(8, "chord") >= 0.15);
 });
 
-test("mainland laouto supports grips, triads, and scale paths", () => {
+test("steriano laouto is C G D A in fifths with octave pairs, and still supports grips, triads, and scale paths", () => {
   const { Tuning, Modes, Fretboard, Practice, Triads } = loadCore();
   Tuning.set("laouto4");
-  assert.equal(Tuning.current().sub, "A D G C: the 4-course mainland laouto tuning");
+  const laouto = Tuning.current();
+  assert.equal(laouto.id, "laouto4", "the id is unchanged so saved profiles keep working");
+  assert.equal(laouto.name, "Laouto (steriano)");
+  assert.equal(laouto.sub, "C G D A in fifths: 4th course to 1st, octave pairs on C, G and D");
+  assert.deepEqual(Array.from(Tuning.open()), [48, 43, 50, 57], "thick strings C3 G2 D3 A3, 4th course first");
+  assert.deepEqual(Array.from(Tuning.names()), ["C", "G", "D", "A"]);
+  assert.deepEqual(Array.from(Tuning.octaves()), [60, 55, 62, null], "thin partners C4 G3 D4; the A course is a unison pair");
+  assert.equal(Tuning.frets(), 20);
+  assert.equal(Tuning.isMonotonic(), false, "the G course sounds below the C course");
+  assert.deepEqual(Array.from(Tuning.pitchOrder()), [1, 0, 2, 3]);
+  assert.doesNotMatch(laouto.sub + laouto.name, /A D G C|mainland/);
 
   const { chords } = Modes.buildProgression("D", "hijaz", "I-iv-bVII-I");
   chords.forEach((chord) => assert.ok(Fretboard.findGrip(chord.notes), chord.symbol + " needs a playable grip"));
   assert.ok(Triads.pathThrough(chords).every(Boolean), "every progression chord needs a triad map");
   assert.ok(Practice.buildPath("D", "hijaz", { layout: "3nps", position: 5 }), "a scale path must fit the neck");
+});
+
+test("tunings without an octaves field report no partners, and keep rising in pitch", () => {
+  const { Tuning } = loadCore();
+  ["guitar", "guitarDropD", "bouzouki4", "bouzouki3"].forEach((id) => {
+    Tuning.set(id);
+    assert.deepEqual(Array.from(Tuning.octaves()), Array.from(Tuning.open(), () => null), `${id} has no octave partners`);
+    assert.equal(Tuning.isMonotonic(), true, `${id} rises string by string`);
+    assert.deepEqual(Array.from(Tuning.pitchOrder()), Array.from(Tuning.open(), (midi, index) => index));
+  });
+});
+
+test("every fretted note on each laouto course, frets 0 to 12, is the right note", () => {
+  const { Tuning } = loadCore();
+  Tuning.set("laouto4");
+  const SHARPS = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"];
+  // Hand-written, course by course: no arithmetic shared with the app.
+  const expected = {
+    C: ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B", "C"],
+    G: ["G", "G♯", "A", "A♯", "B", "C", "C♯", "D", "D♯", "E", "F", "F♯", "G"],
+    D: ["D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B", "C", "C♯", "D"],
+    A: ["A", "A♯", "B", "C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A"]
+  };
+  const open = Tuning.open();
+  const names = Tuning.names();
+  const noteAt = (course, fret) => SHARPS[(open[names.indexOf(course)] + fret) % 12];
+  names.forEach((course) => {
+    const got = Array.from({ length: 13 }, (_, fret) => noteAt(course, fret));
+    assert.deepEqual(got, expected[course], `course ${course}`);
+  });
+  assert.equal(noteAt("C", 2), "D");
+  assert.equal(noteAt("G", 2), "A");
+  assert.equal(noteAt("D", 3), "F");
+  assert.equal(noteAt("A", 3), "C");
+});
+
+test("laouto grips for C, G, Dm and Am exist and name the bass by sounding pitch", () => {
+  const { Tuning, ChordMap, Fretboard, Triads } = loadCore();
+  Tuning.set("laouto4");
+  const open = Tuning.open();
+  const midiOf = (placement) => open[placement.stringIndex] + placement.fret;
+  const chordsWanted = [["C", "major", 0, "C"], ["G", "major", 0, "G"], ["D", "minor", 0, "Dm"], ["A", "minor", 0, "Am"]];
+  chordsWanted.forEach(([tonic, modeId, degree, symbol]) => {
+    const chord = ChordMap.harmonize(tonic, modeId, "triad")[degree];
+    assert.equal(chord.symbol, symbol);
+    const want = chord.notes.map((note) => note.pc).sort((a, b) => a - b).join(",");
+    [null, 0, 5, 9].forEach((position) => {
+      const grip = Fretboard.findGrip(chord.notes, position);
+      assert.ok(grip, `${symbol} near ${position} needs a grip on the laouto`);
+      assert.equal(grip.placements.map((p) => ((midiOf(p) % 12) + 12) % 12).sort((a, b) => a - b).join(","), want, `${symbol} grip holds only its tones`);
+      assert.equal(new Set(grip.placements.map((p) => p.stringIndex)).size, grip.placements.length, "one note per course");
+      assert.ok(grip.span <= 5, `${symbol} grip fits the hand`);
+      const pitches = grip.placements.map(midiOf);
+      pitches.slice(1).forEach((pitch, index) => assert.ok(pitch > pitches[index], `${symbol} placements run from the bass up`));
+      const bass = Fretboard.bassOf(grip.placements);
+      assert.equal(midiOf(bass), Math.min(...pitches), "bassOf is the lowest sounding note");
+      assert.equal(bass.note.role, "R", `${symbol} close grip has its root in the bass`);
+      assert.equal(bass.note.pc, chord.rootPc);
+    });
+  });
+  // The re-entry is real: the C grip's bass is C3 on the G course (index 1),
+  // under the C course's E3. String 0 is not the bass.
+  const cGrip = Fretboard.findGrip(ChordMap.harmonize("C", "major", "triad")[0].notes, 5);
+  assert.equal(Fretboard.bassOf(cGrip.placements).stringIndex, 1);
+  assert.equal(midiOf(Fretboard.bassOf(cGrip.placements)), 48);
+
+  // Triads: inversion is named by the lowest SOUNDING note (MI-13), on every set.
+  let checked = 0;
+  for (let rootPc = 0; rootPc < 12; rootPc++) ["maj", "min", "dim", "aug"].forEach((quality) => {
+    Triads.allShapes(rootPc, quality, null).forEach((shape) => {
+      const lowest = shape.placements.reduce((low, p) => p.midi < low.midi ? p : low);
+      assert.equal(lowest, shape.placements[0], "placements start at the bass");
+      assert.equal(lowest.note.role, Triads.TRIADS[quality].roles[shape.inversion], `${rootPc} ${quality} inversion matches its bass`);
+      checked++;
+    });
+  });
+  assert.ok(checked > 100);
+  // The default triad set is C-G-D, which holds every inversion of every
+  // triad below fret 15; G-D-A (fifths) does not.
+  assert.equal(Triads.defaultStringSet(), 0);
+  const rootOnG = Triads.allShapes(0, "maj", null).find((shape) => shape.stringSet[0] === 0 && shape.inversion === 0);
+  assert.equal(rootOnG.placements[0].stringIndex, 1, "a root-position C triad on C-G-D puts its root on the G course");
+});
+
+test("laouto triad routes, scale runs and chord picking stay musical", () => {
+  const { Tuning, Modes, Theory, Triads, Practice, PickingLab, Fretboard } = loadCore();
+  Tuning.set("laouto4");
+  const full = Triads.pathThrough(Theory.buildCycle(), { closeLoop: true });
+  assert.equal(full.length, 18, "the full cycle has one laouto triad per chord");
+  assert.ok(Triads.pathMetrics(full, true).averagePerVoice < 4, "and it is voice-led");
+  // A user-chosen G-D-A set still draws a route (above fret 15 where it must).
+  assert.equal(Triads.pathThrough(Theory.buildCycle(), { stringSet: 1, closeLoop: true }).length, 18);
+  // Box runs climb in pitch; a run that crosses strings in index order
+  // starts on the rising tail G-D-A.
+  const box = Practice.buildPath("D", "hijaz", { layout: "box", position: 5, updown: false });
+  box.nodes.slice(1).forEach((node, index) => assert.ok(node.midi > box.nodes[index].midi, "box path rises"));
+  const nps = Practice.buildPath("D", "hijaz", { layout: "3nps", position: 5, startString: 1, updown: false });
+  assert.ok(nps, "three per string fits from the G course");
+  nps.nodes.slice(1).forEach((node, index) => {
+    assert.ok(node.midi > nps.nodes[index].midi);
+    if (node.stringIndex === nps.nodes[index].stringIndex) assert.ok(Math.abs(node.fret - nps.nodes[index].fret) <= 5);
+  });
+  // Chord picking reads B (bass) by sounding pitch.
+  const grip = Fretboard.findGrip(Modes.buildProgression("C", "major", "I-IV-V-I").chords[0].notes, 5);
+  const open = Tuning.open();
+  const tones = grip.placements.map((p) => ({ stringIndex: p.stringIndex, fret: p.fret, midi: open[p.stringIndex] + p.fret, freq: 440, note: p.note }))
+    .sort((a, b) => a.stringIndex - b.stringIndex);
+  const events = PickingLab.chordPickEvents([{ symbol: "C", tones }], PickingLab.chordPickPattern("alternating-bass"), 1, 4);
+  assert.equal(events[0].midi, Math.min(...tones.map((tone) => tone.midi)), "B is the lowest sounding course");
+});
+
+test("a laouto note on an octave course schedules both strings; other instruments schedule one", () => {
+  const { Tuning, AudioEngine } = loadCore();
+  Tuning.set("laouto4");
+  const hz = (midi) => 440 * Math.pow(2, (midi - 69) / 12);
+  const close = (a, b) => Math.abs(a - b) < 1e-6;
+  // C course open (C3): C3 now, C4 quieter a few ms later on a downstroke.
+  let layers = AudioEngine.courseLayers({ freq: hz(48), stringIndex: 0, fret: 0 }, "laouto", "down");
+  assert.equal(layers.length, 2);
+  assert.ok(close(layers[0].freq, hz(48)) && layers[0].gain === 1 && layers[0].delay === 0);
+  assert.ok(close(layers[1].freq, hz(60)), "thin partner an octave up");
+  assert.equal(layers[1].gain, AudioEngine.OCTAVE_PARTNER_GAIN);
+  assert.ok(layers[1].gain < 1 && layers[1].gain > 0);
+  assert.ok(layers[1].delay > 0 && layers[1].delay <= 0.01, "a few milliseconds apart");
+  // G course fret 2 (A2): partner A3. On an upstroke the thin string leads.
+  layers = AudioEngine.courseLayers({ freq: hz(45), stringIndex: 1, fret: 2 }, "laouto", "up");
+  assert.ok(close(layers[0].freq, hz(57)) && layers[0].delay === 0 && layers[0].gain === AudioEngine.OCTAVE_PARTNER_GAIN);
+  assert.ok(close(layers[1].freq, hz(45)) && layers[1].delay > 0 && layers[1].gain === 1);
+  // D course fret 3 (F3): partner F4.
+  layers = AudioEngine.courseLayers({ freq: hz(53), stringIndex: 2, fret: 3 }, "laouto");
+  assert.ok(close(layers[1].freq, hz(65)));
+  // The A course is a unison pair: one pitch.
+  assert.equal(AudioEngine.courseLayers({ freq: hz(60), stringIndex: 3, fret: 3 }, "laouto").length, 1);
+  // A pitch with no course (a theory chord) and a non-laouto voice: one string.
+  assert.equal(AudioEngine.courseLayers({ freq: hz(48) }, "laouto").length, 1);
+  assert.equal(AudioEngine.courseLayers({ freq: hz(48), stringIndex: 0 }, "studio").length, 1);
+  // A strum crosses the laouto's courses in neck order, reversed on an upstroke.
+  const strum = [{ stringIndex: 1, freq: 1 }, { stringIndex: 0, freq: 2 }, { stringIndex: 2, freq: 3 }];
+  assert.deepEqual(Array.from(AudioEngine.strumOrder(strum), (note) => note.stringIndex), [0, 1, 2]);
+  assert.deepEqual(Array.from(AudioEngine.strumOrder(strum, "up"), (note) => note.stringIndex), [2, 1, 0]);
+  ["guitar", "guitarDropD", "bouzouki4", "bouzouki3"].forEach((id) => {
+    Tuning.set(id);
+    assert.equal(AudioEngine.courseLayers({ freq: 110, stringIndex: 0, fret: 0 }, id.startsWith("guitar") ? "guitar" : "bouzouki", "down").length, 1);
+    assert.equal(AudioEngine.strumOrder(strum), strum, `${id} strums keep their order`);
+  });
+});
+
+test("guitar, drop D and both bouzouki tunings find exactly the grips and triads they found before the laouto fix", () => {
+  const { Tuning, Modes, ChordMap, Fretboard, Triads } = loadCore();
+  // Digests captured from v115 (bc53449) code with this exact sampler: every
+  // tonic x dromos x triad/seventh harmonisation at four positions, plus every
+  // triad shape of every root and quality.
+  const before = {
+    guitar: "ffa2700819ac9d89 3360/1666",
+    guitarDropD: "fc204394fce65091 3360/1612",
+    bouzouki4: "cb58ba6a8fae75d3 3360/842",
+    bouzouki3: "2f106267dd3d57a5 3360/358"
+  };
+  Object.entries(before).forEach(([id, digest]) => {
+    Tuning.set(id);
+    const grips = [];
+    Modes.TONICS.forEach((tonic) => Modes.MODE_ORDER.forEach((modeId) => ["triad", "seventh"].forEach((depth) =>
+      ChordMap.harmonize(tonic, modeId, depth).forEach((chord) => [null, 0, 5, 9].forEach((position) => {
+        const grip = Fretboard.findGrip(chord.notes, position);
+        grips.push(grip ? grip.placements.map((p) => `${p.stringIndex}:${p.fret}`).join(" ") : "-");
+      })))));
+    const triads = [];
+    for (let rootPc = 0; rootPc < 12; rootPc++) Object.keys(Triads.TRIADS).forEach((quality) =>
+      Triads.allShapes(rootPc, quality, null).forEach((shape) => triads.push(`${shape.inversion}|${shape.placements.map((p) => `${p.stringIndex}:${p.fret}`).join(" ")}`)));
+    const got = createHash("sha256").update(JSON.stringify({ grips, triads })).digest("hex").slice(0, 16) + ` ${grips.length}/${triads.length}`;
+    assert.equal(got, digest, `${id} grips and triads are unchanged`);
+    assert.equal(Triads.defaultStringSet(), Math.max(0, Tuning.count() - 3), `${id} keeps its top-three default set`);
+  });
+  // A readable slice of the same sample, D hijaz triads near fret 5.
+  const slice = (id) => {
+    Tuning.set(id);
+    return Array.from(ChordMap.harmonize("D", "hijaz", "triad"), (chord) =>
+      `${chord.symbol}=${Fretboard.findGrip(chord.notes, 5).placements.map((p) => `${p.stringIndex}:${p.fret}`).join(" ")}`);
+  };
+  assert.deepEqual(slice("guitar"), ["D=3:7 4:7 5:5", "E♭=1:6 2:5 5:6", "F♯°=0:2 3:2 4:1", "Gm=0:3 3:3 4:3", "A°=0:5 3:5 4:4", "B♭+=2:8 3:7 4:7", "Cm=0:8 3:8 4:8"]);
+  assert.deepEqual(slice("bouzouki4"), ["D=1:9 2:9 3:7", "E♭=1:10 2:10 3:8", "F♯°=0:6 1:4 2:3", "Gm=0:7 1:5 2:5", "A°=0:9 1:7 2:6", "B♭+=1:5 2:5 3:4", "Cm=1:7 2:6 3:5"]);
 });
 
 test("the phrase workbench generates every combination, closes two-way lines, and fills whole bars", () => {

@@ -1,0 +1,1067 @@
+/* explorer.js: the Fretboard page: pick an instrument, a key and a scale, or
+ * tap notes to build one, see it on the whole neck, and read its chords.
+ *
+ * window.ExplorerModel is pure logic (no DOM): the root + pitch-class-set
+ * model, roles and labels, saved scales, the share hash and the tap sound.
+ * window.Explorer is the page controller. It talks to the rest of the app
+ * only through the host object app.js passes to mount(), so it never reads
+ * app.js state directly.
+ *
+ * The one model: a root pitch class and a set of offsets (0..11) above it.
+ * Choosing a scale fills the set; tapping a note toggles its pitch class, so
+ * it appears or disappears on every string at every fret at once.
+ */
+(function () {
+  "use strict";
+
+  const mod12 = (n) => ((n % 12) + 12) % 12;
+  const SHARP = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"];
+  const FLAT = ["C", "D♭", "D", "E♭", "E", "F", "G♭", "G", "A♭", "A", "B♭", "B"];
+  const LABEL_MODES = ["notes", "degrees", "intervals", "none"];
+  const MAX_SAVED = 50;
+  const MAX_FRET = 24;
+  const BOARD_DEFAULTS = Object.freeze({ root: 2, acc: "flat", base: "rast", offsets: Object.freeze([0, 2, 4, 5, 7, 9, 11]), labels: "degrees", from: 0, to: 12 });
+  const lib = () => window.ScaleLibrary;
+
+  // ---- names ----------------------------------------------------------------
+  function rootName(pc, acc) { return (acc === "sharp" ? SHARP : FLAT)[mod12(pc)]; }
+  // Spoken form for screen readers: "E♭" -> "E flat".
+  function words(name) {
+    return String(name == null ? "" : name)
+      .replace(/♭♭/g, " double flat").replace(/♯♯/g, " double sharp")
+      .replace(/♭/g, " flat").replace(/♯/g, " sharp");
+  }
+
+  // ---- cleaning (also used by js/profiles.js for the stored shape) ----------
+  // Offsets: whole numbers 0..11, unique, rising, starting at 0, or empty.
+  function cleanOffsets(value) {
+    if (!Array.isArray(value) || value.length > 12) return null;
+    const out = [];
+    for (const v of value) {
+      const n = Number(v);
+      if (!Number.isInteger(n) || n < 0 || n > 11) return null;
+      if (out.indexOf(n) < 0) out.push(n);
+    }
+    out.sort((a, b) => a - b);
+    if (out.length && out[0] !== 0) return null;
+    return out;
+  }
+  function sameSet(a, b) { return !!a && !!b && a.length === b.length && a.every((v, i) => v === b[i]); }
+  function cleanName(value) {
+    return String(value == null ? "" : value).replace(/[\u0000-\u001f\u007f]/g, "").replace(/\s+/g, " ").trim().slice(0, 40);
+  }
+  function cleanSaved(list) {
+    if (!Array.isArray(list)) return [];
+    const out = [];
+    const ids = new Set();
+    list.slice(0, MAX_SAVED).forEach((item) => {
+      if (!item || typeof item !== "object") return;
+      const id = typeof item.id === "string" && /^[\w-]{1,40}$/.test(item.id) ? item.id : null;
+      const name = cleanName(item.name);
+      const offsets = cleanOffsets(item.offsets);
+      if (!id || ids.has(id) || !name || !offsets || offsets.length < 3) return;
+      ids.add(id);
+      out.push({ id, name, offsets });
+    });
+    return out;
+  }
+  // The explorer's stored state for one profile. Bad input falls back field by field.
+  function cleanPrefs(raw) {
+    const r = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
+    let offsets = cleanOffsets(r.offsets);
+    let base = typeof r.base === "string" && (r.base === "" || /^(my:)?[\w-]{1,40}$/.test(r.base)) ? r.base : null;
+    if (!offsets) {
+      const entry = base && lib() && lib().get(base);
+      const known = entry && cleanOffsets(entry.offsets);
+      if (known) offsets = known;
+      else { base = BOARD_DEFAULTS.base; offsets = BOARD_DEFAULTS.offsets.slice(); }
+    }
+    if (base == null) base = "";
+    const from = Number.isInteger(r.from) && r.from >= 0 && r.from < MAX_FRET ? r.from : BOARD_DEFAULTS.from;
+    let to = Number.isInteger(r.to) && r.to >= 1 && r.to <= MAX_FRET ? r.to : BOARD_DEFAULTS.to;
+    if (to <= from) to = from + 1;
+    return {
+      v: 1,
+      root: Number.isInteger(r.root) && r.root >= 0 && r.root < 12 ? r.root : BOARD_DEFAULTS.root,
+      acc: r.acc === "sharp" ? "sharp" : "flat",
+      base, offsets,
+      labels: LABEL_MODES.indexOf(r.labels) >= 0 ? r.labels : BOARD_DEFAULTS.labels,
+      from, to,
+      lefty: r.lefty === true, ghosts: r.ghosts === true, sound: r.sound === true,
+      saved: cleanSaved(r.saved)
+    };
+  }
+  const defaults = () => cleanPrefs(null);
+
+  // ---- the pitch-class set ------------------------------------------------
+  function pcsOf(st) { return st.offsets.map((o) => mod12(o + st.root)); }
+  function has(st, pc) { return st.offsets.indexOf(mod12(pc - st.root)) >= 0; }
+
+  // Toggle one pitch class. The root cannot go while other notes are on; the
+  // first note added to an empty set becomes the root.
+  function toggle(st, pc) {
+    const p = mod12(pc);
+    if (!st.offsets.length) return { state: Object.assign({}, st, { root: p, offsets: [0] }), change: "root" };
+    const off = mod12(p - st.root);
+    if (off === 0) {
+      if (st.offsets.length > 1) return { state: st, change: "kept-root" };
+      return { state: Object.assign({}, st, { offsets: [] }), change: "cleared" };
+    }
+    const on = st.offsets.indexOf(off) >= 0;
+    const offsets = on ? st.offsets.filter((o) => o !== off) : st.offsets.concat(off).sort((a, b) => a - b);
+    return { state: Object.assign({}, st, { offsets }), change: on ? "removed" : "added" };
+  }
+
+  // Make pc the root and keep every lit note where it is (adds pc if it was off).
+  function setRoot(st, pc) {
+    const p = mod12(pc);
+    const abs = new Set(pcsOf(st));
+    abs.add(p);
+    const offsets = Array.from(abs, (q) => mod12(q - p)).sort((a, b) => a - b);
+    return Object.assign({}, st, { root: p, offsets });
+  }
+
+  // A new key moves the whole set with it.
+  function setKey(st, pc) { return Object.assign({}, st, { root: mod12(pc) }); }
+
+  // Double accidentals in the board's spelling with a given switch setting.
+  function doubles(st, acc) {
+    if (st.offsets.length < 1) return 0;
+    return lib().spell(rootName(st.root, acc), st.offsets, { prefer: acc }).filter((n) => /♭♭|♯♯/.test(n)).length;
+  }
+  // On a black-key root, take the spelling with fewer double accidentals
+  // (A♭ Ousak reads as G♯ Ousak). The ♯/♭ switch still overrides it after.
+  function autoSpell(st) {
+    if (FLAT[st.root] === SHARP[st.root]) return st;
+    const other = st.acc === "sharp" ? "flat" : "sharp";
+    return doubles(st, other) < doubles(st, st.acc) ? Object.assign({}, st, { acc: other }) : st;
+  }
+
+  function entryFor(st, base) {
+    if (!base) return null;
+    if (base.indexOf("my:") === 0) {
+      const mine = st.saved.find((item) => "my:" + item.id === base);
+      return mine ? { id: base, name: mine.name, greek: "", family: "mine", offsets: mine.offsets, note: "", disputed: false, sources: [], mine: true } : null;
+    }
+    const entry = lib().get(base);
+    return entry && Array.isArray(entry.offsets) ? Object.assign({ mine: false }, entry) : null;
+  }
+
+  function chooseScale(st, id) {
+    const entry = entryFor(st, id);
+    if (!entry) return st;
+    return Object.assign({}, st, { base: id, offsets: entry.offsets.slice() });
+  }
+
+  // What the board is called. A set equal to its base scale keeps that name;
+  // a set equal to a saved or library scale takes that name; anything else is
+  // "Custom (from <base>)" and can be saved.
+  function describe(st) {
+    const base = entryFor(st, st.base);
+    const empty = st.offsets.length === 0;
+    const libMatches = empty ? [] : lib().match(pcsOf(st), st.root);
+    const savedMatch = st.saved.find((item) => sameSet(item.offsets, st.offsets));
+    let shown = null;
+    if (base && sameSet(base.offsets, st.offsets)) shown = base;
+    else if (savedMatch) shown = entryFor(st, "my:" + savedMatch.id);
+    else if (libMatches.length) {
+      const pick = (base && libMatches.find((m) => m.family === base.family)) || libMatches[0];
+      shown = Object.assign({ mine: false }, pick);
+    }
+    const custom = !shown && !empty;
+    const name = empty ? "No notes" : shown ? shown.name : base ? "Custom (from " + base.name + ")" : "Custom";
+    return {
+      name, greek: shown ? shown.greek || "" : "", entry: shown, base, custom, empty,
+      matched: !!shown && shown !== base,
+      same: libMatches.filter((m) => !shown || m.id !== shown.id).map((m) => m.name),
+      canSave: custom && st.offsets.length >= 3
+    };
+  }
+
+  // ---- degrees, roles and labels ---------------------------------------------
+  function degreeInfo(label) {
+    const m = /^([♭♯]*)(\d+)$/.exec(String(label));
+    if (!m) return { num: 0, dev: 0 };
+    let dev = 0;
+    for (const ch of m[1]) dev += ch === "♭" ? -1 : 1;
+    return { num: Number(m[2]), dev };
+  }
+  function intervalName(num, dev) {
+    if (num === 1 && dev === 0) return "R";
+    const perfect = [1, 4, 5].indexOf(num) >= 0;
+    let q;
+    if (perfect) q = dev === 0 ? "P" : dev > 0 ? "A".repeat(dev) : "d".repeat(-dev);
+    else q = dev === 0 ? "M" : dev === -1 ? "m" : dev > 0 ? "A".repeat(dev) : "d".repeat(-dev - 1);
+    return q + num;
+  }
+
+  // Role of each scale tone against the scale's own root: its 3rd, 5th and
+  // 7th degree where the set has them (the natural one wins a tie).
+  function scaleRoles(offsets) {
+    const set = cleanOffsets(offsets) || [];
+    const info = lib().degreeLabels(set).map(degreeInfo);
+    const roles = set.map((o) => (o === 0 ? "root" : "other"));
+    [[3, "third"], [5, "fifth"], [7, "seventh"]].forEach(([num, role]) => {
+      const idx = set.map((o, i) => i).filter((i) => set[i] !== 0 && info[i].num === num);
+      if (!idx.length) return;
+      const natural = idx.find((i) => info[i].dev === 0);
+      roles[natural != null ? natural : idx[0]] = role;
+    });
+    return roles;
+  }
+
+  function chordsFor(st) {
+    if (st.offsets.length < 3) return null;
+    return lib().chords(rootName(st.root, st.acc), st.offsets, { sevenths: true, prefer: st.acc });
+  }
+
+  // Per pitch class: the scale's spelled name, degree, interval and role.
+  function toneTable(st) {
+    const table = new Map();
+    if (!st.offsets.length) return table;
+    const names = lib().spell(rootName(st.root, st.acc), st.offsets, { prefer: st.acc });
+    const degrees = lib().degreeLabels(st.offsets);
+    const intervals = lib().intervalLabels(st.offsets);
+    const roles = scaleRoles(st.offsets);
+    st.offsets.forEach((off, i) => table.set(mod12(st.root + off), { off, name: names[i], degree: degrees[i], interval: intervals[i], role: roles[i] }));
+    return table;
+  }
+
+  // The markers for the neck. With a chord selected, its tones take role
+  // colours against the chord root and the other scale tones are dimmed.
+  function markers(st, tuning, chord) {
+    const NX = window.NeckExplorer;
+    const tones = toneTable(st);
+    const chordAt = new Map();
+    if (chord) {
+      const formula = chord.formula.split(" ");
+      chord.pcs.forEach((pc, k) => {
+        const d = degreeInfo(formula[k]);
+        chordAt.set(pc, { role: chord.roles[k], name: chord.notes[k], degree: formula[k], interval: intervalName(d.num, d.dev) });
+      });
+    }
+    const mode = st.labels;
+    const pick = (info) => (mode === "notes" ? info.name : mode === "degrees" ? info.degree : mode === "intervals" ? info.interval : "");
+    const out = [];
+    NX.cells(tuning.open, st.from, st.to).forEach((cell) => {
+      const tone = tones.get(cell.pc);
+      if (chord) {
+        const hit = chordAt.get(cell.pc);
+        if (hit) { out.push({ s: cell.s, f: cell.f, pc: cell.pc, role: hit.role, label: pick(hit), kind: "on" }); return; }
+        if (tone) { out.push({ s: cell.s, f: cell.f, pc: cell.pc, role: "other", label: mode === "notes" ? tone.name : "", kind: "dim" }); return; }
+      } else if (tone) {
+        out.push({ s: cell.s, f: cell.f, pc: cell.pc, role: tone.role, label: pick(tone), kind: "on" });
+        return;
+      }
+      if (st.ghosts) out.push({ s: cell.s, f: cell.f, pc: cell.pc, role: null, label: rootName(cell.pc, st.acc), kind: "ghost" });
+    });
+    return out;
+  }
+
+  // The roles on the board in words, so colour is never the only signal.
+  function legend(st, chord) {
+    const order = ["root", "third", "fifth", "seventh"];
+    if (chord) return order.map((role) => {
+      const k = chord.roles.indexOf(role);
+      return k >= 0 ? { role, name: chord.notes[k] } : null;
+    }).filter(Boolean);
+    const tones = Array.from(toneTable(st).values());
+    return order.map((role) => {
+      const tone = tones.find((t) => t.role === role);
+      return tone ? { role, name: tone.name } : null;
+    }).filter(Boolean);
+  }
+
+  // ---- saved scales ----------------------------------------------------------
+  let idSeq = 0;
+  function newId() { idSeq += 1; return "s" + Date.now().toString(36) + idSeq.toString(36); }
+  function addSaved(list, name, offsets, makeId) {
+    const nm = cleanName(name);
+    const check = lib().validate({ name: nm, offsets });
+    if (!check.ok) return { error: check.errors[0] };
+    if (list.length >= MAX_SAVED) return { error: "You have " + MAX_SAVED + " saved scales. Delete one to save another." };
+    if (list.some((item) => item.name.toLowerCase() === nm.toLowerCase())) return { error: "You already have a scale with that name." };
+    const item = { id: (makeId || newId)(), name: nm, offsets: offsets.slice() };
+    return { list: list.concat(item), item };
+  }
+  function renameSaved(list, id, name) {
+    const nm = cleanName(name);
+    if (!nm) return { error: "Give the scale a name." };
+    if (!list.some((item) => item.id === id)) return { error: "That scale is no longer saved." };
+    if (list.some((item) => item.id !== id && item.name.toLowerCase() === nm.toLowerCase())) return { error: "You already have a scale with that name." };
+    return { list: list.map((item) => (item.id === id ? Object.assign({}, item, { name: nm }) : item)) };
+  }
+  function removeSaved(list, id) { return list.filter((item) => item.id !== id); }
+
+  // ---- share link --------------------------------------------------------------
+  function encodeHash(st, tuningId) {
+    const parts = [["i", tuningId], ["r", st.root], ["a", st.acc === "sharp" ? "s" : "f"], ["n", st.offsets.join(".")],
+      ["l", st.labels], ["f", st.from + "-" + st.to]];
+    if (st.base && st.base.indexOf("my:") !== 0) parts.push(["b", st.base]);
+    return "#fretboard?" + parts.map(([k, v]) => k + "=" + encodeURIComponent(String(v))).join("&");
+  }
+
+  // Null unless the hash is a Fretboard link. Every field is checked on its
+  // own; a bad field is dropped, never thrown.
+  function decodeHash(hash, tuningIds) {
+    try {
+      const m = /^#?fretboard(?:\?(.*))?$/.exec(String(hash == null ? "" : hash));
+      if (!m) return null;
+      const q = {};
+      String(m[1] || "").slice(0, 400).split("&").forEach((pair) => {
+        const i = pair.indexOf("=");
+        if (i < 1 || i > 2) return;
+        let v;
+        try { v = decodeURIComponent(pair.slice(i + 1)); } catch (error) { return; }
+        if (v.length <= 60) q[pair.slice(0, i)] = v;
+      });
+      const patch = {};
+      const ids = Array.isArray(tuningIds) ? tuningIds : [];
+      const tuningId = ids.indexOf(q.i) >= 0 ? q.i : null;
+      if (/^\d{1,2}$/.test(q.r || "") && Number(q.r) < 12) patch.root = Number(q.r);
+      if (q.a === "s" || q.a === "f") patch.acc = q.a === "s" ? "sharp" : "flat";
+      if (typeof q.n === "string" && /^[\d.]{0,40}$/.test(q.n)) {
+        const offsets = cleanOffsets(q.n === "" ? [] : q.n.split(".").map(Number));
+        if (offsets) patch.offsets = offsets;
+      }
+      if (LABEL_MODES.indexOf(q.l) >= 0) patch.labels = q.l;
+      const fr = /^(\d{1,2})-(\d{1,2})$/.exec(q.f || "");
+      if (fr && Number(fr[1]) < Number(fr[2]) && Number(fr[2]) <= MAX_FRET) { patch.from = Number(fr[1]); patch.to = Number(fr[2]); }
+      const named = /^[a-z0-9_]{1,40}$/.test(q.b || "") && lib() ? lib().get(q.b) : null;
+      if (named && Array.isArray(named.offsets)) patch.base = q.b;
+      return { tuningId, patch };
+    } catch (error) {
+      return null;
+    }
+  }
+
+  // The board a link describes, over the player's own state. Personal
+  // options (handedness, faint names, sound, saved scales) stay the player's.
+  function applyShared(st, decoded) {
+    if (!decoded) return st;
+    const p = decoded.patch || {};
+    const next = Object.assign({}, st, {
+      root: BOARD_DEFAULTS.root, acc: BOARD_DEFAULTS.acc, base: BOARD_DEFAULTS.base,
+      offsets: BOARD_DEFAULTS.offsets.slice(), labels: BOARD_DEFAULTS.labels, from: BOARD_DEFAULTS.from, to: BOARD_DEFAULTS.to
+    }, p);
+    if (p.offsets && !p.base) next.base = "";
+    const named = p.base ? lib().get(p.base) : null;
+    if (named && !p.offsets) next.offsets = named.offsets.slice();
+    return cleanPrefs(next);
+  }
+
+  // ---- sound on tap ------------------------------------------------------------
+  function tapNotes(tuning, s, f) {
+    const midi = tuning.open[s] + f;
+    return [{ freq: 440 * Math.pow(2, (midi - 69) / 12), midi, stringIndex: s, fret: f }];
+  }
+  // One note through the app's AudioEngine. stringIndex lets the engine sound
+  // both strings of a laouto octave course.
+  function playTap(audio, tuning, s, f) {
+    if (!audio || typeof audio.playSequence !== "function") return null;
+    const notes = tapNotes(tuning, s, f);
+    audio.playSequence(notes, 0.3);
+    return notes;
+  }
+
+  // Search: name, Greek name, or degrees ("b2 3" finds Hijaz and kin).
+  function searchScales(entries, query) {
+    const q = String(query || "").trim().toLowerCase();
+    if (!q) return entries;
+    const formula = /\d/.test(q) ? q.replace(/b/g, "♭").replace(/#/g, "♯").replace(/\s+/g, " ") : null;
+    return entries.filter((e) => {
+      if (e.name.toLowerCase().indexOf(q) >= 0 || String(e.greek || "").toLowerCase().indexOf(q) >= 0) return true;
+      if (!formula) return false;
+      return (" " + lib().degreeLabels(e.offsets).join(" ") + " ").indexOf(" " + formula + " ") >= 0;
+    });
+  }
+
+  const Model = {
+    SHARP, FLAT, LABEL_MODES, MAX_SAVED, BOARD_DEFAULTS,
+    rootName, words, cleanOffsets, cleanSaved, cleanPrefs, defaults, sameSet,
+    pcsOf, has, toggle, setRoot, setKey, autoSpell, chooseScale, entryFor, describe,
+    degreeInfo, intervalName, scaleRoles, chordsFor, toneTable, markers, legend,
+    addSaved, renameSaved, removeSaved, encodeHash, decodeHash, applyShared,
+    tapNotes, playTap, searchScales
+  };
+
+  // =========================== page controller ===============================
+  const esc = (value) => String(value == null ? "" : value).replace(/[&<>'"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;" }[c]));
+  const LABEL_TEXT = { notes: "Notes", degrees: "Degrees", intervals: "Intervals", none: "None" };
+  const ROLE_TEXT = { root: "Root", third: "3rd", fifth: "5th", seventh: "7th" };
+
+  let host = null;
+  let panel = null;
+  let st = null;
+  let mounted = false;
+  let visible = false;
+  const ui = { chord: null, arm: false, about: false, form: null, query: "" };
+  let geom = null;
+  let geomKey = "";
+  let saveTimer = 0;
+  let frame = 0;
+  let press = null;
+  let cachedChords = null;
+  let owner = null;      // the profile id the board was loaded from
+  let applying = false;  // a shared link is being applied
+  let keysKey = "";
+  let pairsKey = "";
+
+  const $ = (id) => document.getElementById(id);
+  const tuning = () => host.tuning();
+  const coarse = () => typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches;
+
+  function status(message) {
+    const node = $("exploreStatus");
+    if (!node) return;
+    node.textContent = message || "";
+    node.title = message || "";
+  }
+
+  function persist() {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => { saveNow(); }, 200);
+    // A shared link stays in the address bar only until the board changes.
+    if (typeof location !== "undefined" && /^#fretboard/.test(location.hash) && typeof history !== "undefined" && history.replaceState) {
+      history.replaceState(null, "", location.pathname + location.search);
+    }
+  }
+
+  // Writes only to the profile the board was loaded from, so a profile switch
+  // can never hand one player's board or saved scales to another.
+  function saveNow() {
+    if (!host || !st) return;
+    if (host.profileId && owner != null && host.profileId() !== owner) return;
+    host.save(cleanPrefs(st));
+  }
+
+  function commit(next, opts) {
+    const o = opts || {};
+    const rootMoved = next.root !== st.root;
+    st = next;
+    if (!o.keepChord) ui.chord = null;
+    cachedChords = null;
+    if (rootMoved) host.setTonicPc(st.root);
+    persist();
+    render(!!o.neck);
+  }
+
+  function chords() {
+    if (cachedChords === null) cachedChords = chordsFor(st) || false;
+    return cachedChords || null;
+  }
+  function selectedChord() {
+    const c = chords();
+    if (!c || !ui.chord) return null;
+    return (ui.chord.row === "t" ? c.triads : c.sevenths)[ui.chord.i] || null;
+  }
+
+  // ---- static parts, built once ---------------------------------------------
+  // index.html holds the page's skeleton; the controls are drawn here once.
+  function build() {
+    $("exploreActions").innerHTML =
+      '<button type="button" id="exploreSettings" class="nx-btn nx-settings-toggle" aria-expanded="false" aria-controls="exploreControls">Settings</button>' +
+      '<button type="button" id="exploreRootPick" class="nx-btn nx-rootpick" aria-pressed="false">Set root</button>' +
+      '<button type="button" id="exploreAbout" class="nx-btn" aria-expanded="false" aria-controls="exploreAboutText" hidden>About</button>' +
+      '<button type="button" id="exploreSave" class="nx-btn" hidden>Save</button>' +
+      '<button type="button" id="exploreRename" class="nx-btn" hidden>Rename</button>' +
+      '<button type="button" id="exploreDelete" class="nx-btn" hidden>Delete</button>' +
+      '<button type="button" id="exploreShare" class="nx-btn">Share</button>';
+    $("exploreSaveSlot").innerHTML =
+      '<form id="exploreSaveForm" class="nx-save" hidden>' +
+      '<label for="exploreSaveName" class="visually-hidden">Scale name</label>' +
+      '<input id="exploreSaveName" maxlength="40" placeholder="Name this scale" autocomplete="off" />' +
+      '<button type="submit" id="exploreSaveSubmit" class="nx-btn">Save</button>' +
+      '<button type="button" id="exploreSaveCancel" class="nx-btn">Cancel</button></form>';
+    $("exploreControls").innerHTML =
+      '<div class="nx-row">' +
+        '<label class="nx-field nx-instrument" for="exploreInstrument"><span>Instrument</span><select id="exploreInstrument"></select></label>' +
+        '<div class="nx-field nx-keyfield"><span id="exploreKeyLabel">Key</span><div class="nx-keyrow">' +
+          '<div id="exploreKeys" class="nx-keys nx-seg" role="group" aria-labelledby="exploreKeyLabel">' +
+            SHARP.map((n, pc) => `<button type="button" class="nx-key" data-nx-key="${pc}" aria-pressed="false"></button>`).join("") +
+          '</div>' +
+          '<div class="nx-seg nx-acc" role="group" aria-label="Spell black keys as">' +
+            '<button type="button" data-nx-acc="sharp" aria-pressed="false" aria-label="Sharp names">♯</button>' +
+            '<button type="button" data-nx-acc="flat" aria-pressed="false" aria-label="Flat names">♭</button>' +
+          '</div></div></div>' +
+        '<div class="nx-field nx-scale"><span>Scale</span>' +
+          '<button type="button" id="exploreScaleBtn" class="nx-select" aria-haspopup="dialog" aria-expanded="false" aria-controls="exploreScalePop"><span class="nx-scale-name"></span></button>' +
+          '<div id="exploreScalePop" class="nx-pop" role="dialog" aria-label="Choose a scale" hidden>' +
+            '<label for="exploreScaleSearch" class="visually-hidden">Search scales by name or degrees</label>' +
+            '<input type="search" id="exploreScaleSearch" placeholder="Search by name or degrees, like ♭2 3" autocomplete="off" />' +
+            '<div id="exploreScaleList" class="nx-list"></div>' +
+          '</div></div>' +
+      '</div>' +
+      '<div class="nx-row">' +
+        '<div class="nx-field"><span id="exploreLabelsLabel">Labels</span><div class="nx-seg" role="group" aria-labelledby="exploreLabelsLabel">' +
+          LABEL_MODES.map((mode) => `<button type="button" data-nx-labels="${mode}" aria-pressed="false">${LABEL_TEXT[mode]}</button>`).join("") +
+        '</div></div>' +
+        '<div class="nx-field nx-frets" role="group" aria-labelledby="exploreFretsLabel"><span id="exploreFretsLabel">Frets</span><div class="nx-range">' +
+          '<button type="button" class="nx-step" data-nx-step="from:-1" aria-label="Start one fret lower">−</button>' +
+          '<input type="number" id="exploreFrom" min="0" max="23" step="1" inputmode="numeric" aria-label="From fret" />' +
+          '<button type="button" class="nx-step" data-nx-step="from:1" aria-label="Start one fret higher">+</button>' +
+          '<span class="nx-to">to</span>' +
+          '<button type="button" class="nx-step" data-nx-step="to:-1" aria-label="End one fret lower">−</button>' +
+          '<input type="number" id="exploreTo" min="1" max="24" step="1" inputmode="numeric" aria-label="To fret" />' +
+          '<button type="button" class="nx-step" data-nx-step="to:1" aria-label="End one fret higher">+</button>' +
+        '</div></div>' +
+        '<details id="exploreMore" class="nx-more"><summary>More</summary><div class="nx-more-body">' +
+          '<label><input type="checkbox" id="exploreLefty" /> Left-handed</label>' +
+          '<label><input type="checkbox" id="exploreGhosts" /> Show other note names faintly</label>' +
+          '<label><input type="checkbox" id="exploreSound" /> Play the note when I tap the neck</label>' +
+        '</div></details>' +
+      '</div>';
+    $("exploreNoteRow").innerHTML =
+      '<p id="exploreNotesLabel" class="nx-row-label nx-notes-label">Notes on the neck</p>' +
+      '<div id="exploreNotes" class="nx-notes" role="group" aria-labelledby="exploreNotesLabel" aria-describedby="exploreNotesHelp">' +
+        SHARP.map((n, pc) => `<button type="button" class="nx-chip" data-nx-chip="${pc}" aria-pressed="false"><b></b><small></small></button>`).join("") +
+      '</div>' +
+      '<span id="exploreNotesHelp" class="visually-hidden">Press a note to add or remove it on the whole neck.</span>';
+  }
+
+  function wire() {
+    panel.addEventListener("click", onClick);
+    $("exploreInstrument").addEventListener("change", (event) => { host.setTuning(event.target.value); });
+    $("exploreFrom").addEventListener("change", (event) => setRange(Number(event.target.value), st.to));
+    $("exploreTo").addEventListener("change", (event) => setRange(st.from, Number(event.target.value)));
+    // Left-handed is the app-wide setting (Settings > Practice necks), shared with every neck.
+    $("exploreLefty").addEventListener("change", (event) => {
+      if (host.setLefty) host.setLefty(event.target.checked);
+      commit(Object.assign({}, st, { lefty: event.target.checked }), { keepChord: true, neck: true });
+    });
+    $("exploreGhosts").addEventListener("change", (event) => commit(Object.assign({}, st, { ghosts: event.target.checked }), { keepChord: true }));
+    $("exploreSound").addEventListener("change", (event) => {
+      commit(Object.assign({}, st, { sound: event.target.checked }), { keepChord: true });
+      if (event.target.checked && host.audio && host.audio.ensure) host.audio.ensure();
+    });
+    $("exploreSaveForm").addEventListener("submit", onSaveSubmit);
+    $("exploreScaleSearch").addEventListener("input", (event) => { ui.query = event.target.value; renderPicker(); });
+    $("exploreScalePop").addEventListener("keydown", onPickerKey);
+    // A non-modal picker closes when focus leaves it and its button.
+    const leave = (event) => {
+      const next = event.relatedTarget;
+      if ($("exploreScalePop").hidden || !next || !next.closest) return;
+      if (!next.closest("#exploreScalePop, #exploreScaleBtn")) closePicker(false);
+    };
+    $("exploreScalePop").addEventListener("focusout", leave);
+    $("exploreScaleBtn").addEventListener("focusout", leave);
+    document.addEventListener("click", (event) => {
+      const pop = $("exploreScalePop");
+      if (!pop.hidden && !event.target.closest("#exploreScalePop, #exploreScaleBtn")) closePicker(false);
+    });
+    panel.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && ui.arm) { event.stopPropagation(); ui.arm = false; status(""); renderChips(); }
+    });
+    const svg = $("exploreNeck");
+    svg.addEventListener("pointerdown", onPointerDown);
+    svg.addEventListener("pointermove", onPointerMove);
+    svg.addEventListener("pointerup", onPointerUp);
+    svg.addEventListener("pointercancel", cancelPress);
+    svg.addEventListener("pointerleave", cancelPress);
+    svg.addEventListener("contextmenu", (event) => {
+      const hit = event.target.closest && event.target.closest(".nx-hit");
+      if (!hit) return;
+      event.preventDefault();
+      cancelPress();
+      rootAt(+hit.getAttribute("data-s"), +hit.getAttribute("data-f"));
+    });
+    if (typeof ResizeObserver !== "undefined") {
+      new ResizeObserver(() => {
+        if (!visible) return;
+        cancelAnimationFrame(frame);
+        frame = requestAnimationFrame(() => { if (visible) renderNeck(false); });
+      }).observe($("exploreNeckWrap"));
+    }
+  }
+
+  // ---- input -------------------------------------------------------------------
+  function onClick(event) {
+    const t = event.target;
+    const key = t.closest("[data-nx-key]");
+    if (key) { commit(autoSpell(setKey(st, +key.getAttribute("data-nx-key")))); status(""); return; }
+    const acc = t.closest("[data-nx-acc]");
+    if (acc) { commit(Object.assign({}, st, { acc: acc.getAttribute("data-nx-acc") === "sharp" ? "sharp" : "flat" }), { keepChord: true }); return; }
+    const labels = t.closest("[data-nx-labels]");
+    if (labels) { commit(Object.assign({}, st, { labels: labels.getAttribute("data-nx-labels") }), { keepChord: true }); return; }
+    const step = t.closest("[data-nx-step]");
+    if (step) {
+      const [which, delta] = step.getAttribute("data-nx-step").split(":");
+      if (which === "from") setRange(st.from + Number(delta), st.to);
+      else setRange(st.from, st.to + Number(delta));
+      return;
+    }
+    const chip = t.closest("[data-nx-chip]");
+    if (chip) { notePressed(+chip.getAttribute("data-nx-chip")); return; }
+    const chord = t.closest("[data-nx-chord]");
+    if (chord) {
+      const [row, i] = chord.getAttribute("data-nx-chord").split(":");
+      ui.chord = ui.chord && ui.chord.row === row && ui.chord.i === +i ? null : { row, i: +i };
+      renderNeck(false); updateChordCards(); renderLegend();
+      const c = selectedChord();
+      status(c ? (c.name || c.notes.join(" ")) + " on the neck." : "Back to the scale.");
+      return;
+    }
+    const scale = t.closest("[data-nx-scale]");
+    if (scale) {
+      commit(autoSpell(chooseScale(st, scale.getAttribute("data-nx-scale"))));
+      closePicker(true);
+      status("");
+      return;
+    }
+    const id = t.closest("button") && t.closest("button").id;
+    if (id === "exploreSettings") {
+      const open = !panel.classList.contains("nx-show-controls");
+      panel.classList.toggle("nx-show-controls", open);
+      $("exploreSettings").setAttribute("aria-expanded", String(open));
+      return;
+    }
+    if (id === "exploreScaleBtn") { $("exploreScalePop").hidden ? openPicker() : closePicker(true); return; }
+    if (id === "exploreRootPick") {
+      ui.arm = !ui.arm;
+      status(ui.arm ? "Tap a note to make it the root." : "");
+      renderChips();
+      return;
+    }
+    if (id === "exploreAbout") { ui.about = !ui.about; renderHead(); return; }
+    if (id === "exploreSave") { openForm("save"); return; }
+    if (id === "exploreRename") { openForm("rename"); return; }
+    if (id === "exploreSaveCancel") { closeForm(); return; }
+    if (id === "exploreDelete") { deleteCurrent(); return; }
+    if (id === "exploreShare") { share(); return; }
+  }
+
+  function setRange(from, to) {
+    const r = window.NeckExplorer.clampRange(from, to, tuning().frets);
+    commit(Object.assign({}, st, r), { keepChord: true });
+  }
+
+  function notePressed(pc) {
+    if (ui.arm) { ui.arm = false; makeRoot(pc); return; }
+    const result = toggle(st, pc);
+    const name = (toneTable(st).get(pc) || {}).name || rootName(pc, st.acc);
+    if (result.change === "kept-root") { status("The root stays on. Use Set root to move it."); return; }
+    commit(result.state);
+    const count = st.offsets.length;
+    const message = {
+      added: name + " added. " + count + " notes.",
+      removed: name + " removed. " + count + (count === 1 ? " note." : " notes."),
+      root: rootName(pc, st.acc) + " is the root.",
+      cleared: "No notes on. Tap any note to start."
+    }[result.change];
+    status(message || "");
+  }
+
+  function makeRoot(pc) {
+    commit(autoSpell(setRoot(st, pc)));
+    status(rootName(pc, st.acc) + " is the root now.");
+  }
+
+  function hitAt(event) { return event.target && event.target.closest ? event.target.closest(".nx-hit") : null; }
+  function onPointerDown(event) {
+    const hit = hitAt(event);
+    if (!hit || (event.button != null && event.button > 0)) return;
+    const s = +hit.getAttribute("data-s");
+    const f = +hit.getAttribute("data-f");
+    press = { s, f, x: event.clientX, y: event.clientY, long: false, timer: 0 };
+    if (event.pointerType !== "mouse") {
+      press.timer = setTimeout(() => { if (press) { press.long = true; rootAt(s, f); } }, 520);
+    }
+  }
+  function onPointerMove(event) {
+    if (!press) return;
+    if (Math.abs(event.clientX - press.x) > 10 || Math.abs(event.clientY - press.y) > 10) cancelPress();
+  }
+  function onPointerUp(event) {
+    if (!press) return;
+    const p = press;
+    cancelPress();
+    if (p.long) return;
+    const hit = hitAt(event);
+    if (!hit || +hit.getAttribute("data-s") !== p.s || +hit.getAttribute("data-f") !== p.f) return;
+    tapCell(p.s, p.f);
+  }
+  function cancelPress() { if (press) clearTimeout(press.timer); press = null; }
+
+  function tapCell(s, f) {
+    const t = tuning();
+    const pc = mod12(t.open[s] + f);
+    if (st.sound) playTap(host.audio, t, s, f);
+    notePressed(pc);
+  }
+  function rootAt(s, f) {
+    const t = tuning();
+    makeRoot(mod12(t.open[s] + f));
+  }
+
+  // ---- scale picker -----------------------------------------------------------------
+  function openPicker() {
+    ui.query = "";
+    $("exploreScaleSearch").value = "";
+    renderPicker();
+    $("exploreScalePop").hidden = false;
+    $("exploreScaleBtn").setAttribute("aria-expanded", "true");
+    $("exploreScaleSearch").focus();
+  }
+  function closePicker(returnFocus) {
+    $("exploreScalePop").hidden = true;
+    $("exploreScaleBtn").setAttribute("aria-expanded", "false");
+    if (returnFocus) $("exploreScaleBtn").focus();
+  }
+  function onPickerKey(event) {
+    if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); closePicker(true); return; }
+    if (event.key === "Enter" && event.target === $("exploreScaleSearch")) {
+      const first = $("exploreScaleList").querySelector("[data-nx-scale]");
+      if (first) { event.preventDefault(); first.click(); }
+      return;
+    }
+    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+    const items = [$("exploreScaleSearch")].concat(Array.from($("exploreScaleList").querySelectorAll("[data-nx-scale]")));
+    const at = items.indexOf(document.activeElement);
+    const next = items[Math.max(0, Math.min(items.length - 1, at + (event.key === "ArrowDown" ? 1 : -1)))];
+    if (next) { event.preventDefault(); next.focus(); }
+  }
+  function renderPicker() {
+    const groups = [];
+    if (st.saved.length) groups.push({ label: "My scales", items: st.saved.map((item) => ({ id: "my:" + item.id, name: item.name, greek: "", offsets: item.offsets, disputed: false })) });
+    lib().families().forEach((family) => groups.push({ label: family.label, items: lib().byFamily(family.id) }));
+    const current = describe(st);
+    const currentId = current.entry ? current.entry.id : null;
+    let shown = 0;
+    const html = groups.map((group) => {
+      const items = searchScales(group.items, ui.query);
+      if (!items.length) return "";
+      shown += items.length;
+      return `<div class="nx-group" role="group" aria-label="${esc(group.label)}"><p class="nx-group-label" aria-hidden="true">${esc(group.label)}</p>${items.map((item) =>
+        `<button type="button" class="nx-option" data-nx-scale="${esc(item.id)}" aria-pressed="${item.id === currentId}"><span class="nx-opt-name">${esc(item.name)}</span>${item.greek ? `<span class="nx-opt-greek" lang="el">${esc(item.greek)}</span>` : ""}${item.disputed ? '<span class="nx-tag">Sources differ</span>' : ""}<span class="nx-opt-degrees">${esc(lib().degreeLabels(item.offsets).join(" "))}</span></button>`).join("")}</div>`;
+    }).join("");
+    $("exploreScaleList").innerHTML = shown ? html : `<p class="nx-quiet">No scale matches “${esc(ui.query)}”.</p>`;
+  }
+
+  // ---- save, rename, delete, share ---------------------------------------------------
+  function openForm(mode) {
+    ui.form = mode;
+    const d = describe(st);
+    $("exploreSaveName").value = mode === "rename" && d.entry ? d.entry.name : "";
+    $("exploreSaveSubmit").textContent = mode === "rename" ? "Rename" : "Save";
+    $("exploreSaveForm").hidden = false;
+    $("exploreSaveName").focus();
+  }
+  function closeForm() { ui.form = null; $("exploreSaveForm").hidden = true; }
+  function onSaveSubmit(event) {
+    event.preventDefault();
+    const name = $("exploreSaveName").value;
+    if (ui.form === "rename") {
+      // The saved scale the board shows, which may differ from st.base when
+      // the player toggled notes from a library scale into a saved one.
+      const d = describe(st);
+      const id = d.entry && d.entry.mine ? d.entry.id.replace(/^my:/, "") : String(st.base).replace(/^my:/, "");
+      const result = renameSaved(st.saved, id, name);
+      if (result.error) { status(result.error); return; }
+      closeForm();
+      commit(Object.assign({}, st, { saved: result.list }), { keepChord: true });
+      status("Renamed.");
+      $("exploreScaleBtn").focus();
+      return;
+    }
+    const result = addSaved(st.saved, name, st.offsets);
+    if (result.error) { status(result.error); return; }
+    closeForm();
+    commit(Object.assign({}, st, { saved: result.list, base: "my:" + result.item.id }), { keepChord: true });
+    status("Saved under My scales on this device.");
+    $("exploreScaleBtn").focus();
+  }
+  function deleteCurrent() {
+    const d = describe(st);
+    if (!d.entry || !d.entry.mine) return;
+    const ask = typeof window.confirm === "function" ? window.confirm("Delete “" + d.entry.name + "” from My scales? This cannot be undone.") : true;
+    if (!ask) return;
+    const id = d.entry.id.replace(/^my:/, "");
+    commit(Object.assign({}, st, { saved: removeSaved(st.saved, id), base: st.base === d.entry.id ? "" : st.base }), { keepChord: true });
+    status("Deleted. The notes stay on the neck.");
+    $("exploreScaleBtn").focus();
+  }
+  function share() {
+    const hash = encodeHash(st, tuning().id);
+    const url = location.origin + location.pathname + location.search + hash;
+    if (history.replaceState) history.replaceState(null, "", hash);
+    const done = () => status("Link copied. It opens this board.");
+    const fallback = () => status("Copy the link from the address bar.");
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done, fallback);
+    else fallback();
+  }
+
+  // ---- rendering ---------------------------------------------------------------
+  function render(forceNeck) {
+    if (!visible || !st) return;
+    renderHead();
+    renderControls();
+    renderChips();
+    renderNeck(!!forceNeck);
+    renderChords();
+    renderLegend();
+  }
+
+  function renderHead() {
+    const d = describe(st);
+    const rn = rootName(st.root, st.acc);
+    $("exploreTitle").textContent = d.empty ? "No notes on" : rn + " " + d.name;
+    const greek = $("exploreTitleGreek");
+    greek.textContent = d.greek;
+    greek.hidden = !d.greek;
+    const tags = [];
+    if (d.entry && d.entry.disputed) tags.push("Sources differ");
+    if (d.entry && d.entry.mine) tags.push("My scale");
+    $("exploreTags").innerHTML = tags.map((tag) => `<span class="nx-tag">${esc(tag)}</span>`).join("");
+    const entry = d.entry && !d.entry.mine ? d.entry : null;
+    const hasAbout = !!(entry && (entry.note || entry.sources.length));
+    $("exploreAbout").hidden = !hasAbout;
+    $("exploreAbout").setAttribute("aria-expanded", String(hasAbout && ui.about));
+    const about = $("exploreAboutText");
+    about.hidden = !(hasAbout && ui.about);
+    if (hasAbout && ui.about) {
+      const types = entry.sources.map((src) => `<a href="${esc(src.url)}" target="_blank" rel="noopener">${esc(src.type)}</a>`).join(", ");
+      about.innerHTML = (entry.note ? `<p>${esc(entry.note)}</p>` : "") + (types ? `<p class="nx-sources">Sources: ${types}</p>` : "");
+    }
+    const t = tuning();
+    $("exploreSummary").textContent = t.name + " · frets " + st.from + " to " + st.to;
+    $("exploreSame").textContent = d.same.length ? "Same notes as " + d.same.join(", ") + "." : "";
+    $("exploreSame").hidden = !d.same.length;
+    $("exploreSave").hidden = !d.canSave;
+    $("exploreRename").hidden = !(d.entry && d.entry.mine);
+    $("exploreDelete").hidden = !(d.entry && d.entry.mine);
+    if (!d.canSave && ui.form === "save") closeForm();
+    if (!(d.entry && d.entry.mine) && ui.form === "rename") closeForm();
+    const btn = $("exploreScaleBtn");
+    btn.querySelector(".nx-scale-name").textContent = d.name;
+    btn.setAttribute("aria-label", "Scale: " + words(d.name) + ". Choose a scale");
+  }
+
+  function renderControls() {
+    const t = tuning();
+    const sel = $("exploreInstrument");
+    if (sel.options.length !== host.tunings().length) {
+      sel.innerHTML = host.tunings().map((item) => `<option value="${esc(item.id)}">${esc(item.name)}</option>`).join("");
+    }
+    sel.value = t.id;
+    // The key row changes only with the key or the spelling.
+    const kk = st.acc + "|" + st.root + "|" + (st.offsets.length > 0);
+    if (kk !== keysKey) {
+      keysKey = kk;
+      $("exploreKeys").querySelectorAll("[data-nx-key]").forEach((button) => {
+        const pc = +button.getAttribute("data-nx-key");
+        const name = rootName(pc, st.acc);
+        button.textContent = name;
+        button.setAttribute("aria-label", words(name));
+        button.setAttribute("aria-pressed", String(pc === st.root && st.offsets.length > 0));
+      });
+    }
+    panel.querySelectorAll("[data-nx-acc]").forEach((button) =>
+      button.setAttribute("aria-pressed", String(button.getAttribute("data-nx-acc") === st.acc)));
+    panel.querySelectorAll("[data-nx-labels]").forEach((button) =>
+      button.setAttribute("aria-pressed", String(button.getAttribute("data-nx-labels") === st.labels)));
+    const from = $("exploreFrom"), to = $("exploreTo");
+    from.max = String(t.frets - 1); to.max = String(t.frets);
+    from.value = String(st.from); to.value = String(st.to);
+    panel.querySelectorAll("[data-nx-step]").forEach((button) => {
+      const [which, delta] = button.getAttribute("data-nx-step").split(":");
+      const d = Number(delta);
+      button.disabled = which === "from" ? (d < 0 ? st.from <= 0 : st.from >= t.frets - 1) : (d < 0 ? st.to <= st.from + 1 : st.to >= t.frets);
+    });
+    $("exploreLefty").checked = st.lefty;
+    $("exploreGhosts").checked = st.ghosts;
+    $("exploreSound").checked = st.sound;
+  }
+
+  function renderChips() {
+    const tones = toneTable(st);
+    $("exploreNotes").querySelectorAll("[data-nx-chip]").forEach((button) => {
+      const pc = +button.getAttribute("data-nx-chip");
+      const tone = tones.get(pc);
+      const name = tone ? tone.name : rootName(pc, st.acc);
+      button.querySelector("b").textContent = name;
+      button.querySelector("small").textContent = tone ? tone.degree : "";
+      button.setAttribute("aria-pressed", String(!!tone));
+      button.classList.toggle("nx-chip-root", !!tone && tone.off === 0);
+      button.setAttribute("aria-label", words(name) + (tone && tone.off === 0 ? ", root" : ""));
+    });
+    const arm = $("exploreRootPick");
+    arm.setAttribute("aria-pressed", String(ui.arm));
+    panel.classList.toggle("nx-arming", ui.arm);
+  }
+
+  function renderNeck(force) {
+    const wrap = $("exploreNeckWrap");
+    const svg = $("exploreNeck");
+    const width = Math.floor(wrap.clientWidth);
+    if (!width) return;
+    const t = tuning();
+    const NX = window.NeckExplorer;
+    const isCoarse = coarse();
+    let vertical = false;
+    if (window.innerWidth < 600) {
+      const flat = NX.geometry({ strings: t.open.length, from: st.from, to: st.to, width, vertical: false, coarse: isCoarse });
+      vertical = flat.along < 44;
+    }
+    const key = [t.id, st.from, st.to, width, vertical, st.lefty, isCoarse].join("|");
+    if (force || key !== geomKey || !geom) {
+      geom = NX.geometry({ strings: t.open.length, from: st.from, to: st.to, width, vertical, lefty: st.lefty, coarse: isCoarse });
+      NX.draw(svg, geom, t);
+      geomKey = key;
+      wrap.classList.toggle("nx-vertical", vertical);
+    }
+    NX.drawMarkers(svg, geom, markers(st, t, selectedChord()));
+    snapToPixels(svg);
+    const d = describe(st);
+    svg.setAttribute("aria-label", words(rootName(st.root, st.acc) + " " + d.name) + " on " + t.name + ", frets " + st.from + " to " + st.to + ".");
+  }
+
+  // The neck's lines are drawn on whole units; shift the SVG by the
+  // fraction of a device pixel its page position leaves, so they stay crisp.
+  function snapToPixels(svg) {
+    svg.style.transform = "";
+    const box = svg.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    const dx = Math.round(box.left * dpr) / dpr - box.left;
+    const dy = Math.round(box.top * dpr) / dpr - box.top;
+    if (Math.abs(dx) > 0.001 || Math.abs(dy) > 0.001) svg.style.transform = "translate(" + dx.toFixed(3) + "px, " + dy.toFixed(3) + "px)";
+  }
+
+  function chordCard(chord, row, i) {
+    const on = !!ui.chord && ui.chord.row === row && ui.chord.i === i;
+    const name = chord.standard ? chord.name : "";
+    const label = chord.roman + ", " + (name ? words(name) : (chord.alias ? words(chord.alias) + ", " : "") + "no standard name") + ", " + words(chord.notes.join(" "));
+    return `<button type="button" class="nx-chord" data-nx-chord="${row}:${i}" aria-pressed="${on}" aria-label="${esc(label)}">` +
+      `<b class="nx-roman">${esc(chord.roman)}</b>` +
+      `<span class="nx-chord-name">${chord.standard ? esc(name) : (chord.alias ? esc(chord.alias) + " " : "") + '<span class="nx-tag">No standard name</span>'}</span>` +
+      `<span class="nx-chord-meta">${chord.standard ? esc(chord.symbol) + " · " : ""}${esc(chord.formula)}</span>` +
+      `<span class="nx-chord-notes">${esc(chord.notes.join(" "))}</span></button>`;
+  }
+
+  function renderChords() {
+    const box = $("exploreChords");
+    const c = chords();
+    const d = describe(st);
+    const title = `<h3 id="exploreChordsTitle" class="nx-chords-title">Chords${d.empty ? "" : " in " + esc(rootName(st.root, st.acc) + " " + d.name)}</h3>`;
+    if (!c) {
+      box.innerHTML = title + '<p class="nx-quiet">Turn on at least three notes to see the chords they make.</p>';
+      return;
+    }
+    const rows = [["t", "Triads", c.triads], ["s", "Sevenths", c.sevenths]];
+    let html = title;
+    if (c.mode === "subset") html += '<p class="nx-quiet">These are the standard chords you can build from the selected notes.</p>';
+    if (!c.triads.length && !c.sevenths.length) html += '<p class="nx-quiet">No standard triad or seventh chord fits these notes.</p>';
+    rows.forEach(([row, label, list]) => {
+      if (!list.length) return;
+      html += `<div class="nx-chord-row" role="group" aria-label="${label}"><p class="nx-row-label">${label}</p><div class="nx-chord-grid">${list.map((chord, i) => chordCard(chord, row, i)).join("")}</div></div>`;
+    });
+    box.innerHTML = html;
+  }
+
+  // Selecting a chord changes only the pressed state; the cards (and the
+  // focused one) stay in place.
+  function updateChordCards() {
+    $("exploreChords").querySelectorAll("[data-nx-chord]").forEach((card) => {
+      const [row, i] = card.getAttribute("data-nx-chord").split(":");
+      card.setAttribute("aria-pressed", String(!!ui.chord && ui.chord.row === row && ui.chord.i === +i));
+    });
+  }
+
+  function renderLegend() {
+    const chord = selectedChord();
+    const items = legend(st, chord);
+    const keys = items.map((item) => `<span class="nx-key-item" data-role="${item.role}"><i aria-hidden="true"></i>${ROLE_TEXT[item.role]} ${esc(item.name)}</span>`).join("");
+    const lead = chord ? `<b>${esc(chord.standard ? chord.name : chord.notes.join(" "))}</b>` : "";
+    const tail = chord ? '<span class="nx-key-item" data-role="dim"><i aria-hidden="true"></i>Other scale notes</span>'
+      : (st.offsets.length > items.length ? '<span class="nx-key-item" data-role="other"><i aria-hidden="true"></i>Other scale notes</span>' : "");
+    $("exploreLegend").innerHTML = st.offsets.length ? lead + keys + tail : "";
+    const t = tuning();
+    const pairs = $("explorePairs");
+    if (pairsKey === t.id) return;
+    pairsKey = t.id;
+    const octaves = Array.isArray(t.octaves) ? t.octaves : [];
+    const paired = t.names.filter((name, s) => octaves[s] != null);
+    pairs.hidden = !paired.length;
+    if (paired.length) {
+      const order = t.open.map((m, s) => t.names[s]).join(" ");
+      pairs.textContent = "Courses " + t.open.length + " to 1: " + order + ". " + paired.join(", ").replace(/, ([^,]*)$/, " and $1") +
+        " are octave pairs, drawn as two strings; " + (paired.length === 1 ? "it sounds" : "each sounds") + " its note and the octave above.";
+    }
+  }
+
+  // ---- lifecycle ---------------------------------------------------------------
+  function mount(hostApi) {
+    host = hostApi;
+    panel = $("panelExplore");
+    if (!panel || mounted) return;
+    build();
+    wire();
+    mounted = true;
+  }
+
+  function syncRange() {
+    const r = window.NeckExplorer.clampRange(st.from, st.to, tuning().frets);
+    st.from = r.from; st.to = r.to;
+  }
+
+  function show() {
+    if (!mounted) return;
+    visible = true;
+    owner = host.profileId ? host.profileId() : null;
+    st = cleanPrefs(host.load());
+    if (host.lefty) st.lefty = !!host.lefty();
+    keysKey = ""; pairsKey = "";
+    const tonic = host.tonicPc();
+    if (Number.isInteger(tonic) && st.offsets.length) st.root = mod12(tonic);
+    ui.chord = null; ui.arm = false; ui.about = false;
+    cachedChords = null;
+    closeForm();
+    const decoded = typeof location !== "undefined" ? decodeHash(location.hash, host.tunings().map((t) => t.id)) : null;
+    if (decoded) {
+      st = applyShared(st, decoded);
+      // The link's key goes to the app first: changing the instrument
+      // re-renders the app, and refresh() would otherwise re-key the board
+      // to the old tonic.
+      applying = true;
+      try {
+        host.setTonicPc(st.root);
+        if (decoded.tuningId && decoded.tuningId !== tuning().id) host.setTuning(decoded.tuningId);
+      } finally { applying = false; }
+      if (history.replaceState) history.replaceState(null, "", location.pathname + location.search);
+      syncRange();
+      saveNow();
+      status("Opened a shared board.");
+    } else {
+      syncRange();
+      status("");
+    }
+    render(true);
+  }
+
+  // The instrument or the key changed elsewhere in the app.
+  function refresh() {
+    if (!mounted || !visible) return;
+    if (!st) { show(); return; }
+    if (applying) return;
+    if (host.lefty) st.lefty = !!host.lefty();
+    const tonic = host.tonicPc();
+    if (Number.isInteger(tonic) && st.offsets.length && mod12(tonic) !== st.root) { st = setKey(st, tonic); ui.chord = null; }
+    cachedChords = null;
+    syncRange();
+    persist();
+    render(true);
+  }
+
+  function hide() {
+    visible = false;
+    cancelPress();
+    if (mounted && !$("exploreScalePop").hidden) closePicker(false);
+    clearTimeout(saveTimer);
+    saveNow();
+    // The next show() reloads from whichever profile is active then.
+    st = null;
+    owner = null;
+  }
+
+  window.ExplorerModel = Model;
+  window.Explorer = { mount, show, refresh, hide, Model };
+})();

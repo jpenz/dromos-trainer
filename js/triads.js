@@ -58,14 +58,21 @@
 
   /* All playable shapes of one triad across the whole neck.
    * MI-13: `inversion` is determined by which chord tone is in the BASS —
-   * 0 = root position, 1 = 3rd in bass, 2 = 5th in bass. */
+   * 0 = root position, 1 = 3rd in bass, 2 = 5th in bass. The bass is the
+   * lowest SOUNDING note. Each set's strings are walked in the order of their
+   * open pitch, so on the re-entrant laouto (C3 G2 D3 A3) the C-G-D set is
+   * read G, C, D and the bass can sit on the G course. On a monotonic tuning
+   * open-pitch order is string order, so shapes there are unchanged.
+   * Placements run from the bass up (placements[0] is the bass); voice i of
+   * one shape is voice i of the next in the path solver. */
   function allShapes(rootPc, triadId, nameFor) {
     const q = TRIADS[triadId];
     if (!q) return [];
     const OPEN = open();
     const out = [];
 
-    stringSets3().forEach((set) => {
+    stringSets3().forEach((physicalSet) => {
+      const set = physicalSet.slice().sort((a, b) => OPEN[a] - OPEN[b] || a - b);
       for (let inv = 0; inv < 3; inv++) {
         const order = [inv, (inv + 1) % 3, (inv + 2) % 3];
         const pcs = order.map((i) => (rootPc + q.offsets[i]) % 12);
@@ -83,8 +90,8 @@
               const span = Math.max.apply(null, frets) - Math.min.apply(null, frets);
               if (span > MAX_SPAN) continue;
               out.push({
-                stringSet: set.slice(),
-                setLabel: window.Tuning.names().slice(set[0], set[0] + 3).join(""),
+                stringSet: physicalSet.slice(),
+                setLabel: window.Tuning.names().slice(physicalSet[0], physicalSet[0] + 3).join(""),
                 inversion: inv,
                 inversionName: INVERSION_NAME[inv],
                 inversionShort: INVERSION_SHORT[inv],
@@ -113,7 +120,7 @@
     // dedupe identical grips, then order up the neck
     const seen = new Set();
     return out.filter((s) => {
-      const k = s.stringSet[0] + ":" + s.placements.map((p) => p.fret).join(",");
+      const k = s.stringSet[0] + ":" + s.placements.slice().sort((a, b) => a.stringIndex - b.stringIndex).map((p) => p.fret).join(",");
       if (seen.has(k)) return false; seen.add(k); return true;
     }).sort((a, b) => a.lowFret - b.lowFret || a.stringSet[0] - b.stringSet[0]);
   }
@@ -122,11 +129,38 @@
     return shape.placements.reduce((total, placement) => total + placement.fret, 0) / shape.placements.length;
   }
 
+  // Every root and quality has all three inversions inside frets 0-15.
+  function setCoversEveryInversion(first) {
+    for (let rootPc = 0; rootPc < 12; rootPc++) {
+      for (const quality of ["maj", "min", "dim", "aug"]) {
+        const shapes = allShapes(rootPc, quality, null).filter((shape) => shape.stringSet[0] === first
+          && shape.placements.every((placement) => placement.fret <= 15));
+        for (let inv = 0; inv < 3; inv++) if (!shapes.some((shape) => shape.inversion === inv)) return false;
+      }
+    }
+    return true;
+  }
+
+  const defaultSetCache = {};
   function defaultStringSet() {
-    // Highest adjacent set: guitar G-B-E; bouzouki/laouto the top three
-    // courses. This is the clearest register for hearing a triad as a melodic
-    // object and prevents an "auto" route from jumping between string sets.
-    return Math.max(0, window.Tuning.count() - 3);
+    // Highest adjacent set: guitar G-B-E; bouzouki the top three courses.
+    // This is the clearest register for hearing a triad as a melodic object
+    // and prevents an "auto" route from jumping between string sets.
+    const top = Math.max(0, window.Tuning.count() - 3);
+    if (!window.Tuning.isMonotonic || window.Tuning.isMonotonic()) return top;
+    // Re-entrant laouto: its top set G-D-A is in fifths, so close triads
+    // there stretch past five frets and some chords have none below fret 15.
+    // Take the highest set that holds every inversion of every triad (C-G-D,
+    // which sounds G2 C3 D3, fourth plus tone).
+    const id = window.Tuning.currentId();
+    if (defaultSetCache[id] == null) {
+      let chosen = top;
+      for (let first = top; first >= 0; first--) {
+        if (setCoversEveryInversion(first)) { chosen = first; break; }
+      }
+      defaultSetCache[id] = chosen;
+    }
+    return defaultSetCache[id];
   }
 
   function transitionCost(from, to) {
@@ -150,9 +184,13 @@
   function candidatesFor(chord, options) {
     const triadId = TRIAD_OF[chord.quality] || "maj";
     const zone = POSITION_ZONES[options.zone] || POSITION_ZONES.mid;
-    const all = allShapes(chord.rootPc, triadId, options.nameFor)
-      .filter((shape) => shape.stringSet[0] === options.stringSet)
-      .filter((shape) => shape.placements.every((placement) => placement.fret <= 15));
+    const onSet = allShapes(chord.rootPc, triadId, options.nameFor)
+      .filter((shape) => shape.stringSet[0] === options.stringSet);
+    let all = onSet.filter((shape) => shape.placements.every((placement) => placement.fret <= 15));
+    // The laouto's G-D-A set (fifths) has chords with no close triad below
+    // fret 15; use the rest of its neck rather than leave the route empty.
+    // Never happens on the monotonic tunings, where 0-15 always has shapes.
+    if (!all.length) all = onSet;
     const inside = all.filter((shape) => shape.lowFret >= zone.min &&
       Math.max.apply(null, shape.placements.map((placement) => placement.fret)) <= zone.max);
     // Some tunings do not contain every inversion inside every narrow zone.
@@ -327,6 +365,6 @@
 
   window.Triads = {
     TRIADS, TRIAD_OF, INVERSION_NAME, INVERSION_SHORT, POSITION_ZONES,
-    stringSets3, allShapes, pathThrough, pathMetrics, selfTest
+    stringSets3, defaultStringSet, allShapes, pathThrough, pathMetrics, selfTest
   };
 })();

@@ -69,3 +69,24 @@ test("corrupt and unknown stored values are bounded without storing transient mu
   assert.equal(profile.progress.earColour.correct, 2);
   assert.doesNotMatch(storage.values.get(key), /private score|analysisLine/);
 });
+
+test("a laouto profile saved before the C G D A fix reloads onto the steriano tuning", () => {
+  // The tuning id stayed "laouto4" when the laouto was corrected from A D G C
+  // to C G D A, so a stored profile keeps its instrument and now gets the
+  // corrected courses.
+  const key = "dromos-trainer-player-profiles-v1";
+  const storage = memoryStorage();
+  let profiles = moduleWith(storage);
+  profiles.bootstrap();
+  profiles.updatePreferences({ tuningId: "laouto4" });
+  assert.match(storage.values.get(key), /"tuningId":"laouto4"/);
+  profiles = moduleWith(storage);
+  const reloaded = profiles.bootstrap();
+  assert.equal(reloaded.preferences.tuningId, "laouto4");
+  const window = {};
+  vm.runInContext(readFileSync(path.join(root, "js/tuning.js"), "utf8"), vm.createContext({ window }), { filename: "js/tuning.js" });
+  const tuning = window.Tuning.set(reloaded.preferences.tuningId);
+  assert.equal(tuning.id, "laouto4");
+  assert.deepEqual(Array.from(tuning.names), ["C", "G", "D", "A"]);
+  assert.deepEqual(Array.from(tuning.open), [48, 43, 50, 57]);
+});

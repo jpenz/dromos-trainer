@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#16110d" />
+  <meta name="theme-color" content="#111417" />
   <meta name="description" content="A serious ear-training and fretboard curriculum for Greek modal harmony on guitar, bouzouki, and laouto." />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png" />
@@ -14,17 +14,29 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Dromos" />
   <title>Dromos Trainer · Hear changes. Map the neck. Play the song.</title>
-  <link rel="preload" href="assets/fonts/commissioner-400-700-latin.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="preload" href="assets/fonts/gfs-didot-400-latin.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="preload" href="assets/fonts/gfs-didot-400-greek.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="stylesheet" href="css/fonts.css?v=95" />
-  <link rel="stylesheet" href="css/styles.css?v=115" />
+  <link rel="preload" href="assets/fonts/inter-var-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="assets/fonts/inter-var-greek.woff2" as="font" type="font/woff2" crossorigin />
+  <script>
+    // Theme boot: apply the stored theme before the first paint (Graphite, Marble or Stage).
+    (function () {
+      var THEMES = { graphite: "#111417", marble: "#F5F7F9", stage: "#000000" };
+      var theme = "graphite";
+      try { var saved = localStorage.getItem("dromos-theme"); if (saved && THEMES.hasOwnProperty(saved)) theme = saved; } catch (e) {}
+      document.documentElement.dataset.theme = theme;
+      var meta = document.querySelector('meta[name="theme-color"]');
+      if (meta) meta.setAttribute("content", THEMES[theme]);
+    })();
+  </script>
+  <link rel="stylesheet" href="css/fonts.css?v=116" />
+  <link rel="stylesheet" href="css/styles.css?v=116" />
 </head>
 <body>
   <div class="app">
     <aside id="coachDrawer" class="coach-drawer" hidden aria-label="Coach for this page">
       <div class="coach-drawer-head"><span>Coach</span><button type="button" id="coachDrawerClose" class="drawer-close" aria-label="Close the coach">✕</button></div>
       <div id="pageGuide" class="page-guide" aria-live="polite"></div>
+      <!-- The keyboard line for this page lives in the coach drawer, out of the page flow. -->
+      <p class="drawer-keys"><b>Keys</b> <span id="keyboardHint" class="hint">Number keys jump between practice areas</span></p>
     </aside>
     <div id="ctxPop" class="ctx-pop" hidden role="dialog" aria-label="Choose"></div>
     <div id="toast" class="toast" hidden role="status" aria-live="polite"></div>
@@ -36,6 +48,7 @@
         <div class="nav-group" data-group="neck">
           <button type="button" class="nav-group-label" data-nav-group="neck" aria-expanded="false" aria-controls="navGroup-neck"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h18M3 12h18M3 16h18M8 5v14M14 5v14"/></svg><span class="ng-full">Learn the neck</span><span class="ng-short">Neck</span></button>
           <div class="nav-group-items" id="navGroup-neck">
+            <button data-nav="explore">Fretboard</button>
             <button data-nav="matrix">Harmony matrix</button>
             <button data-nav="melody">Melody to harmony</button>
             <button data-view="concepts">Concepts</button>
@@ -85,18 +98,18 @@
       <header class="topbar">
         <div class="ctx-title"><b id="ctxPage">Today</b><span id="ctxKey"></span></div>
         <div class="ctx-chips" id="ctxChips">
-          <div class="top-instrument chip">
-            <label for="tuningSel">On</label>
+          <div class="top-instrument chip" title="Instrument">
+            <label for="tuningSel" class="visually-hidden">Instrument</label>
             <select id="tuningSel" aria-label="Instrument and tuning" aria-describedby="tuningSub"></select>
             <span id="tuningSub" class="tuning-sub"></span>
           </div>
-          <button type="button" class="chip" id="chipKey" aria-haspopup="dialog"><small>Key</small><b id="chipKeyVal">D</b></button>
-          <button type="button" class="chip" id="chipMode" aria-haspopup="dialog"><small>Dromos</small><b id="chipModeVal">Major</b></button>
-          <button type="button" class="chip" id="chipRhythm" aria-haspopup="dialog"><small>Rhythm</small><b id="chipRhythmVal">Hasapiko</b></button>
+          <button type="button" class="chip" id="chipKey" aria-haspopup="dialog" title="Key"><span class="visually-hidden">Key </span><b id="chipKeyVal">D</b></button>
+          <button type="button" class="chip" id="chipMode" aria-haspopup="dialog" title="Dromos"><span class="visually-hidden">Dromos </span><b id="chipModeVal">Major</b></button>
+          <button type="button" class="chip" id="chipRhythm" aria-haspopup="dialog" title="Rhythm"><span class="visually-hidden">Rhythm </span><b id="chipRhythmVal">Hasapiko</b></button>
         </div>
         <div class="top-right">
           <button type="button" class="ctx-btn" id="btnFocus" aria-pressed="false" title="Hide everything except the practice (F)">Focus</button>
-          <button type="button" class="ctx-btn" id="btnCoachDrawer" aria-expanded="false" aria-controls="coachDrawer" title="What to do on this page (?)">Coach<i id="coachDot" class="coach-dot hidden" aria-hidden="true"></i></button>
+          <button type="button" class="ctx-btn" id="btnCoachDrawer" aria-expanded="false" aria-controls="coachDrawer" title="What to do on this page (?)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.3 2.4c-.6.2-.9.7-.9 1.3v.5M12 16.6v.4"/></svg><span class="ctx-btn-text">Coach</span><i id="coachDot" class="coach-dot hidden" aria-hidden="true"></i></button>
           <div id="profileApp"></div>
           <details class="settings-drawer" id="settingsDrawer">
             <summary aria-label="All settings">
@@ -107,6 +120,11 @@
             </summary>
             <div class="drawer-panel" role="group" aria-label="All settings">
               <div class="drawer-head"><b>All settings</b><span>Grouped by what they change. Everything applies immediately.</span><button id="drawerClose" class="drawer-close" type="button" aria-label="Close settings">✕</button></div>
+              <section class="drawer-group theme-group" aria-labelledby="themeTitle">
+                <h3 id="themeTitle">Theme</h3>
+                <!-- The three theme choices (Graphite, Marble, Stage) are drawn by the theme script at the end of the page. -->
+                <div class="theme-choices" id="themeChoices" role="radiogroup" aria-labelledby="themeTitle"></div>
+              </section>
               <section class="drawer-group">
                 <h3>Harmony</h3>
                 <label><input type="checkbox" id="tglHoldI" checked /> Phrase as ii · V · I · I (hold I two bars)</label>
@@ -114,7 +132,7 @@
                 <label><input type="checkbox" id="tglLoop" checked /> Loop the phrase</label>
               </section>
               <section class="drawer-group">
-                <h3>Fretboard</h3>
+                <h3>Practice necks</h3>
                 <label><input type="checkbox" id="tglLabel" /> Note names instead of intervals</label>
                 <label><input type="checkbox" id="tglScale" /> Scale overlay</label>
                 <label><input type="checkbox" id="tglGhost" /> Ghost tones</label>
@@ -232,20 +250,14 @@
           <div id="stageLayers" class="stage-layers" role="group" aria-label="Fretboard layers"></div>
           <div id="pickingStatus" class="picking-status hidden" aria-live="polite"></div>
           <div class="fretboard-wrap" tabindex="0" role="group" aria-label="Neck. Scroll sideways to see more frets.">
-            <div id="martyria" class="martyria" role="note" aria-live="polite"><span class="m-echos">Ήχος</span><b class="m-name"></b><span class="m-tonic"></span></div>
+            <div id="martyria" class="martyria" role="note" aria-live="polite" lang="el"><b class="m-name"></b><span class="m-tonic"></span></div>
             <svg id="fretboard" role="img" aria-label="instrument fretboard"></svg>
           </div>
           <section id="pickingScore" class="picking-score hidden" aria-label="What to play now and next"></section>
           <section id="pickingTakes" class="ptakes hidden" aria-label="Recorded takes"></section>
-          <div class="legend">
-            <span class="legend-item" data-group="root"><i></i>Root</span>
-            <span class="legend-item" data-group="third"><i></i>3rd</span>
-            <span class="legend-item" data-group="fifth"><i></i>5th</span>
-            <span class="legend-item" data-group="seventh"><i></i>7th</span>
-            <span class="legend-item flavour-key"><i></i>flavour note (♭2 / 3)</span>
-            <span class="legend-item next-shape-key"><i></i>next shape</span>
-            <span class="legend-note">moved voices glow &amp; carry a ↓</span>
-          </div>
+          <!-- One legend per neck, rebuilt from the marks actually drawn (js/app.js renderNeckLegend). -->
+          <div class="legend" id="neckLegend" aria-label="Key to the marks on the neck"></div>
+          <p id="neckCue" class="neck-cue hidden"></p>
           <!-- The look-ahead sits under the neck: eyes on the hands first. -->
           <section id="cycleRoadmap" class="cycle-roadmap hidden" aria-label="Six-chord look-ahead"></section>
           <div id="scaleStrip" class="scale-strip hidden"></div>
@@ -258,6 +270,32 @@
             <!-- Today -->
             <div id="panelToday" class="panel hidden">
               <div id="todayApp"></div>
+            </div>
+
+            <!-- Fretboard: pick an instrument, a key and a scale, or tap notes; see it on the whole neck. -->
+            <div id="panelExplore" class="panel explore hidden">
+              <!-- js/explorer.js fills the controls; this is the page's skeleton. -->
+              <header class="nx-head">
+                <div class="nx-heading">
+                  <h2 id="exploreTitle" class="nx-title">Fretboard</h2>
+                  <span id="exploreTitleGreek" class="nx-greek" lang="el" hidden></span>
+                  <span id="exploreTags" class="nx-tags"></span>
+                </div>
+                <div id="exploreActions" class="nx-actions"></div>
+              </header>
+              <p id="exploreSummary" class="nx-summary"></p>
+              <div id="exploreAboutText" class="nx-about" hidden></div>
+              <div id="exploreSaveSlot"></div>
+              <div id="exploreControls" class="nx-controls" role="group" aria-label="Fretboard settings"></div>
+              <div id="exploreNoteRow" class="nx-noterow"></div>
+              <p id="exploreStatus" class="nx-status" role="status" aria-live="polite"></p>
+              <div id="exploreNeckWrap" class="nx-neck-wrap">
+                <svg id="exploreNeck" class="nx-neck" role="img" aria-label="Fretboard"></svg>
+              </div>
+              <p id="exploreLegend" class="nx-legend"></p>
+              <p id="exploreSame" class="nx-quiet" hidden></p>
+              <p id="explorePairs" class="nx-quiet" hidden></p>
+              <section id="exploreChords" class="nx-chords" aria-labelledby="exploreChordsTitle"><h3 id="exploreChordsTitle" class="nx-chords-title">Chords</h3></section>
             </div>
 
             <!-- Cycle / Harmony -->
@@ -322,34 +360,16 @@
 
             <!-- Harmony matrix -->
             <div id="panelChordMap" class="panel chord-map-panel hidden">
-              <header class="chord-map-intro">
-                <span class="panel-label">Harmony matrix</span>
-                <h2>One key. Five verified roads. Every chord in its number position.</h2>
-                <p>Read across for the chords inside one scale. Read down to compare what changes between scales. Strong colour shows documented working use; it never turns a mathematical chord into a claim about an entire Greek style.</p>
-              </header>
-              <div class="chord-map-controls music-context">
+              <div class="chord-map-controls">
                 <label for="chordMapTonicSel">Key<select id="chordMapTonicSel"></select></label>
-                <div class="grow">
-                  <span class="panel-label">Chord depth</span>
-                  <div class="seg matrix-depth" aria-label="Harmony depth">
-                    <button data-chord-map-depth="triad">Triads · foundation</button>
-                    <button data-chord-map-depth="seventh">7ths · colour</button>
-                  </div>
+                <div class="seg matrix-depth" role="group" aria-label="Chord depth">
+                  <button data-chord-map-depth="triad">Triads · foundation</button>
+                  <button data-chord-map-depth="seventh">7ths · colour</button>
                 </div>
                 <button id="btnMatrixStop" class="mini">■ Stop audio</button>
               </div>
-              <div class="matrix-legend" aria-label="Harmony matrix legend">
-                <span data-role="home"><i></i>Home</span>
-                <span data-role="cadence"><i></i>Returns directly to home</span>
-                <span data-role="primary"><i></i>Primary working chord</span>
-                <span data-role="colour"><i></i>Working colour</span>
-                <span data-role="derived"><i></i>Derived only</span>
-              </div>
               <section class="harmony-matrix-section" aria-labelledby="harmonyMatrixTitle">
-                <div class="chord-map-section-head">
-                  <div><span class="panel-label">Scale × degree</span><h3 id="harmonyMatrixTitle">Select a chord or open a scale row</h3></div>
-                  <p>Chord tones are derived from the displayed equal-tempered scale. Progression strips are the separate, verified working layer.</p>
-                </div>
+                <h3 id="harmonyMatrixTitle" class="visually-hidden">Chords by scale and degree</h3>
                 <div id="chordMapCompare" class="harmony-matrix-scroll"></div>
               </section>
               <section class="matrix-explorer" aria-labelledby="chordRoadTitle">
@@ -368,13 +388,12 @@
 
             <!-- Triads / comp -->
             <div id="panelTriads" class="panel hidden">
-              <span class="panel-label">Comping · pulse before fills</span>
               <section id="compSkeleton" class="comp-skeleton" aria-label="Greek pulse comping skeleton"></section>
               <div class="comp-actions">
                 <button id="btnCompPlay" class="deck-start" type="button" title="Play / Pause (Space)">▶ Play</button>
                 <div class="comp-step" role="group" aria-label="Close-position chord route">
                   <button id="btnTriadPrev" class="mini">◀ prev chord</button>
-                  <button id="btnTriadNext" class="mini primary-mini">next chord ▶</button>
+                  <button id="btnTriadNext" class="mini">next chord ▶</button>
                 </div>
               </div>
               <details id="triadSetup" class="comp-setup deck-advanced">
@@ -515,7 +534,7 @@
                   <p class="deck-hint">Loops smoothly until you press stop. The count-in gives you one bar.</p>
                   <label class="check"><input type="checkbox" id="tglPickingMetronome" checked /> Metronome click</label>
                   <label class="check"><input type="checkbox" id="tglPickingCountIn" checked /> Count-in bar</label>
-                  <div class="picking-sound-check"><button id="btnPickingSoundCheck" class="mini sound-check" type="button">♪ Test sound</button><small id="pickingAudioReadyStatus" class="audio-ready-status" role="status" aria-live="polite">Tap if audio is silent</small></div>
+                  <div class="picking-sound-check"><button id="btnPickingSoundCheck" class="mini sound-check" type="button">♪ Test sound</button><small id="pickingAudioReadyStatus" class="audio-ready-status" role="status" aria-live="polite"></small></div>
                 </div>
                 <div class="deck-setup">
                   <div id="pickingRouteChoice">
@@ -765,7 +784,6 @@
 
             <!-- Concepts -->
             <div id="panelConcepts" class="panel hidden">
-              <span class="panel-label">Concept pyramid</span>
               <div id="conceptPyramid" class="concept-pyramid"></div>
             </div>
 
@@ -783,7 +801,6 @@
           <aside id="readout" class="readout" aria-label="Chord inspector"></aside>
         </section>
 
-        <div id="keyboardHint" class="hint">Number keys jump between practice areas</div>
       </main>
 
       <!-- ================= Transport ================= -->
@@ -802,19 +819,26 @@
             <label for="bpm">Tempo <b id="bpmVal">84</b> BPM</label>
             <input id="bpm" type="range" min="40" max="200" value="84" />
           </div>
-          <label class="voice-pick" for="voiceSel"><span class="visually-hidden">Practice sound</span>
-            <select id="voiceSel" aria-label="Chord sound">
-              <option value="studio" selected>Studio piano · sampled</option>
-              <option value="piano">Warm keys · offline fallback</option>
-            </select>
-          </label>
-          <div class="audition">
-            <button id="btnStrum" class="mini">Strum</button>
-            <button id="btnArp" class="mini">Arpeggiate</button>
-            <button id="btnShift" class="mini">Position: auto</button>
-            <button id="btnSoundCheck" class="mini sound-check" type="button">♪ Test sound</button>
-            <span id="audioReadyStatus" class="audio-ready-status" role="status" aria-live="polite">Tap Test sound if audio is silent</span>
-          </div>
+          <!-- Sound options sit inline on wide screens and fold behind one Sound button under 900px
+               (the shell script at the end of the page opens or closes the fold by width). -->
+          <details class="sound-more" id="soundMore" open>
+            <summary>Sound</summary>
+            <div class="sound-options">
+              <label class="voice-pick" for="voiceSel"><span class="visually-hidden">Practice sound</span>
+                <select id="voiceSel" aria-label="Chord sound">
+                  <option value="studio" selected>Studio piano · sampled</option>
+                  <option value="piano">Warm keys · offline fallback</option>
+                </select>
+              </label>
+              <div class="audition">
+                <button id="btnStrum" class="mini">Strum</button>
+                <button id="btnArp" class="mini">Arpeggiate</button>
+                <button id="btnShift" class="mini">Position: auto</button>
+                <button id="btnSoundCheck" class="mini sound-check" type="button">♪ Test sound</button>
+                <span id="audioReadyStatus" class="audio-ready-status" role="status" aria-live="polite"></span>
+              </div>
+            </div>
+          </details>
         </section>
       </footer>
       <footer class="transport-bar picking-transport" aria-label="Picking playback transport">
@@ -843,11 +867,12 @@
     </div>
   </div>
 
-  <script src="js/tuning.js?v=95"></script>
-  <script src="js/profiles.js?v=72"></script>
+  <script src="js/tuning.js?v=116"></script>
+  <script src="js/profiles.js?v=116"></script>
   <script src="js/theory.js?v=95"></script>
   <script src="js/harmony-journey.js?v=15"></script>
   <script src="js/modes.js?v=95"></script>
+  <script src="js/scale-library.js?v=116"></script>
   <script src="js/chord-map.js?v=17"></script>
   <script src="js/chord-path.js?v=25"></script>
   <script src="js/melody-harmony.js?v=27"></script>
@@ -860,23 +885,25 @@
   <script src="js/resources.js?v=95"></script>
   <script src="js/video.js?v=95"></script>
   <script src="js/coach.js?v=115"></script>
-  <script src="js/practice.js?v=95"></script>
+  <script src="js/practice.js?v=116"></script>
   <script src="js/bouzouki-knowledge.js?v=114"></script>
-  <script src="js/picking-lab.js?v=114"></script>
+  <script src="js/picking-lab.js?v=116"></script>
   <script src="js/picking-view.js?v=115"></script>
   <script src="js/toolkit.js?v=95"></script>
   <script src="js/songs.js?v=95"></script>
   <script src="js/tactical-examples.js?v=95"></script>
-  <script src="js/triads.js?v=17"></script>
-  <script src="js/neck-hdr.js?v=86"></script>
+  <script src="js/triads.js?v=116"></script>
+  <script src="js/neck-hdr.js?v=116"></script>
   <script src="js/practice-engine.js?v=88"></script>
   <script src="js/onset-listener.js?v=91"></script>
   <script src="js/take-recorder.js?v=100"></script>
-  <script src="js/fretboard.js?v=96"></script>
+  <script src="js/fretboard.js?v=116"></script>
   <script src="js/guitar-voicings.js?v=14"></script>
-  <script src="js/audio.js?v=100"></script>
-  <script src="js/page-guides.js?v=103"></script>
-  <script src="js/app.js?v=115"></script>
+  <script src="js/audio.js?v=116"></script>
+  <script src="js/page-guides.js?v=116"></script>
+  <script src="js/neck-explorer.js?v=116"></script>
+  <script src="js/explorer.js?v=116"></script>
+  <script src="js/app.js?v=116"></script>
   <script>
     if ("serviceWorker" in navigator && location.protocol !== "file:") {
       navigator.serviceWorker.register("sw.js");
@@ -884,6 +911,62 @@
     // The page stays hidden until the app has drawn its first screen. If the app
     // script fails, show the page anyway once everything has loaded.
     window.addEventListener("load", function () { document.documentElement.classList.remove("booting"); });
+    // Theme switching: three named themes, stored on this device, applied live.
+    (function () {
+      var THEMES = { graphite: "#111417", marble: "#F5F7F9", stage: "#000000" };
+      var LABELS = { graphite: "Graphite", marble: "Marble", stage: "Stage" };
+      var KEY = "dromos-theme";
+      var box = document.getElementById("themeChoices");
+      if (box) {
+        Object.keys(THEMES).forEach(function (name) {
+          var label = document.createElement("label");
+          label.className = "theme-choice";
+          var radio = document.createElement("input");
+          radio.type = "radio"; radio.name = "dromosTheme"; radio.value = name;
+          var swatch = document.createElement("span");
+          swatch.className = "theme-swatch"; swatch.setAttribute("data-swatch", name); swatch.setAttribute("aria-hidden", "true");
+          label.append(radio, swatch, LABELS[name]);
+          box.appendChild(label);
+        });
+      }
+      function get() { var t = document.documentElement.dataset.theme; return THEMES.hasOwnProperty(t) ? t : "graphite"; }
+      function sync() {
+        var current = get();
+        var radios = document.querySelectorAll('input[name="dromosTheme"]');
+        for (var i = 0; i < radios.length; i++) radios[i].checked = radios[i].value === current;
+      }
+      function set(name) {
+        if (!THEMES.hasOwnProperty(name)) name = "graphite";
+        document.documentElement.dataset.theme = name;
+        try { localStorage.setItem(KEY, name); } catch (e) {}
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", THEMES[name]);
+        sync();
+        document.dispatchEvent(new CustomEvent("dromos-theme", { detail: { theme: name } }));
+        return name;
+      }
+      window.DromosTheme = { get: get, set: set, list: function () { return Object.keys(THEMES); } };
+      document.addEventListener("change", function (event) {
+        var t = event.target;
+        if (t && t.name === "dromosTheme" && t.checked) set(t.value);
+      });
+      sync();
+    })();
+    // Dock: the sound options fold behind one Sound button under 900px and close on an outside tap.
+    (function () {
+      var fold = document.getElementById("soundMore");
+      if (!fold || !window.matchMedia) return;
+      var narrow = window.matchMedia("(max-width: 900px)");
+      function fit() { fold.open = !narrow.matches; }
+      if (narrow.addEventListener) narrow.addEventListener("change", fit); else narrow.addListener(fit);
+      document.addEventListener("click", function (event) {
+        if (narrow.matches && fold.open && !fold.contains(event.target)) fold.open = false;
+      });
+      fold.addEventListener("keydown", function (event) {
+        if (event.key === "Escape" && narrow.matches && fold.open) { fold.open = false; fold.querySelector("summary").focus(); }
+      });
+      fit();
+    })();
   </script>
 </body>
 </html>

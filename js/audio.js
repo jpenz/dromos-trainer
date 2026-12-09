@@ -501,7 +501,9 @@
     // sustain. Anything longer reads as a synth drone humming under the chord
     // after the strings have decayed, so it is an attack thump only. On the
     // bouzouki it peaked at -74 dB, so that voice no longer builds it.
-    if (voice !== "bouzouki") {
+    // The thin octave partner of a laouto course is the same pluck, so it
+    // takes no second thump.
+    if (voice !== "bouzouki" && !(art && art.partner)) {
       const thump = Math.min(dur, 0.075);
       const fundamental = ctx.createOscillator();
       const fundamentalGain = ctx.createGain();
@@ -523,6 +525,55 @@
       paired.start(when + offset);
       paired.stop(when + dur + 0.055);
     }
+  }
+
+  // ---- Courses with an octave partner (laouto) ---------------------------
+  // The steriano laouto's C, G and D courses pair a thick string with a thin
+  // one an octave up (Tuning.octaves()). A note played on such a course
+  // sounds both strings: the thin partner quieter and a few milliseconds
+  // apart, the way a plectrum crosses the pair. Which string of the pair the
+  // pick meets first is not documented, so the thick string leads on a
+  // downstroke and the thin one on an upstroke. Pure (no AudioContext) so
+  // selfTest and Node tests can check the schedule.
+  const OCTAVE_PARTNER_GAIN = 0.5;      // thin string relative to the thick
+  const OCTAVE_PARTNER_DELAY = 0.004;   // seconds between the two strings
+  function courseLayers(note, voice, stroke) {
+    const freq = note && note.freq;
+    const main = [{ freq, gain: 1, delay: 0, partner: false }];
+    if (voice !== "laouto" || !note || typeof note.stringIndex !== "number") return main;
+    const T = window.Tuning;
+    if (!T || typeof T.octaves !== "function") return main;
+    const partnerMidi = T.octaves()[note.stringIndex];
+    const openMidi = T.open()[note.stringIndex];
+    if (partnerMidi == null || openMidi == null) return main;
+    const thin = { freq: freq * Math.pow(2, (partnerMidi - openMidi) / 12), gain: OCTAVE_PARTNER_GAIN, delay: 0, partner: true };
+    if (stroke === "up") { main[0].delay = OCTAVE_PARTNER_DELAY; return [thin, main[0]]; }
+    thin.delay = OCTAVE_PARTNER_DELAY;
+    return [main[0], thin];
+  }
+
+  // One note on its course: every string of the course through playNoteAt.
+  // Single-string courses (every voice but the laouto) make exactly the call
+  // they made before.
+  // `strokeHint` orders the pair without touching the note's articulation.
+  function playCourseAt(note, when, dur, gain, voice, art, strokeHint) {
+    const layers = courseLayers(note, voice, strokeHint || (art && art.stroke));
+    if (layers.length === 1) { playNoteAt(note.freq, when, dur, gain, voice, art); return; }
+    layers.forEach((layer) => playNoteAt(layer.freq, when + layer.delay, dur, gain * layer.gain, voice,
+      Object.assign({}, art || {}, { partner: layer.partner })));
+  }
+
+  // A strum crosses the courses in the order they sit on the neck. On a
+  // monotonic tuning that is pitch order, so nothing changes there; on the
+  // re-entrant laouto the G course is crossed after the C course even though
+  // it sounds lower.
+  // An upstroke crosses them in reverse.
+  function strumOrder(notes, stroke) {
+    const T = window.Tuning;
+    if (!T || typeof T.isMonotonic !== "function" || T.isMonotonic()) return notes;
+    if (!notes.every((note) => note && typeof note.stringIndex === "number")) return notes;
+    const sign = stroke === "up" ? -1 : 1;
+    return notes.slice().sort((left, right) => sign * (left.stringIndex - right.stringIndex));
   }
 
   // Strum a chord (array of {freq}). style: "strum" | "arp" | "block".
@@ -547,8 +598,9 @@
     const dur = duration == null ? 3.4 : Math.max(0.3, duration);
     const spread = style === "arp" ? 0.14 : style === "block" ? 0 : 0.035;
     const level = voiceGain(notes.length, "chord");
-    notes.forEach((n, i) => {
-      playNoteAt(n.freq, t0 + i * spread, dur, Math.max(0.14, level - i * 0.008), referenceVoice);
+    const voice = referenceVoice || instrumentVoice();
+    (style === "block" ? notes : strumOrder(notes)).forEach((n, i) => {
+      playCourseAt(n, t0 + i * spread, dur, Math.max(0.14, level - i * 0.008), voice);
     });
   }
 
@@ -560,7 +612,7 @@
     const t0 = when == null ? ctx.currentTime + 0.02 : when;
     const voice = referenceVoice || instrumentVoice();
     const duration = trainingNoteDuration(sp, voice);
-    notes.forEach((n, i) => playNoteAt(n.freq, t0 + i * sp, duration, voiceGain(1, "sequence"), voice));
+    notes.forEach((n, i) => playCourseAt(n, t0 + i * sp, duration, voiceGain(1, "sequence"), voice));
     return t0 + notes.length * sp;
   }
 
@@ -680,9 +732,10 @@
             const spread = n.mute ? 0.006 : 0.014;
             const length = n.mute ? Math.min(0.07, dur * 0.5) : trainingNoteDuration(dur, voice);
             const level = voiceGain(tones.length, "chord") * (n.mute ? 0.55 : n.accent ? 1.12 : 0.92);
-            tones.forEach((tone, k) => playNoteAt(tone.freq, when + k * spread, length, Math.max(0.1, level - k * 0.006), voice));
+            strumOrder(tones, n.stroke).forEach((tone, k) => playCourseAt(tone, when + k * spread, length, Math.max(0.1, level - k * 0.006), voice,
+              undefined, n.stroke));
           } else {
-            playNoteAt(n.freq, when, trainingNoteDuration(dur, voice), voiceGain(1, "path") * (n && n.bass ? 1.08 : 1), voice,
+            playCourseAt(n, when, trainingNoteDuration(dur, voice), voiceGain(1, "path") * (n && n.bass ? 1.08 : 1), voice,
               n ? { accent: n.accent, stroke: n.stroke } : null);
           }
         }
@@ -966,6 +1019,19 @@
         && new Set([0, 1, 2, 3].map((variant) => pluckCacheKey(109, "bouzouki", variant))).size === PLUCK_VARIANTS);
     add("a note more than 10 ms in the past is skipped", true, isLateAt(0.98, 1) && !isLateAt(0.995, 1) && !isLateAt(null, 1));
     add("UI latency is zero before audio starts", 0, uiLatency());
+    if (window.Tuning && typeof window.Tuning.octaves === "function") {
+      const restore = window.Tuning.currentId();
+      window.Tuning.set("laouto4");
+      const cNote = { freq: 130.8128, stringIndex: 0, fret: 0, midi: 48 };
+      const layers = courseLayers(cNote, "laouto", "down");
+      add("a laouto octave course sounds its thin partner an octave up, quieter, just after", true,
+        layers.length === 2 && Math.abs(layers[1].freq / layers[0].freq - 2) < 1e-9
+          && layers[1].gain < layers[0].gain && layers[1].delay > 0 && layers[1].delay <= 0.01);
+      add("the laouto's unison A course sounds one pitch", 1, courseLayers({ freq: 220, stringIndex: 3 }, "laouto").length);
+      window.Tuning.set("guitar");
+      add("a guitar string never gains a partner", 1, courseLayers({ freq: 82.4, stringIndex: 0 }, "guitar").length);
+      window.Tuning.set(restore);
+    }
     return { ok, results };
   }
 
@@ -994,6 +1060,8 @@
     uiLatency,
     setBpm: (v) => transport && transport.setBpm(v),
     setMetronome: (v) => transport && transport.setMetronome(v),
+    // Pure scheduling helpers, exported for tests.
+    courseLayers, strumOrder, OCTAVE_PARTNER_GAIN, OCTAVE_PARTNER_DELAY,
     selfTest
   };
 })();

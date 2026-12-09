@@ -6,7 +6,8 @@
   const T = window.Theory, FB = window.Fretboard, AU = window.AudioEngine, M = window.Modes, S = window.StyleLibrary, A = window.AnalysisEngine,
     U = window.StudyLibrary, Q = window.MusicXmlImport, R = window.ResourceLibrary, V = window.VideoStudy, C = window.PracticeCoach, GV = window.GuitarVoicings, E = window.EarDrills,
     PP = window.PlayerProfiles, HJ = window.HarmonyJourney, SL = window.SongLibrary, CM = window.ChordMap, CP = window.ChordPath, MH = window.MelodyHarmony, PL = window.PitchLab, TK = window.SoloToolkit,
-    PG = window.PageGuides, TE = window.TacticalExamples, BK = window.BouzoukiKnowledge, PK = window.PickingLab, PV = window.PickingView, PE = window.PracticeEngine, OL = window.OnsetListener, TAKES = window.TakeRecorder;
+    PG = window.PageGuides, TE = window.TacticalExamples, BK = window.BouzoukiKnowledge, PK = window.PickingLab, PV = window.PickingView, PE = window.PracticeEngine, OL = window.OnsetListener, TAKES = window.TakeRecorder,
+    EX = window.Explorer;
 
   const cycle = T.buildCycle();
   const N = cycle.length;
@@ -46,7 +47,7 @@
       toolkit: { pillar: "land", toolId: "arrivals", phase: 0, formulaDeck: [0, 1, 2, 3] },
       // visual layers on the Changes map: the scale road and the targets are
       // meant to be seen TOGETHER, so both default on.
-      layers: { scale: true, pentatonic: false, triads: false, next: true, shapes: true }, neckMode: "auto" },
+      layers: { scale: true, pentatonic: false, triads: false, next: true, shapes: true, flavour: false }, neckMode: "auto", layersOpen: false },
     // --- foundation and Greek styles ---
     styles: { section: "greek", styleId: "zeibekiko" },
     // --- source-bounded tactical example index ---
@@ -127,11 +128,16 @@
     return ["studio", "piano"].includes(state.picking.voice) ? state.picking.voice : "bouzouki";
   }
 
+  // The audio line stays empty while sound works. It speaks only after a
+  // start was blocked, or when running audio was suspended or interrupted.
+  let audioStartBlocked = false;
+  let audioWasRunning = false;
   function updateAudioReadyStatus(status, message) {
     const snapshot = status || AU.audioStatus();
-    const copy = message || (snapshot.ready
-      ? snapshot.studio === "loading" ? "Sound on · loading sampled piano…" : "Sound ready"
-      : snapshot.state === "suspended" || snapshot.state === "interrupted" ? "Tap Test sound to restore audio" : "Tap Test sound if audio is silent");
+    if (snapshot.ready) { audioStartBlocked = false; audioWasRunning = true; }
+    const dropped = !snapshot.ready && audioWasRunning && (snapshot.state === "suspended" || snapshot.state === "interrupted");
+    const copy = audioStartBlocked ? (message || "Audio is blocked · tap Test sound again")
+      : dropped ? "Sound stopped · tap Test sound to restore it" : "";
     [$("audioReadyStatus"), $("pickingAudioReadyStatus")].filter(Boolean).forEach((target) => {
       target.dataset.state = snapshot.ready ? "ready" : snapshot.state;
       target.textContent = copy;
@@ -142,6 +148,7 @@
     updateAudioReadyStatus({ state: "starting", ready: false, studio: AU.studioStatus() }, "Starting audio…");
     const running = await AU.ensureRunning();
     if (!running) {
+      audioStartBlocked = true;
       updateAudioReadyStatus(AU.audioStatus(), "Audio is blocked · tap Test sound again");
       return false;
     }
@@ -287,6 +294,8 @@
 
   function switchPlayer(profileId) {
     stopPitchListening({ record: false, quiet: true }); stopPlay();
+    // The Fretboard page saves to the outgoing player before the switch.
+    if (EX) EX.hide();
     const profile = PP.switchTo(profileId);
     if (!profile) return;
     applyPlayerProfile(profile);
@@ -299,8 +308,8 @@
   // ====================== primary navigation model ======================
   // Primary destinations follow the player's journey: orient, hear, connect
   // melody to harmony, map/comp, then solo. Reference tools follow beneath.
-  const NAV_DEFAULT_VIEW = { today: "today", hear: "ear", melody: "melody", harmony: "cycle", matrix: "chordmap", solo: "solo", picking: "picking", repertoire: "songs", learn: "styles", coach: "coach", progress: "progress" };
-  const VIEW_NAV = { today: "today", ear: "hear", melody: "melody", cycle: "harmony", prog: "harmony", chordmap: "matrix", triads: "harmony", solo: "solo", picking: "picking", songs: "repertoire", analyze: "repertoire", styles: "learn", video: "learn", examples: "learn", concepts: "learn", coach: "coach", progress: "progress" };
+  const NAV_DEFAULT_VIEW = { today: "today", explore: "explore", hear: "ear", melody: "melody", harmony: "cycle", matrix: "chordmap", solo: "solo", picking: "picking", repertoire: "songs", learn: "styles", coach: "coach", progress: "progress" };
+  const VIEW_NAV = { today: "today", explore: "explore", ear: "hear", melody: "melody", cycle: "harmony", prog: "harmony", chordmap: "matrix", triads: "harmony", solo: "solo", picking: "picking", songs: "repertoire", analyze: "repertoire", styles: "learn", video: "learn", examples: "learn", concepts: "learn", coach: "coach", progress: "progress" };
 
   // One sentence per workspace answering "what is this FOR" — the purposes the
   // pedagogy research settled on, in the player's language.
@@ -340,6 +349,7 @@
     if (state.view === "picking") return `${instrument} · ${state.tonic} ${M.MODES[state.modeId].name} · ${S.byId(state.groove.styleId).title} · ${state.bpm} BPM`;
     if (state.view === "styles") return state.styles.section === "greek" ? `Greek pulse · ${S.byId(state.styles.styleId).title}` : "Foundation · general musical skills";
     if (["video", "concepts", "progress", "today"].includes(state.view)) return instrument;
+    if (state.view === "explore") return `${instrument} · ${state.tonic}`;
     const mode = M.MODES[state.modeId];
     return `${instrument} · ${state.tonic} ${mode ? mode.name : ""}`;
   }
@@ -347,7 +357,7 @@
 
   // ---- Shell v2 (FR-84): context bar, Coach drawer, Focus mode ----------
   const VIEW_TITLE = {
-    today: "Today", ear: "Ear", melody: "Melody", cycle: "Changes Gym", prog: "Song Map", triads: "Comp",
+    today: "Today", explore: "Fretboard", ear: "Ear", melody: "Melody", cycle: "Changes Gym", prog: "Song Map", triads: "Comp",
     chordmap: "Matrix", solo: "Solo", picking: "Picking", songs: "Songs", analyze: "Analyze", styles: "Greek Pulse",
     video: "Video Study", examples: "Tactical Examples", concepts: "Concepts", coach: "Practice Coach", progress: "Progress"
   };
@@ -422,7 +432,7 @@
     const greek = DROMOS_GREEK[state.modeId] || mode.name;
     const signature = `${state.modeId}|${state.tonic}`;
     sign.querySelector(".m-name").textContent = greek;
-    sign.querySelector(".m-tonic").textContent = `${greekNote(state.tonic)} · ${mode.name} on ${state.tonic}`;
+    sign.querySelector(".m-tonic").textContent = `σε ${greekNote(state.tonic)}`;
     sign.setAttribute("aria-label", `Dromos: ${mode.name} on ${state.tonic}`);
     if (sign.dataset.signature && sign.dataset.signature !== signature && motionOK()) {
       sign.classList.remove("ink-settle"); void sign.offsetWidth; sign.classList.add("ink-settle");
@@ -532,6 +542,7 @@
         <ol class="guide-steps" aria-label="How to use this page">${guide.steps.map((step, index) => `<li class="${index === 0 ? "is-first" : ""}"><i>${index + 1}</i><div><span>${index === 0 ? "Start here" : index === 1 ? "Then" : "Finish"}</span><b>${escapeHtml(step)}</b></div></li>`).join("")}</ol>
         <div class="guide-reason"><div><span>What to listen or look for</span><p>${escapeHtml(guide.why)}</p></div><div class="guide-success"><span>You are ready to move on when…</span><b>${escapeHtml(guide.done)}</b></div></div>
         ${guide.boundary ? `<p class="guide-boundary"><b>What this page does not claim:</b> ${escapeHtml(guide.boundary)}</p>` : ""}
+        ${guide.notes && guide.notes.length ? `<div class="guide-notes"><span>About this page</span>${guide.notes.map((note) => `<p>${escapeHtml(note)}</p>`).join("")}</div>` : ""}
         <details class="guide-explain"><summary>New here? Explain the words and screen controls</summary><div><dl>${guide.terms.map(([term, meaning]) => `<div><dt>${escapeHtml(term)}</dt><dd>${escapeHtml(meaning)}</dd></div>`).join("")}</dl><p><b>Using the screen:</b> Tap a button once. The selected choice is highlighted. You may change choices until an exercise says <i>Check</i>. Use <i>Stop</i> whenever you need silence; changing pages also stops the sound.</p></div></details>
       </div></details>
     </article>`;
@@ -575,6 +586,26 @@
   }
 
   // ======================= shared fretboard draw =========================
+  // A folded 24-fret neck draws frets 13 to 24 as a second row. On Comp, Song
+  // map and Changes gym that row is often empty; when nothing is marked above
+  // fret 12, show the first row only. It comes back as soon as a mark needs it.
+  const CROP_UPPER_VIEWS = new Set(["cycle", "prog", "triads"]);
+  function cropEmptyUpperRow() {
+    const node = svg();
+    if (!node || node.getAttribute("data-neck-layout") !== "folded") return;
+    if (!CROP_UPPER_VIEWS.has(state.view)) return;
+    const used = [...node.querySelectorAll(".fb-dot[data-fret]")].some((dot) => Number(dot.getAttribute("data-fret")) > 12);
+    if (used) return;
+    const box = (node.getAttribute("viewBox") || "").split(/\s+/).map(Number);
+    if (box.length !== 4 || !box[3]) return;
+    const rows = Math.ceil(FB.N_FRETS / 12);
+    if (rows < 2) return;
+    // The folded height is rows * rowHeight - 18 (see fretboard.js).
+    const rowHeight = (box[3] + 18) / rows;
+    node.setAttribute("viewBox", `${box[0]} ${box[1]} ${box[2]} ${Math.round(rowHeight)}`);
+    node.setAttribute("data-neck-cropped", "first-row");
+  }
+
   function drawChord(chordNotes, moveClass, extra) {
     const grip = FB.findGrip(chordNotes, state.position);
     FB.render(svg(), Object.assign({
@@ -587,6 +618,7 @@
     }, extra || {}));
     if (!grip) console.warn("no playable grip found", chordNotes);
     svg().setAttribute("aria-label", window.Tuning.current().name + " fretboard");
+    cropEmptyUpperRow();
     return grip;
   }
 
@@ -622,8 +654,11 @@
     guide.innerHTML = `<article class="change-card now"><span>Now · ${escapeHtml(journey.label)} · ${journey.cursor + 1}/${journey.items.length}</span><strong>${escapeHtml(now.functionLabel)}</strong><b>${escapeHtml(now.symbol)}${now.keyLabel ? ` · ${escapeHtml(now.keyLabel)}` : ""}</b><small>${escapeHtml(nowDetail)}</small></article>
       <div class="change-motion"><b>${escapeHtml(movement)}</b><span>→</span><small>${escapeHtml(held)}</small></div>
       <article class="change-card next"><span>Next${next && journey.transition && journey.transition.kind === "pivot" ? " · new role" : ""}</span><strong>${next ? escapeHtml(next.functionLabel) : "End"}</strong><b>${next ? `${escapeHtml(next.symbol)}${next.keyLabel ? ` · ${escapeHtml(next.keyLabel)}` : ""}` : "Loop is off"}</b><small>${next ? escapeHtml(nextDetail) : "Let the home settle"}</small></article>
-      <p class="change-ear-cue"><span>Hear / think</span>${escapeHtml(transition ? transition.cue : `Let ${now.symbol} finish before you move.`)}</p>
-      ${state.pickupV2 && next && isTowardIi(next.chord) ? `<p class="change-pickup">Pickup: <b>${escapeHtml(T.spell((rootPcOf(next.chord) + 7) % 12, next.chord.keyAcc || "flat"))}7</b> on beat 3 of the last bar → ${escapeHtml(next.symbol)} · the “five of two”</p>` : ""}`;
+`;
+    // The listening cue sits under the neck as one quiet line, where the eyes
+    // already are; Song Map's strip carries now and next on its own.
+    const cue = $("neckCue");
+    if (cue) cue.innerHTML = `<span>Hear / think</span> ${escapeHtml(transition ? transition.cue : `Let ${now.symbol} finish before you move.`)}${state.pickupV2 && next && isTowardIi(next.chord) ? ` <span class="change-pickup">Pickup: <b>${escapeHtml(T.spell((rootPcOf(next.chord) + 7) % 12, next.chord.keyAcc || "flat"))}7</b> on beat 3 of the last bar → ${escapeHtml(next.symbol)} · the “five of two”</span>` : ""}`;
     $("journeyAnnouncement").textContent = next
       ? `Now ${now.functionLabel}, ${now.symbol}${now.keyLabel ? ` in ${now.keyLabel}` : ""}. Next ${next.functionLabel}, ${next.symbol}${next.keyLabel ? ` in ${next.keyLabel}` : ""}.`
       : `Now ${now.functionLabel}, ${now.symbol}. Next, end.`;
@@ -677,7 +712,7 @@
     const count = Math.min(6, entries.length);
     const visible = Array.from({ length: count }, (_, offset) => entries[(cursor + offset) % entries.length]);
     root.classList.remove("hidden");
-    root.innerHTML = `<header><div><span>Progression roadmap · next ${count}</span><b>Same Greek/modal route, transposed by fourths</b></div><p>Orange is sounding · turquoise is next · the key label changes only at a complete progression boundary.</p></header>
+    root.innerHTML = `<header><div><span>Progression roadmap · next ${count}</span><b>Same Greek/modal route, transposed by fourths</b></div><p>The key label changes only at a complete progression boundary.</p></header>
       <div class="cycle-roadmap-grid">${visible.map((entry, offset) => `<button data-cycle-workout-step="${entries.indexOf(entry)}" class="roadmap-chord${offset === 0 ? " now" : ""}${offset === 1 ? " next" : ""}">
         <span>${offset === 0 ? "Now" : offset === 1 ? "Next" : `+${offset}`} · key ${escapeHtml(entry.tonic)}</span><strong>${escapeHtml(entry.chord.degreeLabel)}</strong><b>${escapeHtml(entry.chord.symbol)}</b><small>${escapeHtml(entry.chord.phraseRole)} · ${entry.chord.durationBars} bar${entry.chord.durationBars === 1 ? "" : "s"} · ${escapeHtml(M.MODES[state.modeId].name)}</small></button>`).join("")}</div>`;
     root.querySelectorAll("[data-cycle-workout-step]").forEach((button) => button.onclick = () => {
@@ -830,7 +865,7 @@
     if (c.focus !== "hear") return;
     const sets = TR.stringSets3();
     const names = window.Tuning.names();
-    const automatic = Math.max(0, window.Tuning.count() - 3);
+    const automatic = TR.defaultStringSet ? TR.defaultStringSet() : Math.max(0, window.Tuning.count() - 3);
     if (c.stringSet != null && !sets.some((set) => set[0] === c.stringSet)) c.stringSet = null;
     $("cycleSetSel").innerHTML = `<option value="">Auto · ${names.slice(automatic, automatic + 3).join("–")}</option>` +
       sets.slice().reverse().map((set) => `<option value="${set[0]}"${c.stringSet === set[0] ? " selected" : ""}>${names.slice(set[0], set[0] + 3).join("–")}</option>`).join("");
@@ -857,7 +892,8 @@
     const open = window.Tuning.open();
     return shape.placements.map((placement) => {
       const midi = placement.midi == null ? open[placement.stringIndex] + placement.fret : placement.midi;
-      return { midi, freq: 440 * Math.pow(2, (midi - 69) / 12) };
+      // The course rides along so a laouto octave course sounds both strings.
+      return { midi, stringIndex: placement.stringIndex, freq: 440 * Math.pow(2, (midi - 69) / 12) };
     });
   }
 
@@ -878,6 +914,7 @@
       moveClass
     });
     svg().setAttribute("aria-label", `${window.Tuning.current().name} ${cur.setLabel} triad route for ${cur.chord.symbol}`);
+    cropEmptyUpperRow();
 
     const metrics = TR.pathMetrics(path, true);
     const move = TR.pathMetrics([previous, cur], false).moves[0];
@@ -1430,13 +1467,12 @@
   }
 
   function renderChordPathPlay(selected) {
-    return `<div class="chord-path-copy"><b>See the same harmony in every practical place.</b><span>The selected ${selected.voicing ? selected.voicing.kind : "compact"} form is solid on the full neck. Choose another card to move the grip without changing the chord.</span></div>
-      <div class="chord-shape-rail" aria-label="Playable ${escapeHtml(selected.chord.symbol)} voicings">${selected.voicings.map((item, index) => {
+    return `<div class="chord-shape-rail" aria-label="Playable ${escapeHtml(selected.chord.symbol)} voicings">${selected.voicings.map((item, index) => {
         const roles = item.shape.placements.map((placement) => placement.note.roleLabel).join(" · ");
         const locations = item.shape.placements.map((placement) => `${window.Tuning.names()[placement.stringIndex]}${placement.fret}`).join(" · ");
         return `<button data-chord-path-shape="${index}" class="${index === state.chordMap.shapeIndex ? "active" : ""}"><i>${escapeHtml(item.kind === "full" ? "Full chord" : item.kind === "compact" ? "Four notes" : "Triad")}</i><b>${escapeHtml(item.label)}</b><span>${escapeHtml(item.detail)}</span><small>${escapeHtml(roles)} · ${escapeHtml(locations)}</small></button>`;
       }).join("")}</div>
-      <p class="chord-path-honesty">Instrument-relative: every displayed fret comes from ${escapeHtml(window.Tuning.current().name)} and stays at or below fret 15. Full guitar forms appear only when the validated library has one; other instruments use tuning-derived grips.</p>`;
+      <details class="page-more"><summary>About these shapes</summary><p class="chord-path-honesty">The selected ${selected.voicing ? selected.voicing.kind : "compact"} form is solid on the full neck. Choose another card to move the grip without changing the chord. Every displayed fret comes from ${escapeHtml(window.Tuning.current().name)} and stays at or below fret 15. Full guitar forms appear only when the validated library has one; other instruments use tuning-derived grips.</p></details>`;
   }
 
   function renderChordPathOutline(selected, model) {
@@ -1494,14 +1530,14 @@
       ["connect", "3", "Enter it", "scale lines"],
       ["continue", "4", "Leave it", "next + change"]
     ];
-    return `<section id="matrixChordPath" class="matrix-chord-path" aria-label="Chord path for ${escapeHtml(selected.chord.symbol)}"><header class="chord-path-head"><div><span>Chord path · ${escapeHtml(window.Tuning.current().name)}</span><h3>${escapeHtml(selected.chord.roman)} · ${escapeHtml(selected.chord.symbol)}</h3></div><p>${escapeHtml(state.tonic)} ${escapeHtml(M.MODES[state.modeId].name)} · selected ${escapeHtml(state.chordMap.depth)} · target ${escapeHtml(selected.chord.notes[state.chordMap.targetIndex % selected.chord.notes.length].roleLabel)}</p></header>
+    return `<section id="matrixChordPath" class="matrix-chord-path" aria-label="Chord path for ${escapeHtml(selected.chord.symbol)}"><header class="chord-path-head"><div><span>Chord path</span><h3>${escapeHtml(selected.chord.roman)} · ${escapeHtml(selected.chord.symbol)}</h3></div><p>target ${escapeHtml(selected.chord.notes[state.chordMap.targetIndex % selected.chord.notes.length].roleLabel)}</p></header>
       <nav class="chord-path-tabs" aria-label="Chord path questions">${tabs.map((tab) => `<button data-chord-path-lens="${tab[0]}" class="${lens === tab[0] ? "active" : ""}"><i>${tab[1]}</i><b>${tab[2]}</b><span>${tab[3]}</span></button>`).join("")}</nav>
       <div class="chord-path-body">${body}</div></section>`;
   }
 
   function renderChordMapComparison(selected) {
     const rows = CM.comparison(state.tonic, state.chordMap.depth);
-    $("chordMapCompare").innerHTML = `<table class="harmony-matrix"><thead><tr><th scope="col">Scale / dromos</th>${Array.from({ length: 7 }, (_, degree) => `<th scope="col"><b>${degree + 1}</b><span>degree</span></th>`).join("")}</tr></thead><tbody>${rows.map((row) => {
+    $("chordMapCompare").innerHTML = `<table class="harmony-matrix"><thead><tr><th scope="col">Scale / dromos</th>${Array.from({ length: 7 }, (_, degree) => `<th scope="col"><span class="visually-hidden">Degree </span><b>${degree + 1}</b></th>`).join("")}</tr></thead><tbody>${rows.map((row) => {
       const selectedRow = row.modeId === state.modeId;
       const scaleNames = row.scale.map((note) => note.name).join(" · ");
       const chordCells = row.chords.map((chord, degree) => {
@@ -1873,7 +1909,6 @@
     const tuning = window.Tuning.current();
     const courseWord = tuning.open.length === 6 ? "string" : "course";
     const instrumentRoute = selected ? tacticalInstrumentRoute(selected.notes) : [];
-    const categoryName = (id) => TE.CATEGORIES.find((category) => category.id === id)?.name || "Practice";
     const modeName = (id) => (M.MODES[id] ? M.MODES[id].name : id);
     const gateNote = (template) => ` · needs ${template.modeGate.map(modeName).join(" or ")}`;
     const picker = TE.CATEGORIES.map((category) => {
@@ -1884,21 +1919,29 @@
         return `<option value="${escapeHtml(template.id)}"${selected && template.id === selected.id ? " selected" : ""}${ready ? "" : " disabled"}>${escapeHtml(template.title)} · ${escapeHtml(template.figure)}${ready ? "" : escapeHtml(gateNote(template))}</option>`;
       }).join("")}</optgroup>`;
     }).join("");
-    root.innerHTML = `
+    root.innerHTML = `<div class="examples-head">
+      <label class="examples-picker" for="examplePick"><span class="visually-hidden">Example</span>
+        <select id="examplePick">${picker}</select>
+      </label>
+      <details class="examples-setup"${examplesSetupOpen ? " open" : ""}>
+        <summary>Setup · ${escapeHtml(state.tonic)} ${escapeHtml(modeName(state.modeId))}</summary>
+        <div class="examples-setup-body">
+          <label for="examplesTonicSel">Key<select id="examplesTonicSel">${M.TONICS.map((tonic) => `<option value="${escapeHtml(tonic)}"${tonic === state.tonic ? " selected" : ""}>${escapeHtml(tonic)}</option>`).join("")}</select></label>
+          <div class="seg seg-5" aria-label="Scale or dromos">${M.MODE_ORDER.map((modeId) => `<button data-example-mode="${modeId}" class="${modeId === state.modeId ? "active" : ""}">${escapeHtml(modeName(modeId))}</button>`).join("")}</div>
+        </div>
+      </details></div>
       ${selected ? `<article class="example-detail">
-        <header>
-          <div><span>${escapeHtml(categoryName(selected.category))} · ${escapeHtml(selected.figure)}</span><h2>${escapeHtml(selected.title)}</h2></div><i>Source-bounded</i>
-        </header>
         <p class="example-setup"><b>${escapeHtml(selected.setup)}</b><span>${escapeHtml(selected.noteLine)}</span></p>
         <div class="example-do">
           <button class="example-hear" data-example-hear="${escapeHtml(selected.id)}">♪ Hear the note path</button>
           <button class="mini" data-example-stop>■ Stop</button>
           <button class="mini" data-example-practise="${escapeHtml(selected.id)}">Open in ${selected.toolId ? "Solo Toolkit" : "Picking Path"}</button>
         </div>
-        <ol class="example-steps">${selected.steps.map((step, index) => `<li><i>${index + 1}</i><p>${escapeHtml(step)}</p></li>`).join("")}</ol>
-        <div class="example-checks"><div><span>Listen for</span><p>${escapeHtml(selected.listen)}</p></div><div><span>Pass when</span><p>${escapeHtml(selected.pass)}</p></div></div>
+        <ol class="example-steps">${selected.steps.map((step) => `<li>${escapeHtml(step)}</li>`).join("")}</ol>
+        <p class="example-check"><b>Listen for:</b> ${escapeHtml(selected.listen)}</p>
+        <p class="example-check"><b>Pass when:</b> ${escapeHtml(selected.pass)}</p>
         <details class="example-evidence"${examplesEvidenceOpen ? " open" : ""}>
-          <summary>Source, evidence boundary and one route on ${escapeHtml(tuning.name)}</summary>
+          <summary>Source · ${escapeHtml(selected.source.name)}</summary>
           <div class="example-evidence-body">
             <p>${escapeHtml(selected.evidence)}</p>
             ${selected.source.href
@@ -1913,16 +1956,7 @@
           </div>
         </details>
       </article>` : `<div class="empty-state"><b>No example fits ${escapeHtml(state.tonic)} ${escapeHtml(modeName(state.modeId))}</b><span>Open Setup and choose another dromos.</span></div>`}
-      <label class="examples-picker" for="examplePick">Example
-        <select id="examplePick">${picker}</select>
-      </label>
-      <details class="examples-setup"${examplesSetupOpen ? " open" : ""}>
-        <summary>Setup · ${escapeHtml(state.tonic)} ${escapeHtml(modeName(state.modeId))}</summary>
-        <div class="examples-setup-body">
-          <label for="examplesTonicSel">Key<select id="examplesTonicSel">${M.TONICS.map((tonic) => `<option value="${escapeHtml(tonic)}"${tonic === state.tonic ? " selected" : ""}>${escapeHtml(tonic)}</option>`).join("")}</select></label>
-          <div class="seg seg-5" aria-label="Scale or dromos">${M.MODE_ORDER.map((modeId) => `<button data-example-mode="${modeId}" class="${modeId === state.modeId ? "active" : ""}">${escapeHtml(modeName(modeId))}</button>`).join("")}</div>
-        </div>
-      </details>`;
+`;
     const setupFold = root.querySelector(".examples-setup");
     if (setupFold) setupFold.addEventListener("toggle", () => { examplesSetupOpen = setupFold.open; });
     const evidenceFold = root.querySelector(".example-evidence");
@@ -2025,7 +2059,7 @@
     const chosen = !location ? "No compact shape in this range"
       : state.position == null ? "Auto-selected " + location
         : "Near pinned position " + state.position + " · " + location;
-    holder.innerHTML = `<section class="instrument-answer"><div><span>Instrument map</span><h3>${escapeHtml(record.chord.raw)} on ${escapeHtml(window.Tuning.current().name)}</h3><p>${escapeHtml(chosen)}. Gold rings mark the strong arrival tones.</p></div><div class="analysis-fretboard-wrap"><svg id="analysisFretboard" role="img" aria-label="${escapeHtml(record.chord.raw)} chord chart"></svg></div><div class="analysis-tab"><b>Playable tab · high to low</b><pre>${escapeHtml(tabForGrip(grip))}</pre><p>Strong targets: ${record.strong.map((tone) => escapeHtml(tone.name + " (" + tone.role + ")")).join(" · ")}</p></div></section>`;
+    holder.innerHTML = `<section class="instrument-answer"><div><span>Instrument map</span><h3>${escapeHtml(record.chord.raw)} on ${escapeHtml(window.Tuning.current().name)}</h3><p>${escapeHtml(chosen)}. Rings mark the strong arrival tones.</p></div><div class="analysis-fretboard-wrap"><svg id="analysisFretboard" role="img" aria-label="${escapeHtml(record.chord.raw)} chord chart"></svg></div><div class="analysis-tab"><b>Playable tab · ${window.Tuning.isMonotonic() ? "high to low" : "1st course to 4th"}</b><pre>${escapeHtml(tabForGrip(grip))}</pre><p>Strong targets: ${record.strong.map((tone) => escapeHtml(tone.name + " (" + tone.role + ")")).join(" · ")}</p></div></section>`;
     if (!grip) return;
     FB.render($("analysisFretboard"), {
       grip,
@@ -2087,10 +2121,10 @@
       `<a href="${escapeHtml(item.href)}" target="_blank" rel="noopener noreferrer"><b>${escapeHtml(item.title)}</b><span>${escapeHtml(item.focus)}</span><i><strong>App use:</strong> ${escapeHtml(item.use)}</i></a>`
     ).join("");
     $("conceptPyramid").innerHTML = `
-      <section class="concept-apex"><span>Pyramid answer</span><h2>Make a phrase that reveals the song, sits in the pulse, and sounds like you.</h2><p>Work top-down: first the musical conclusion, then four non-overlapping causes. Do not solve a rhythm problem with a new scale, or a target-note problem with more speed.</p></section>
+      <section class="concept-apex"><h2>Make a phrase that reveals the song, sits in the pulse, and sounds like you.</h2><p>Work top-down: first the musical conclusion, then four non-overlapping causes. Do not solve a rhythm problem with a new scale, or a target-note problem with more speed.</p></section>
       <div class="concept-layers">${A.PYRAMID.map((item) => `
-        <article class="concept-layer concept-${item.id}"><div><span>${escapeHtml(item.title)}</span><h3>${escapeHtml(item.question)}</h3></div><p>${escapeHtml(item.why)}</p><p class="concept-greek"><b>Greek/Balkan lens:</b> ${item.id === "time" ? "Feel the additive group first–9/4, 7/8, 5/8, or the song’s actual dance pulse–not a generic click." : item.id === "map" ? "Treat dromos as directional melodic behaviour plus harmony; a scale name by itself is not the whole map." : item.id === "line" ? "Use local triads and tetrachord/seira ideas to connect arrivals, rather than importing unrelated licks." : "Let bouzouki, guitar, or laouto articulation serve the vocal line and accompaniment role; ornament follows function."}</p><p class="concept-drill"><b>One drill:</b> ${escapeHtml(item.drill)}</p></article>`).join("")}</div>
-      <section class="reference-shelf"><div><span>Research shelf</span><h2>Bouzouki methods inform the curriculum–without reproducing them.</h2><p>Use a source you own alongside the app: analyse its form, identify the map, choose targets, then test the answer in the correct pulse.</p></div><h3>Vangelis Trigas · verified course and material families</h3><div class="reference-list">${R ? shelf(R.TRIGAS) : ""}</div><h3>Other strong Greek bouzouki references</h3><div class="reference-list">${R ? shelf(R.OTHER) : ""}</div><h3>Community learning index · verify rights at the original source</h3><div class="reference-list">${R ? shelf(R.COMMUNITY) : ""}</div></section>`;
+        <article class="concept-layer concept-${item.id}"><div><span>${escapeHtml(item.title)}</span><h3>${escapeHtml(item.question)}</h3></div><p>${escapeHtml(item.why)}</p><p class="concept-greek"><b>Greek/Balkan lens:</b> ${item.id === "time" ? "Feel the additive group first: 9/4, 7/8, 5/8, or the song’s actual dance pulse, not a generic click." : item.id === "map" ? "Treat dromos as directional melodic behaviour plus harmony; a scale name by itself is not the whole map." : item.id === "line" ? "Use local triads and tetrachord/seira ideas to connect arrivals, rather than importing unrelated licks." : "Let bouzouki, guitar, or laouto articulation serve the vocal line and accompaniment role; ornament follows function."}</p><p class="concept-drill"><b>One drill:</b> ${escapeHtml(item.drill)}</p></article>`).join("")}</div>
+      <section class="reference-shelf"><div><span>Research shelf</span><h2>Bouzouki methods inform the curriculum without reproducing them.</h2><p>Use a source you own alongside the app: analyse its form, identify the map, choose targets, then test the answer in the correct pulse.</p></div><h3>Vangelis Trigas · verified course and material families</h3><div class="reference-list">${R ? shelf(R.TRIGAS) : ""}</div><h3>Other strong Greek bouzouki references</h3><div class="reference-list">${R ? shelf(R.OTHER) : ""}</div><h3>Community learning index · verify rights at the original source</h3><div class="reference-list">${R ? shelf(R.COMMUNITY) : ""}</div></section>`;
   }
 
   // =========================== PRACTICE COACH ===========================
@@ -3027,8 +3061,8 @@
   }
 
   function targetRoleLabel(note, phase, focus) {
-    // Ring style already says Now (solid terracotta) versus Next (dashed
-    // turquoise). Keep the text inside the dot musical: 3/♭3, R, 5, or 7.
+    // Ring style already says Now (thick solid ring) versus Next (dashed
+    // diamond). Keep the text inside the dot musical: 3/♭3, R, 5, or 7.
     // A player should never have to trade the note's job for a timing label.
     return note.roleLabel || note.degree || phase;
   }
@@ -3116,7 +3150,7 @@
     const L = state.lab;
     return {
       layout: L.layout, position: L.position, startDegree: L.startDegree,
-      startString: L.startString, firstStroke: L.firstStroke, updown: L.updown
+      startString: crossStartString(L.layout, L.startString), firstStroke: L.firstStroke, updown: L.updown
     };
   }
 
@@ -3169,7 +3203,7 @@
     $("readout").innerHTML = `
       <div class="ro-head">
         <span class="fn-badge fn-deg">${m.layout}</span>
-        <span class="ro-symbol" style="font-size:22px">${mode.name} on ${state.tonic}</span>
+        <span class="ro-symbol ro-symbol-sm">${mode.name} on ${state.tonic}</span>
         <span class="ro-key">${cur.degreeLabel} · ${cur.symbol} → ${next.degreeLabel} · ${next.symbol}</span>
       </div>
       <div class="lab-stats">
@@ -3232,7 +3266,7 @@
     $("btnReveal").textContent = hidden ? "Reveal target" : "Hide target";
     $("readout").innerHTML = `
       <div class="ro-head"><span class="fn-badge fn-deg">${cell.size}</span>
-      <span class="ro-symbol" style="font-size:22px">Audiation cell</span></div>
+      <span class="ro-symbol ro-symbol-sm">Audiation cell</span></div>
       <div class="ro-foot">Play the cell, leave the last note silent, sing it internally,
       then check yourself. Add a note each pass to the octave, then take one away.</div>`;
     $("posLabel").textContent = "Pos " + L.position;
@@ -3344,6 +3378,32 @@
         colorGroup: note.colorGroup || (String(note.role || "").includes("3") ? "third" : note.role === "R" ? "root" : "scaledeg")
       })
     };
+  }
+
+  // ---- Course order on re-entrant tunings ---------------------------------
+  // The laouto's courses are C3 G2 D3 A3: pitch does not rise with the course
+  // index. These helpers give "higher course" a pitch meaning. On every
+  // monotonic tuning the rank IS the index and the rising tail starts at 0,
+  // so the drills built on them are unchanged there.
+  function coursePitchRank() {
+    const open = window.Tuning.open();
+    const rank = [];
+    open.map((midi, index) => index).sort((a, b) => open[a] - open[b] || a - b)
+      .forEach((stringIndex, position) => { rank[stringIndex] = position; });
+    return rank;
+  }
+  // First course of the highest run of courses that rise in pitch one after
+  // another (laouto: G D A, index 1). Runs across the strings start there.
+  function risingTailStart() {
+    const open = window.Tuning.open();
+    let start = open.length - 1;
+    while (start > 0 && open[start - 1] < open[start]) start--;
+    return start;
+  }
+  // Start course for a run that crosses the strings in index order (n per
+  // string): never below the rising tail, so each new course is higher.
+  function crossStartString(layout, requested) {
+    return layout === "horizontal" ? requested : Math.max(requested || 0, risingTailStart());
   }
 
   function nearestPickingPlacement(note, anchor, position) {
@@ -3667,10 +3727,17 @@
     const pairs = [];
     for (let index = 0; index + 2 < road.length && pairs.length < 7; index++) {
       const lower = road[index], third = road[index + 2];
-      const course = lower.stringIndex + 1;
-      if (course >= open.length) continue;
-      const fret = third.midi - open[course];
-      if (fret < 0 || fret > 15 || Math.abs(fret - lower.fret) > 3) continue;
+      // The next course up in PITCH among the two neighbours: course + 1 on
+      // a monotonic tuning; on the laouto the G course's other neighbour, C,
+      // also sits above it.
+      const reach = (stringIndex) => {
+        if (stringIndex < 0 || stringIndex >= open.length || open[stringIndex] <= open[lower.stringIndex]) return null;
+        const at = third.midi - open[stringIndex];
+        return at < 0 || at > 15 || Math.abs(at - lower.fret) > 3 ? null : at;
+      };
+      const course = reach(lower.stringIndex + 1) != null ? lower.stringIndex + 1 : lower.stringIndex - 1;
+      const fret = reach(course);
+      if (fret == null) continue;
       pairs.push({
         lower: Object.assign({}, lower),
         upper: pickingNode({ stringIndex: course, fret }, Object.assign({}, third.note)),
@@ -3763,7 +3830,7 @@
     } else {
       const path = P.buildPath(context.tonic, modeId, {
         layout: wb.route === "diagonal" ? "3nps" : "box", position: context.position,
-        startDegree: wb.route === "diagonal" ? wb.startDegree + 1 : 1, startString: 0,
+        startDegree: wb.route === "diagonal" ? wb.startDegree + 1 : 1, startString: crossStartString(wb.route === "diagonal" ? "3nps" : "box", 0),
         firstStroke: state.picking.firstStroke, updown: false
       });
       pool = path ? path.nodes.map((node) => Object.assign({}, node)) : [];
@@ -3839,7 +3906,11 @@
     road.forEach((node) => { (byCourse[node.stringIndex] = byCourse[node.stringIndex] || []).push(node); });
     const courses = Object.keys(byCourse).map(Number).sort((a, b) => a - b);
     let best = null;
+    const openMidi = window.Tuning.open();
     for (let i = 0; i + 1 < courses.length; i++) {
+      // The cell climbs: skip a pair whose next course sounds lower (the
+      // laouto's C course sits above its G course in pitch).
+      if (openMidi[courses[i + 1]] <= openMidi[courses[i]]) continue;
       const lower = byCourse[courses[i]], upper = byCourse[courses[i + 1]];
       if (!best || Math.min(lower.length, 3) + Math.min(upper.length, 2) > best.score) {
         best = { lower, upper, score: Math.min(lower.length, 3) + Math.min(upper.length, 2) };
@@ -3873,6 +3944,9 @@
     const rotations = [[0, 1, 2], [1, 2, 0], [2, 0, 1]];
     const climb = [];
     let floorMidi = midiOf(lowestRoot);
+    // "A higher course" means higher in pitch order (the same as the index
+    // everywhere but the re-entrant laouto).
+    const rank = coursePitchRank();
     rotations.forEach((rotation, inversionIndex) => {
       let prevMidi = floorMidi - 1;
       let prevString = -1;
@@ -3887,7 +3961,7 @@
         // ladder form - instead of collapsing onto the open strings.
         const pool = all.filter((placement) => placement.note.pc === tone.pc && midiOf(placement) > prevMidi
           && (noteIndex > 0 || placement.stringIndex === lowestRoot.stringIndex));
-        const climbing = pool.filter((placement) => placement.stringIndex > prevString);
+        const climbing = pool.filter((placement) => rank[placement.stringIndex] > prevString);
         // After the shape's first note fixes the window, later tones stay in
         // that window (closest fret wins) - a CLOSED, movable shape, not a
         // voicing that borrows open strings and stops being transposable.
@@ -3905,7 +3979,7 @@
         if (candidates.length) {
           shape.push({ placement: candidates[0], tone });
           prevMidi = midiOf(candidates[0]);
-          prevString = candidates[0].stringIndex;
+          prevString = rank[candidates[0].stringIndex];
         }
       });
       if (shape.length === 3) {
@@ -4048,9 +4122,14 @@
   // The four-string group a drill works in: the top four by default; the
   // guitar can also use the middle and low groups. Three-course instruments
   // use all three courses (no course to skip).
+  // A re-entrant tuning (the laouto, C3 G2 D3 A3, in fifths) works on its
+  // highest run of rising courses, G D A: in fifths a spread fits three
+  // neighbouring courses with no skip.
   function spreadGroup(kind) {
     const count = window.Tuning.open().length;
     if (count < 4) return [0, count - 1];
+    const tail = risingTailStart();
+    if (tail > count - 4) return [tail, count - 1];
     if (kind === "middle" && count >= 5) return [count - 5, count - 2];
     if (kind === "low" && count >= 6) return [count - 6, count - 3];
     return [count - 4, count - 1];
@@ -4505,7 +4584,7 @@
     const layout = ROUTE_LOCKED[exercise.id] ? exercise.layout : routedLayout;
     const path = P.buildPath(context.tonic, pickingModeId(context), {
       layout, position: context.position, startDegree: state.lab.startDegree,
-      startString: layout === "horizontal" ? window.Tuning.open().length - 1 : state.lab.startString,
+      startString: layout === "horizontal" ? window.Tuning.open().length - 1 : crossStartString(layout, state.lab.startString),
       firstStroke: state.picking.firstStroke,
       // Every generic line goes up AND back: an ascending-only loop leaps an
       // octave back to its start every pass, drilling a jump no phrase uses.
@@ -4585,6 +4664,9 @@
   // each higher tone on the same or a higher course, smallest stretch wins.
   function pickingArpShape(pitches, rootCourse, rootFret) {
     const open = window.Tuning.open();
+    const rank = coursePitchRank();
+    const byRank = [];
+    rank.forEach((position, stringIndex) => { byRank[position] = stringIndex; });
     const limit = pitches.length > 3 ? 5 : 4;
     let best = null;
     const walk = (index, placed) => {
@@ -4596,14 +4678,16 @@
           if (!at) return;
           const before = placed[at - 1];
           if (item.stringIndex === before.stringIndex) cost += 2 + Math.abs(item.fret - before.fret) * 0.5;
-          if (item.stringIndex - before.stringIndex > 1) cost += 4;
+          if (Math.abs(item.stringIndex - before.stringIndex) > 1) cost += 4;
           if (item.fret === 0 && rootFret > 3) cost += 6;
         });
         if (!best || cost < best.cost) best = { cost, placed: placed.slice() };
         return;
       }
       const before = placed[index - 1];
-      for (let stringIndex = before.stringIndex; stringIndex < open.length; stringIndex++) {
+      // Same or higher course in pitch order (string order on monotonic tunings).
+      for (let r = rank[before.stringIndex]; r < open.length; r++) {
+        const stringIndex = byRank[r];
         const fret = pitches[index] - open[stringIndex];
         if (fret < 0 || fret > 19) continue;
         placed.push({ stringIndex, fret });
@@ -4726,9 +4810,16 @@
     const tones = [root, third].concat(seventh ? [seventh] : [chord.notes.find((note) => /5/.test(String(note.role)))]).filter(Boolean);
     if (tones.length < 3) return [];
     const out = [];
-    for (let bass = 0; bass < open.length - 2; bass++) for (let fret = 0; fret <= 13; fret++) {
+    // Courses walked in pitch order (string order on monotonic tunings), so
+    // the laouto's G course can carry the bass under its C course.
+    const rank = coursePitchRank();
+    const byRank = [];
+    rank.forEach((position, stringIndex) => { byRank[position] = stringIndex; });
+    for (let b = 0; b < open.length - 2; b++) for (let fret = 0; fret <= 13; fret++) {
+      const bass = byRank[b];
       if ((((open[bass] + fret) % 12) + 12) % 12 !== root.pc) continue;
-      for (let s1 = bass + 1; s1 < open.length - 1; s1++) for (let s2 = s1 + 1; s2 < open.length && s2 <= bass + 3; s2++) {
+      for (let r1 = b + 1; r1 < open.length - 1; r1++) for (let r2 = r1 + 1; r2 < open.length && r2 <= b + 3; r2++) {
+        const s1 = byRank[r1], s2 = byRank[r2];
         [[tones[1], tones[2]], [tones[2], tones[1]]].forEach(([low, high]) => {
           const f1 = (((low.pc - open[s1]) % 12) + 12) % 12, f2 = (((high.pc - open[s2]) % 12) + 12) % 12;
           const options1 = [f1, f1 + 12].filter((value) => value <= 15), options2 = [f2, f2 + 12].filter((value) => value <= 15);
@@ -4779,7 +4870,7 @@
     const provenance = pattern.status === "documented" && sources.length
       ? `Documented in: ${sources.map((source) => `<a href="${escapeHtml(source.href)}" target="_blank" rel="noreferrer">${escapeHtml(source.name)} ↗</a>`).join(" · ")}`
       : "A Dromos pattern: a string order with marked strokes, not a transcription.";
-    $("cpCue").innerHTML = `<b class="comp-grid">${escapeHtml(grid)}</b><span>${escapeHtml(pattern.cue)} Strings are counted from the chord: bass is its lowest string, 1 its highest.</span><small>${provenance}</small>`;
+    $("cpCue").innerHTML = `<b class="comp-grid">${escapeHtml(grid)}</b><span>${escapeHtml(pattern.cue)} Strings are counted from the chord: bass is its lowest note, 1 its highest.</span><small>${provenance}</small>`;
   }
 
   // Neck travel (FR-79): a position-bound drill loops as a tour of hand
@@ -5067,7 +5158,9 @@
     const nameOf = (pc) => { const hit = scale.find((note) => note.pc === pc); return hit ? hit.name : M.simplify(M.nameFor(0, pc)); };
     const { chords } = M.buildProgression(context.tonic, modeId, state.progId);
     const open = window.Tuning.open();
-    const lowString = state.picking.variant === "middle" ? Math.max(0, open.length - 4) : open.length - 3;
+    // Default: the triads' own default set (the top three strings, or C-G-D
+    // on the re-entrant laouto, whose G-D-A set is too wide for close triads).
+    const lowString = state.picking.variant === "middle" ? Math.max(0, open.length - 4) : (TR.defaultStringSet ? TR.defaultStringSet() : open.length - 3);
     const nodes = [];
     let rising = true;
     chords.forEach((chord, chordIndex) => {
@@ -5565,8 +5658,11 @@
     if (variant !== "cross") { const [lower, upper] = pickingPairStrings(variant); return buildOn(lower, upper); }
     const window_ = [Math.max(0, context.position - 1), context.position + 5];
     const cells = [];
-    for (let lower = 0; lower + 1 < open.length; lower++) {
-      buildOn(lower, lower + 1, window_).forEach((cell) => cells.push(Object.assign(cell, { label: `${cell.numeral} ${cell.symbol} · pair ${window.Tuning.names()[lower]}-${window.Tuning.names()[lower + 1]}` })));
+    for (let course = 0; course + 1 < open.length; course++) {
+      // The lower-tuned course of the pair takes the low tone (on the laouto
+      // the G course sits under the C course next to it).
+      const [lower, upper] = open[course + 1] > open[course] ? [course, course + 1] : [course + 1, course];
+      buildOn(lower, upper, window_).forEach((cell) => cells.push(Object.assign(cell, { label: `${cell.numeral} ${cell.symbol} · pair ${window.Tuning.names()[lower]}-${window.Tuning.names()[upper]}` })));
     }
     return cells;
   }
@@ -5619,7 +5715,7 @@
       road.degrees.forEach((startDegree) => {
         const path = P.buildPath(context.tonic, modeId, {
           layout: road.layout, position: context.position, startDegree,
-          startString: road.layout === "horizontal" ? top : 0, firstStroke: state.picking.firstStroke, updown: true
+          startString: road.layout === "horizontal" ? top : crossStartString(road.layout, 0), firstStroke: state.picking.firstStroke, updown: true
         });
         if (!path || path.nodes.length < 3) return;
         const key = signature(path.nodes);
@@ -6144,7 +6240,7 @@
     const layout = exercise.sequence === "arpeggio" ? "2nps" : exercise.compare ? compareLayout : exercise.layout;
     const options = {
       layout, position: state.lab.position, startDegree: state.lab.startDegree,
-      startString: state.lab.startString, firstStroke: state.picking.firstStroke,
+      startString: crossStartString(layout, state.lab.startString), firstStroke: state.picking.firstStroke,
       updown: exercise.id === "outside-pairs" || exercise.id === "mixed-crossings" || exercise.id === "triplet-grammar"
     };
     const positions = P.positionsFor(tonic, state.modeId, options, state.lab.position).filter((item) => item.lowFret <= 15);
@@ -6555,7 +6651,7 @@
         <button id="btnPickingMotionStart" class="deck-start picking-motion-start" type="button">${escapeHtml(startLabel)}</button>
       </div>${roadStrip}${travel}
       <div class="ptab-host"></div>
-      <details class="pscore-key-wrap"${state.picking.keyOpen ? " open" : ""}><summary>Key to the neck and tab</summary><p class="pscore-key">${comp ? "The neck shows this bar's chord shape and the next one." : "<b>Neck:</b> the number in each dot is the finger (0 = open). The shaded box is where the hand sits; a dashed box is where it moves next. <i class=\"key-lower\">Blue</i> = lower half of the scale, <i class=\"key-upper\">green</i> = upper half, <i class=\"key-tonic\">pearl</i> = tonic, <i class=\"key-flavour\">ring</i> = a note that identifies this dromos."} <b>Strip:</b> pick stroke, fret on its ${pickingCourseWord()}, finger, note, count. <b>⇢7</b> = move the hand so finger 1 sits at fret 7. Tap any note to hear it.</p></details>${seam}`;
+      <details class="pscore-key-wrap"${state.picking.keyOpen ? " open" : ""}><summary>Key to the neck and tab</summary><p class="pscore-key">${comp ? "The neck shows this bar's chord shape and the next one." : "<b>Neck:</b> the number in each dot is the finger (0 = open). The shaded box is where the hand sits; a dashed box is where it moves next. <b>Filled grey dot</b> = lower half of the scale, <b>hollow dot</b> = upper half, <b>boldest dot</b> = tonic, <b>coloured outer ring</b> = a note that identifies this dromos."} <b>Strip:</b> pick stroke, fret on its ${pickingCourseWord()}, finger, note, count. <b>⇢7</b> = move the hand so finger 1 sits at fret 7. Tap any note to hear it.</p></details>${seam}`;
     const keyWrap = host.querySelector(".pscore-key-wrap");
     if (keyWrap) keyWrap.addEventListener("toggle", () => { state.picking.keyOpen = keyWrap.open; });
     PV.updateTab(host.querySelector(".ptab-host"), view, currentIndex);
@@ -6658,7 +6754,7 @@
       const meta = pickingTechniqueMeta(markId);
       return `<span><b>${escapeHtml(meta.glyph)}${markId && markId !== "hold" ? ` ${escapeHtml(markId)}` : ""}</b> ${escapeHtml(pickingTechniqueName(markId === "hold" ? null : markId))}</span>`;
     }).join("");
-    $("pickingLesson").innerHTML = `<header class="picking-lesson-head"><div><span>${exercise.order} of ${PK.EXERCISES.length} · ${escapeHtml(mastery.label)} (${mastery.step} of ${BK.MASTERY_PHASES.length})</span><h2>${escapeHtml(exercise.title)}</h2><p>${escapeHtml(exercise.id === "phrase-workbench" ? PK.workbenchLabel(state.picking.workbench) : exercise.id === "seam-loop" ? pickingSeamLabel() : exercise.short)}</p></div><div class="picking-head-badges"><i>${escapeHtml(window.Tuning.current().name)}</i></div></header>
+    $("pickingLesson").innerHTML = `<header class="picking-lesson-head"><div><span>${exercise.order} of ${PK.EXERCISES.length} · ${escapeHtml(mastery.label)} (${mastery.step} of ${BK.MASTERY_PHASES.length})</span><p>${escapeHtml(exercise.id === "phrase-workbench" ? PK.workbenchLabel(state.picking.workbench) : exercise.id === "seam-loop" ? pickingSeamLabel() : exercise.short)}</p></div></header>
       <div class="picking-articulation"><span>${escapeHtml(articulation.mnemonic)}</span><b>${escapeHtml(articulation.label)}</b><p>${escapeHtml(articulation.detail)}</p></div>
       <div class="picking-stroke-key">${strokeKeyChips}<span><b>1–4</b> finger · <b>0</b> open</span><em>Every fretted note shows a suggested finger.</em></div>
       <div class="picking-this-pass"><span>This pass</span><ol>${exercise.steps.map((step) => `<li>${escapeHtml(step)}</li>`).join("")}</ol><p><b>Listen for:</b> ${escapeHtml(exercise.listen)}</p><p><b>Pass when:</b> ${escapeHtml(exercise.pass)}</p></div>
@@ -6730,7 +6826,7 @@
 
     const pulse = S.byId(state.groove.styleId);
     const chordContext = session.current && session.next ? `${session.current.degreeLabel} ${session.current.symbol} → ${session.next.degreeLabel} ${session.next.symbol}` : "dromos route";
-    $("readout").innerHTML = `<div class="ro-head"><span class="fn-badge fn-deg">${escapeHtml(category ? category.label : exercise.category)}</span><span class="ro-symbol" style="font-size:22px">${escapeHtml(session.context.tonic)} ${escapeHtml(M.MODES[state.modeId].name)}</span><span class="ro-key">${escapeHtml(chordContext)}</span></div><div class="ro-foot"><b>Pulse:</b> ${escapeHtml(pulse.title)} · ${escapeHtml(pulse.meter)} · ${escapeHtml(pulse.pulse)}.<br /><b>Route:</b> ${exercise.compare ? escapeHtml(state.picking.route) : escapeHtml(exercise.layout)}. Audio previews pitch and timing; your pick supplies the attack, tremolo continuity, and ornaments.</div>`;
+    $("readout").innerHTML = `<div class="ro-head"><span class="fn-badge fn-deg">${escapeHtml(category ? category.label : exercise.category)}</span><span class="ro-key">${escapeHtml(chordContext)}</span></div><div class="ro-foot"><b>Pulse:</b> ${escapeHtml(pulse.title)} · ${escapeHtml(pulse.meter)} · ${escapeHtml(pulse.pulse)}.<br /><b>Route:</b> ${exercise.compare ? escapeHtml(state.picking.route) : escapeHtml(exercise.layout)}. Audio previews pitch and timing; your pick supplies the attack, tremolo continuity, and ornaments.</div>`;
   }
 
   function finishPickingRun(token, plan) {
@@ -6901,7 +6997,7 @@
   // pulse (the panel Play beside the skeleton) and the drawer group that owns
   // bass/drums - the copy used to point at a hidden transport and at a settings
   // group that had been renamed "Practice ensemble".
-  const COMP_IDLE_LINE = "Press ▶ Play under this skeleton to move the pulse through it. Bass and drums are optional timing aids in Settings → Practice ensemble.";
+  const COMP_IDLE_LINE = "Press ▶ Play under this skeleton to move the pulse through it.";
 
   function renderCompSkeleton(chord) {
     const root = $("compSkeleton");
@@ -6912,7 +7008,7 @@
       walk: ["walk", "one tone toward next root"], keep: ["anchor", "keep this audible"],
       free: ["free", "fill or leave space"], space: ["space", "do not fill"]
     };
-    root.innerHTML = `<header><div><span>${escapeHtml(plan.style.title)} · ${escapeHtml(plan.style.meter)}</span><b>${escapeHtml(plan.style.pulse)}</b></div><i>trainer skeleton · not a complete style arrangement</i></header>
+    root.innerHTML = `<header><div><b>${escapeHtml(plan.style.pulse)}</b><span>${escapeHtml(plan.style.meter)}</span></div></header>
       <div class="comp-levels" role="group" aria-label="Comping rhythm level">${[1, 2, 3].map((level) =>
         `<button data-comp-level="${level}" aria-pressed="${level === plan.level}" class="${level === plan.level ? "active" : ""}"><b>Level ${level}</b><span>${level === 1 ? "accents" : level === 2 ? "bass + chord" : "free hand"}</span></button>`).join("")}</div>
       <div class="comp-pulse-grid" style="--comp-units:${plan.units};--comp-mobile-units:${Math.min(5, plan.units)}" data-comp-units="${plan.units}" aria-label="${escapeHtml(plan.style.title)} level ${plan.level} pulse">${plan.slots.map((slot) => {
@@ -6981,6 +7077,7 @@
       flavourPcs: M.flavourPcs(state.tonic, state.modeId)
     });
     svg().setAttribute("aria-label", window.Tuning.current().name + " triad map");
+    cropEmptyUpperRow();
 
     // movement from the previous shape
     let move = "";
@@ -7011,7 +7108,7 @@
             <span class="chip-tag">fret ${p.fret}</span>
           </div>`).join("")}
       </div>
-      <div class="ro-foot"><b>This is a route, not a chord dictionary.</b> ${others.length} inversions fit the selected string set and neck area; the highlighted one keeps the complete progression compact. Sevenths are colour on top of the triad, over <b>${cur.chord.symbol}</b> these three notes are the skeleton.</div>`;
+      <details class="page-more"><summary>About this route</summary><p>This is a route, not a chord dictionary. ${others.length} inversions fit the selected string set and neck area; the highlighted one keeps the complete progression compact. Sevenths are colour on top of the triad; over ${cur.chord.symbol} these three notes are the skeleton.</p></details>`;
 
     $("triadStrip").innerHTML = path.map((p, i) => p ? `
       <button class="pchip${i === t.step ? " active" : ""}" data-tstep="${i}">
@@ -7029,7 +7126,7 @@
     const cur = path[Math.min(state.triads.step, path.length - 1)];
     if (!cur) return;
     AU.ensure();
-    AU.playChord(cur.placements.map((p) => ({ freq: 440 * Math.pow(2, (p.midi - 69) / 12) })), "strum", undefined, chordReferenceVoice());
+    AU.playChord(cur.placements.map((p) => ({ stringIndex: p.stringIndex, freq: 440 * Math.pow(2, (p.midi - 69) / 12) })), "strum", undefined, chordReferenceVoice());
   }
 
   function stepTriad(d) {
@@ -7041,7 +7138,7 @@
   function syncTriadControls() {
     const sets = TR.stringSets3();
     const names = window.Tuning.names();
-    const automatic = Math.max(0, window.Tuning.count() - 3);
+    const automatic = TR.defaultStringSet ? TR.defaultStringSet() : Math.max(0, window.Tuning.count() - 3);
     $("setSel").innerHTML = `<option value="">Auto · ${names.slice(automatic, automatic + 3).join("–")}</option>` +
       sets.map((s) => `<option value="${s[0]}"${state.triads.stringSet === s[0] ? " selected" : ""}>${
         names.slice(s[0], s[0] + 3).join("-")} strings</option>`).join("");
@@ -7158,7 +7255,7 @@
     if (oneCourse) oneCourse.onclick = () => { state.solo.oneCourse = !state.solo.oneCourse; renderSoloRoad(); };
 
     $("readout").innerHTML = `<div class="ro-head"><span class="fn-badge fn-deg">${current.degreeLabel}</span>
-      <span class="ro-symbol" style="font-size:22px">${current.symbol}</span><span class="ro-key">current box · ${M.MODES[state.modeId].name} on ${state.tonic}</span></div>
+      <span class="ro-symbol ro-symbol-sm">${current.symbol}</span><span class="ro-key">current box · ${M.MODES[state.modeId].name} on ${state.tonic}</span></div>
       <div class="road-readout"><span class="road-dot lower"></span><b>First part</b> ${lower.map((note) => note.name).join(" · ")}<br />
       <span class="road-dot upper"></span><b>Second part</b> ${upper.map((note) => note.name).join(" · ")}</div>
       <div class="ro-foot">Start with the road in one position. Only then connect it across the neck, so your eye sees intervals and destinations–not unrelated dots.</div>`;
@@ -7774,33 +7871,34 @@
       all: layers.scale && !layers.pentatonic && layers.shapes && layers.next && !layers.triads
     };
     const isoLabels = { scales: "Scales only", triads: "Triads only", all: "Show all" };
+    const activeLayers = [layers.scale && "scale", layers.pentatonic && "pentatonic", layers.flavour && "flavour notes", layers.shapes && "shapes", layers.shapes && layers.next && "coming triad", layers.triads && "other positions"].filter(Boolean).join(", ");
     root.innerHTML = `
       <section class="solo-progression-roadmap" aria-label="Complete Solo progression with now and next landing" aria-live="polite">
-        <header><div><span>${escapeHtml(progression.prog.label)} · ${progression.chords[0].phraseBars}-bar resolved phrase</span><b>${escapeHtml(state.tonic)} ${escapeHtml(mode.name)} · ${escapeHtml(landingLensName(state.solo.focus))}</b></div></header>
+        <header><div><span>${escapeHtml(progression.prog.label)} · ${progression.chords[0].phraseBars}-bar resolved phrase · ${escapeHtml(landingLensName(state.solo.focus))}</span></div></header>
         <div class="solo-roadmap-grid">${roadmap}</div>
         <div class="solo-strip-motion"><span>Smallest useful move</span><b>${escapeHtml(motion)}</b>${wrapsToTop ? "<small>the loop wraps: the next chord is the top of the progression again</small>" : ""}</div>
       </section>
       <div class="solo-layer-row">
+        <details class="solo-more solo-layers"${state.solo.layersOpen ? " open" : ""}><summary>Layers <span class="solo-layers-on">${escapeHtml(activeLayers || "none")}</span></summary>
+        <div class="solo-layers-body">
         <span class="solo-layer-label">Scales</span>
         ${chip("scale", layers.scale, "lc-scale", `${state.tonic} ${mode.name} · two tetrachords`)}
         ${chip("pentatonic", layers.pentatonic, "lc-penta", `${state.tonic} ${M.PENTATONIC[state.modeId]?.name || "Pentatonic"}`)}
-        <span class="solo-layer-divider" aria-hidden="true"></span>
+        ${chip("flavour", layers.flavour, "lc-flavour", "Flavour notes")}
         <span class="solo-layer-label">Triads</span>
         ${chip("shapes", layers.shapes, "lc-now", "Current + coming shape")}
         ${chip("next", layers.next, "lc-next", "Coming triad")}
         ${chip("triads", layers.triads, "lc-triad", "Other current positions")}
-        <details class="solo-more"><summary>Neck and isolate</summary>
         <span class="solo-layer-label">Neck</span>
         ${["auto", "full", "split"].map((m) => `<button data-solo-neck="${m}" class="layer-chip${state.solo.neckMode === m ? " on" : ""}" aria-pressed="${state.solo.neckMode === m}">${m === "auto" ? "Auto" : m === "full" ? "Full 24" : "Split 12+12"}</button>`).join("")}
         <button data-solo-neck-zone="${zoneNext}" class="layer-chip${zone !== "both" ? " on" : ""}" aria-pressed="${zone !== "both"}" title="Cycle the zone filter: whole neck → zone 1 → zone 2">${zoneLabel}</button>
-        <button data-solo-target-scope class="layer-chip${state.solo.allTargets ? " on" : ""}" aria-pressed="${state.solo.allTargets}" title="Ring every playable address of the target, or only the compact shape landing">All target positions</button>
-        <span class="solo-layer-divider" aria-hidden="true"></span>
+        <button data-solo-target-scope class="layer-chip${state.solo.allTargets ? " on" : ""}" aria-pressed="${state.solo.allTargets}" title="Show the target at every playable address, or only in the shape under your hand">All target positions</button>
         <span class="solo-layer-label">Isolate</span>
         <button data-solo-isolate="scales" class="layer-chip${isoState.scales ? " on" : ""}" aria-pressed="${isoState.scales}">${isoLabels.scales}</button>
         <button data-solo-isolate="triads" class="layer-chip${isoState.triads ? " on" : ""}" aria-pressed="${isoState.triads}">${isoLabels.triads}</button>
         <button data-solo-isolate="all" class="layer-chip${isoState.all ? " on" : ""}" aria-pressed="${isoState.all}">${isoLabels.all}</button>
+        </div>
         </details>
-        <span class="layer-note"><b class="sig-now">heavy red ring</b> = land now · <b class="sig-next">dashed diamond</b> = aim next · solid shape = ${escapeHtml(cur.symbol)} sounding · dashed = ${escapeHtml(next.symbol)} coming · thin red ring = flavour note · pale ring = ${escapeHtml(landingLensName(state.solo.focus))}</span>
       </div>`;
     root.querySelectorAll("[data-solo-step]").forEach((button) => {
       button.onclick = () => {
@@ -7815,9 +7913,9 @@
     root.querySelectorAll("[data-solo-isolate]").forEach((button) => button.onclick = () => {
       const mode = button.getAttribute("data-solo-isolate");
       const L = state.solo.layers;
-      if (mode === "scales") { L.scale = true; L.pentatonic = false; L.shapes = false; L.next = false; L.triads = false; }
+      if (mode === "scales") { L.scale = true; L.pentatonic = false; L.shapes = false; L.next = false; L.triads = false; L.flavour = true; }
       else if (mode === "triads") { L.scale = false; L.pentatonic = false; L.shapes = true; L.next = true; L.triads = true; }
-      else { L.scale = true; L.pentatonic = false; L.shapes = true; L.next = true; L.triads = false; }
+      else { L.scale = true; L.pentatonic = false; L.shapes = true; L.next = true; L.triads = false; L.flavour = false; }
       renderSolo();
     });
     root.querySelectorAll("[data-solo-layer]").forEach((button) => {
@@ -7835,6 +7933,8 @@
         renderSolo();
       };
     });
+    const layerBox = root.querySelector(".solo-layers");
+    if (layerBox) layerBox.addEventListener("toggle", () => { state.solo.layersOpen = layerBox.open; });
     const targetScopeButton = root.querySelector("[data-solo-target-scope]");
     if (targetScopeButton) targetScopeButton.onclick = () => {
       state.solo.allTargets = !state.solo.allTargets;
@@ -7908,6 +8008,63 @@
       <div class="shape-cards">${chords.map((chord, i) => shapeCardHtml(chord, path[i], i)).join("")}</div>`;
   }
 
+  // One legend per neck, built from the marks on screen right now, in shape
+  // words that stay true in every theme. Colour swatches name chord roles
+  // only; rings, diamonds and dashes carry timing.
+  const NECK_LEGEND = [
+    ["root", '.fb-dot:not(.road):not(.scale):not(.ghost)[data-group="root"], .fb-dot:not(.road):not(.scale):not(.ghost)[data-group="tonic"], .fb-dot[data-target-role="root"]', "Root"],
+    ["third", '.fb-dot[data-group="third"], .fb-dot[data-target-role="third"]', "3rd"],
+    ["fifth", '.fb-dot[data-group="fifth"], .fb-dot[data-target-role="fifth"]', "5th"],
+    ["seventh", '.fb-dot[data-group="seventh"], .fb-dot[data-target-role="seventh"]', "7th"],
+    ["now", ".dot-now-ring", "Thick ring: land here now"],
+    ["next", ".dot-next-ring", "Dashed diamond: aim here next"],
+    ["nextshape", ".fb-dot.next-shape", "Dashed circle: the coming chord"],
+    ["flavour", ".dot-flavour-ring", "Outer ring: flavour note of the dromos"],
+    ["lower", '.fb-dot[data-group="lower-tetra"]', "Filled dot: lower half of the dromos"],
+    ["upper", '.fb-dot[data-group="upper-tetra"]', "Hollow dot: upper half"],
+    ["other", '.fb-dot.scale, .fb-dot[data-group="pentatonic"], .fb-dot[data-target-role="other"]', "Hollow ring: other scale note"],
+    ["shape", ".fb-dot.shape", "Faint dot: the same chord elsewhere"],
+    ["moved", ".moved-arrow", "↓ a voice that moved"]
+  ];
+  let neckLegendQueued = false;
+  function renderNeckLegend() {
+    neckLegendQueued = false;
+    const host = $("neckLegend");
+    const node = svg();
+    if (!host || !node) return;
+    const shown = (sel) => [...node.querySelectorAll(sel)].some((el) => !el.closest(".neck-muted") && getComputedStyle(el).display !== "none" && getComputedStyle(el).visibility !== "hidden");
+    const items = NECK_LEGEND.filter(([, sel]) => shown(sel));
+    host.innerHTML = items.map(([id, , label]) => `<span class="legend-item lg-${id}"><i aria-hidden="true"></i>${escapeHtml(label)}</span>`).join("");
+    host.hidden = !items.length;
+  }
+  function queueNeckLegend() {
+    if (neckLegendQueued) return;
+    neckLegendQueued = true;
+    requestAnimationFrame(renderNeckLegend);
+  }
+
+  // Target dots carry the chord role of their pitch (root, 3rd, 5th, 7th) so
+  // the stylesheet can colour them like every other chord tone. A target that
+  // is not in its chord (a lean, a seam degree) reads as "other".
+  function chordRoleGroup(chord, pc) {
+    const tone = chord && chord.notes ? chord.notes.find((note) => note.pc === pc) : null;
+    const role = tone ? String(tone.role || "") : "";
+    if (!tone) return "other";
+    if (role === "R" || role === "1") return "root";
+    if (/3/.test(role)) return "third";
+    if (/5/.test(role)) return "fifth";
+    if (/7/.test(role)) return "seventh";
+    return "other";
+  }
+  function markTargetRoles(node, cur, next) {
+    if (!node) return;
+    node.querySelectorAll('.fb-dot[data-group="target"]').forEach((dot) => {
+      const pc = Number(dot.getAttribute("data-pc"));
+      const chord = dot.classList.contains("target-next") ? next : cur;
+      dot.setAttribute("data-target-role", chordRoleGroup(chord, pc));
+    });
+  }
+
   function renderSolo() {
     const { chords } = currentProgression();
     const idx = Math.min(state.progStep, chords.length - 1);
@@ -7979,13 +8136,18 @@
       overlayRange,
       largeNeck: true,
       neckMode: state.solo.neckMode,
-      flavourPcs: M.flavourPcs(state.tonic, state.modeId),
+      // Flavour rings are a layer of their own, off by default, so the eye
+      // lands on the now ring first and the next diamond second.
+      flavourPcs: layers.flavour ? M.flavourPcs(state.tonic, state.modeId) : [],
       labelMode: state.labelMode,
       lefty: state.lefty
     });
     svg().setAttribute("aria-label", `${window.Tuning.current().name} soloing map: ${state.tonic} ${M.MODES[state.modeId].name} background; play ${cur.degreeLabel} ${cur.symbol} triad ${triadSpelling(cur)}, targeting ${soloTargetLabel(curTargets)}; prepare ${next.degreeLabel} ${next.symbol} triad ${triadSpelling(next)}, targeting ${soloTargetLabel(nextTargets)}`);
     // One red ring: the landing the tracer starts from. Other "now" targets stay ink.
     if (currentLanding) svg().querySelectorAll(`.fb-dot.target-now[data-string="${currentLanding.stringIndex}"][data-fret="${currentLanding.fret}"]`).forEach((node) => node.classList.add("now-primary"));
+    // One diamond: the next landing. Other "next" positions stay quiet.
+    if (nextLanding && layers.next) svg().querySelectorAll(`.fb-dot.target-next[data-string="${nextLanding.stringIndex}"][data-fret="${nextLanding.fret}"]`).forEach((node) => node.classList.add("next-primary"));
+    markTargetRoles(svg(), cur, next);
     applyMapChoreo();
     applySoloNeckFocus();
     renderSoloLayerChips(cur, next, curTargets, nextTargets, thread);
@@ -8100,7 +8262,7 @@
       <div class="phrase-degrees">${pattern.degrees.map((degree, index) =>
         `<span${index === pattern.degrees.length - 1 ? " class=\"arrival\"" : ""}>${degree}</span>`).join("<i>→</i>")}</div>`;
     $("readout").innerHTML = `<div class="ro-head"><span class="fn-badge fn-deg">phrase</span>
-      <span class="ro-symbol" style="font-size:22px">${pattern.label}</span></div>
+      <span class="ro-symbol ro-symbol-sm">${pattern.label}</span></div>
       <div class="lab-stats"><span>frets <b>${phrase.meta.lowFret}–${phrase.meta.highFret}</b></span><span>position <b>${L.position}</b></span></div>
       <div class="ro-foot">Carry ONE cell through every chord of the loop, say the numbers, then let the loop transpose them. 1–2–3–5 is the universal starter; the final note is the landing point for the chord you hear.</div>`;
     $("posLabel").textContent = "Pos " + L.position;
@@ -8239,6 +8401,30 @@
     const counts = {};
     if (store) Object.values(store.cards).forEach((card) => { if (card.hist) counts[card.drill] = (counts[card.drill] || 0) + Object.keys(card.hist).length; });
     const trending = Object.keys(counts).sort((left, right) => counts[right] - counts[left]).slice(0, 4);
+    // The three boards show only once they have something to show; until
+    // then each is one quiet line (the heatmap stays one tap away).
+    const strengthCells = TODAY_MODES.flatMap((mode) => TODAY_KEYS.map((tonic) => ({ tonic, mode, value: store ? PE.cellStrength(store, tonic, mode, date) : 0 })));
+    const strengthKnown = strengthCells.some((cell) => cell.value > 0);
+    const heatTable = `<table class="today-heat"><thead><tr><th></th>${TODAY_KEYS.map((tonic) => `<th>${tonic}</th>`).join("")}</tr></thead><tbody>${TODAY_MODES.map((mode) => `
+            <tr><th>${escapeHtml(modeName(mode))}</th>${TODAY_KEYS.map((tonic) => {
+              const value = strengthCells.find((cell) => cell.tonic === tonic && cell.mode === mode).value;
+              return `<td><button type="button" data-heat="${tonic}|${mode}" style="--s:${value.toFixed(2)}" title="${tonic} ${escapeHtml(modeName(mode))}: ${value ? Math.round(value * 100) + "%" : "not played yet"}" class="${tonic === state.tonic && mode === state.modeId ? "here" : ""}"></button></td>`;
+            }).join("")}</tr>`).join("")}</tbody></table>
+          <p class="today-note">Brighter = more clean sets, recently. Tap a square to practise there.</p>`;
+    const boards = [];
+    const quiet = [];
+    if (strengthKnown) boards.push(`<section class="today-board"><h3>Strength by key and dromos</h3>${heatTable}</section>`);
+    else quiet.push(`<details class="page-more today-quiet-heat"><summary>Strength by key and dromos · nothing played yet</summary>${heatTable}</details>`);
+    if (trending.length) boards.push(`<section class="today-board"><h3>Clean tempo, last 14 days</h3>${trending.map((drill) => {
+            const values = PE.tempoTrend(store, drill, date, 14);
+            const live = values.filter((value) => value > 0);
+            return `<div class="today-trend"><span>${escapeHtml(title(drill))}</span>${spark(values)}<b>${live.length ? live[live.length - 1] : "·"}</b></div>`;
+          }).join("")}</section>`);
+    else quiet.push(`<p>Clean tempo, last 14 days · appears after your first clean sets.</p>`);
+    if (due.length) boards.push(`<section class="today-board"><h3>Due for review · ${due.length}</h3><ul class="today-due">${due.slice(0, 6).map((card) => `
+            <li><span>${escapeHtml(title(card.drill))}</span><small>${escapeHtml(card.tonic)} ${escapeHtml(modeName(card.mode))}${card.ceiling ? ` · best ${card.ceiling}` : ""}</small><button type="button" class="mini" data-due="${escapeHtml(PE.cardId(card.drill, card.tonic, card.mode))}">Go</button></li>`).join("")}</ul></section>`);
+    else quiet.push(`<p>Due for review · nothing due. Drills come back 1, 3, 7, 16, 35 and 80 days after a clean set.</p>`);
+    const todayBoards = `${boards.length ? `<div class="today-boards">${boards.join("")}</div>` : ""}${quiet.length ? `<div class="today-quiet">${quiet.join("")}</div>` : ""}`;
     root.innerHTML = `
       <div class="today-hero">
         <div>
@@ -8251,25 +8437,10 @@
           <i>${doneFlags[index] ? "✓" : index + 1}</i>
           <div>
             <b>${step.kind === "play" ? "A song in this dromos" : escapeHtml(title(step.drill))}</b>
-            <span>${TODAY_KIND[step.kind] || step.kind} · ${Math.round(step.minutes)} min · ${escapeHtml(step.tonic)} ${escapeHtml(modeName(step.mode))}${step.tempo ? ` · ${step.tempo} BPM` : ""}${step.fade === "memory" ? " · map hidden" : ""} · ${escapeHtml(step.why)}</span></div>
+            <span>${TODAY_KIND[step.kind] || step.kind} · ${Math.round(step.minutes)} min · ${escapeHtml(step.tonic)} ${escapeHtml(modeName(step.mode))}${step.tempo ? ` · ${step.tempo} BPM` : ""}${step.fade === "memory" ? " · map hidden" : ""}${index === nextIndex && step.why ? ` · ${escapeHtml(String(step.why).replace(/,? map hidden$/, ""))}` : ""}</span></div>
           <button type="button" class="mini" data-today-step="${index}">${doneFlags[index] ? "Again" : "Go"}</button>
         </li>`).join("")}</ol>
-      <div class="today-boards">
-        <section class="today-board"><h3>Strength by key and dromos</h3>
-          <table class="today-heat"><thead><tr><th></th>${TODAY_KEYS.map((tonic) => `<th>${tonic}</th>`).join("")}</tr></thead><tbody>${TODAY_MODES.map((mode) => `
-            <tr><th>${escapeHtml(modeName(mode))}</th>${TODAY_KEYS.map((tonic) => {
-              const value = store ? PE.cellStrength(store, tonic, mode, date) : 0;
-              return `<td><button type="button" data-heat="${tonic}|${mode}" style="--s:${value.toFixed(2)}" title="${tonic} ${escapeHtml(modeName(mode))}: ${value ? Math.round(value * 100) + "%" : "not played yet"}" class="${tonic === state.tonic && mode === state.modeId ? "here" : ""}"></button></td>`;
-            }).join("")}</tr>`).join("")}</tbody></table>
-          <p class="today-note">Brighter = more clean sets, recently. Tap a square to practise there.</p></section>
-        <section class="today-board"><h3>Clean tempo, last 14 days</h3>${trending.length ? trending.map((drill) => {
-            const values = PE.tempoTrend(store, drill, date, 14);
-            const live = values.filter((value) => value > 0);
-            return `<div class="today-trend"><span>${escapeHtml(title(drill))}</span>${spark(values)}<b>${live.length ? live[live.length - 1] : "·"}</b></div>`;
-          }).join("") : `<p class="today-note">Your clean-set tempos appear here after the first sets.</p>`}</section>
-        <section class="today-board"><h3>Due for review${due.length ? ` · ${due.length}` : ""}</h3>${due.length ? `<ul class="today-due">${due.slice(0, 6).map((card) => `
-            <li><span>${escapeHtml(title(card.drill))}</span><small>${escapeHtml(card.tonic)} ${escapeHtml(modeName(card.mode))}${card.ceiling ? ` · best ${card.ceiling}` : ""}</small><button type="button" class="mini" data-due="${escapeHtml(PE.cardId(card.drill, card.tonic, card.mode))}">Go</button></li>`).join("")}</ul>` : `<p class="today-note">Nothing due. Drills come back 1, 3, 7, 16, 35 and 80 days after a clean set.</p>`}</section>
-      </div>
+      ${todayBoards}
       <details class="today-more"><summary>Every page</summary>
       <div class="today-grid">${PRACTICE_STEPS.map((step) => {
         const guide = PG.resolve({ view: step.view });
@@ -8277,8 +8448,7 @@
         const upNext = !done && !nextMarked;
         if (upNext) nextMarked = true;
         return `<button class="today-card${done ? " done" : ""}" data-today-view="${step.view}"><i>${done ? "✓ " : ""}${escapeHtml(step.label)}</i><b>${escapeHtml(guide ? guide.purpose : step.label)}</b><p>${escapeHtml(step.detail)}</p></button>`;
-      }).join("")}</div></details>
-      <p class="today-method">The spacing (1, 3, 7, 16, 35, 80 days), the three-clean-loop set and the five-part session are the app's method, built on spacing, mixing and recall findings in motor-skill research.</p>`;
+      }).join("")}</div></details>`;
     root.querySelectorAll("[data-today-view]").forEach((button) => {
       button.onclick = () => setView(button.getAttribute("data-today-view"));
     });
@@ -8632,6 +8802,7 @@
     bankPracticeTime(p);
     keepAwake(p);
     const text = label || (p ? "⏸ Pause" : "▶ Play");
+    document.body.classList.toggle("is-playing", p);
     const b = $("btnPlay");
     b.textContent = text;
     b.classList.toggle("playing", p);
@@ -8744,6 +8915,13 @@
       transport: false, journey: false, readout: false, split: false,
       space: false, arrows: false,
       hint: "Choose a pulse map · number keys jump between practice areas"
+    },
+    // The Fretboard page draws its own neck and plays only on a tap the player
+    // switches on: no transport, and Space and the arrows stay with its controls.
+    explore: {
+      transport: false, journey: false, readout: false, split: false,
+      space: false, arrows: false,
+      hint: "Tab to the note row and press a note to add or remove it · Set root, then a note, moves the root"
     }
   };
 
@@ -8771,6 +8949,7 @@
   function applyView(v) {
     if (v === "lab") v = "solo";   // compatibility with bookmarks from the first version
     if (state.view === "video" && v !== "video" && V) V.destroy();
+    if (v !== "explore" && EX) EX.hide();
     stopPitchListening({ record: false, quiet: true });
     stopPlay();
     cancelTaximiBridge();
@@ -8809,18 +8988,20 @@
     if ($("repertoireTabs")) $("repertoireTabs").classList.toggle("hidden", nav !== "repertoire");
     if ($("learnTabs")) $("learnTabs").classList.toggle("hidden", nav !== "learn");
     syncHarmonyTabs();
-    ["panelToday", "panelCycle", "panelProg", "panelChordMap", "panelEar", "panelMelody", "panelLab", "panelPicking", "panelTriads", "panelSolo", "panelVideo", "panelStyles", "panelExamples", "panelSongs", "panelAnalyze", "panelConcepts", "panelCoach", "panelProgress"].forEach((id) => $(id).classList.add("hidden"));
-    $("stage").classList.toggle("hidden", v === "ear" || v === "melody" || v === "video" || v === "styles" || v === "examples" || v === "analyze" || v === "concepts" || v === "coach" || v === "today" || v === "progress" || v === "songs");
+    ["panelToday", "panelExplore", "panelCycle", "panelProg", "panelChordMap", "panelEar", "panelMelody", "panelLab", "panelPicking", "panelTriads", "panelSolo", "panelVideo", "panelStyles", "panelExamples", "panelSongs", "panelAnalyze", "panelConcepts", "panelCoach", "panelProgress"].forEach((id) => $(id).classList.add("hidden"));
+    $("stage").classList.toggle("hidden", v === "explore" || v === "ear" || v === "melody" || v === "video" || v === "styles" || v === "examples" || v === "analyze" || v === "concepts" || v === "coach" || v === "today" || v === "progress" || v === "songs");
     $("scaleStrip").classList.toggle("hidden", v !== "prog");
     $("progStrip").classList.toggle("hidden", v !== "prog");
     $("triadStrip").classList.toggle("hidden", v !== "triads");
-    $("changeGuide").classList.toggle("hidden", v !== "cycle" && v !== "prog");
+    $("changeGuide").classList.toggle("hidden", v !== "cycle");
+    $("neckCue").classList.toggle("hidden", v !== "cycle" && v !== "prog");
     $("cycleRoadmap").classList.toggle("hidden", v !== "cycle");
     $("pickingSetup").classList.toggle("hidden", v !== "picking");
     $("pickingScore").classList.toggle("hidden", v !== "picking");
     if (v !== "picking") { stopTakePlayback(); renderTakes(); }
     $("pickingStatus").classList.toggle("hidden", v !== "picking");
     if (v === "cycle") { $("panelCycle").classList.remove("hidden"); renderCycle(); }
+    else if (v === "explore") { $("panelExplore").classList.remove("hidden"); if (EX) EX.show(); }
     else if (v === "prog") { $("panelProg").classList.remove("hidden"); syncProgControls(); renderProg(); }
     else if (v === "chordmap") { $("panelChordMap").classList.remove("hidden"); renderChordMap(); }
     else if (v === "triads") { $("panelTriads").classList.remove("hidden"); syncTriadControls(); renderTriads(); }
@@ -8869,8 +9050,44 @@
     if (C) C.trackView(v, coachContext());
   }
 
+  // The Fretboard page reaches the app only through this host: one instrument
+  // (the top-bar select), one key (state.tonic) and the active profile's store.
+  function explorerHost() {
+    return {
+      tunings: () => window.Tuning.TUNINGS,
+      tuning: () => window.Tuning.current(),
+      setTuning: (id) => {
+        const select = $("tuningSel");
+        if (!select || select.value === id || !window.Tuning.TUNINGS.some((item) => item.id === id)) return;
+        select.value = id;
+        select.dispatchEvent(new Event("change"));
+      },
+      tonicPc: () => { const index = M.TONICS.indexOf(state.tonic); return index >= 0 ? index : null; },
+      setTonicPc: (pc) => {
+        const name = M.TONICS[((pc % 12) + 12) % 12];
+        if (name === state.tonic) return;
+        state.tonic = name; state.progStep = 0;
+        persistPreferences();
+      },
+      profileId: () => (PP ? PP.active().id : null),
+      lefty: () => state.lefty,
+      setLefty: (on) => {
+        state.lefty = !!on;
+        if ($("tglLefty")) $("tglLefty").checked = state.lefty;
+        persistPreferences();
+      },
+      load: () => (PP ? PP.active().preferences.explore : null),
+      save: (value) => { if (PP) PP.updatePreferences({ explore: value }); },
+      audio: AU
+    };
+  }
+
   // ============================= wiring ==================================
   function wire() {
+    if (EX) EX.mount(explorerHost());
+    if (typeof MutationObserver !== "undefined" && svg()) {
+      new MutationObserver(queueNeckLegend).observe(svg(), { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "data-target-role"] });
+    }
     document.querySelectorAll("[data-view]").forEach((b) =>
       b.onclick = () => setView(b.getAttribute("data-view")));
 
@@ -9451,7 +9668,8 @@
   }
 
   function rerender() {
-    if (state.view === "cycle") renderCycle();
+    if (state.view === "explore") { if (EX) EX.refresh(); }
+    else if (state.view === "cycle") renderCycle();
     else if (state.view === "prog") renderProg();
     else if (state.view === "chordmap") renderChordMap();
     else if (state.view === "solo") { renderSoloMapControls(); renderSoloSection(); }
@@ -9484,7 +9702,7 @@
       const el = $("testBadge");
       el.textContent = ok ? `✓ ${nPass}/${all.length} theory tests passing` : `✗ theory tests FAILED (${nPass}/${all.length})`;
       el.className = "test-badge " + (ok ? "ok" : "fail");
-      if (!ok) console.error("Failures:", all.filter((x) => !x.pass));
+      if (!ok) console.error("Failures: " + all.filter((x) => !x.pass).map((x) => x.name || x.label || JSON.stringify(x)).join(" | "));
     };
     step();
   }
@@ -9515,7 +9733,14 @@
     updateAudioReadyStatus(AU.audioStatus());
     $("bpm").value = state.bpm; $("bpmVal").textContent = state.bpm;
     C.mount({ context: coachContext, onAction: useCoachAction, profileId: player.id });
-    setView(player.preferences.view);
+    // A Fretboard share link (#fretboard?...) opens that page whatever the profile last showed.
+    window.addEventListener("hashchange", () => {
+      if (!/^#fretboard/.test(location.hash)) return;
+      if (state.view === "explore") applyView("explore");
+      else setView("explore");
+    });
+    if (/^#fretboard/.test(location.hash)) setView("explore");
+    else setView(player.preferences.view);
     // The first screen is drawn: show it. Until now the page showed only the rail and the top bar.
     document.documentElement.classList.remove("booting");
   });
