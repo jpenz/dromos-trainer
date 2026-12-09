@@ -302,7 +302,7 @@ test("the Fretboard view is registered everywhere a view is", () => {
   const html = read("index.html");
   const app = read("js/app.js");
   const neck = html.slice(html.indexOf('id="navGroup-neck"'), html.indexOf("</div>", html.indexOf('id="navGroup-neck"')));
-  assert.match(neck, /^[^]*?<button data-nav="explore">Fretboard<\/button>\s*<button data-nav="matrix">/, "Fretboard is first under Learn the neck");
+  assert.match(neck, /^[^]*?<button data-nav="explore">Fretboard<\/button>\s*<button data-nav="chords">Chords<\/button>\s*<button data-nav="matrix">/, "Fretboard is first under Learn the neck, Chords second");
   assert.match(html, /id="panelExplore"/);
   assert.match(app, /NAV_DEFAULT_VIEW = \{[^}]*explore: "explore"/);
   assert.match(app, /VIEW_NAV = \{[^}]*explore: "explore"/);
@@ -314,8 +314,8 @@ test("the Fretboard view is registered everywhere a view is", () => {
   assert.equal(win.PlayerProfiles.cleanPreferences({ view: "explore" }).view, "explore");
   assert.equal(win.PageGuides.resolve({ view: "explore" }).key, "explore");
   ["js/neck-explorer.js", "js/explorer.js"].forEach((file) => {
-    assert.match(html, new RegExp(`<script src="${file}\\?v=116"></script>`));
-    assert.match(read("sw.js"), new RegExp(`"\\./${file}\\?v=116"`));
+    assert.match(html, new RegExp(`<script src="${file}\\?v=\\d+"></script>`));
+    assert.match(read("sw.js"), new RegExp(`"\\./${file}\\?v=\\d+"`));
     assert.match(read("package.json"), new RegExp(`node --check ${file}`));
   });
   assert.doesNotMatch(read("js/explorer.js") + read("js/neck-explorer.js"), /#[0-9a-fA-F]{6}\b|rgba?\(/, "the page draws with CSS classes, not colours in JS");

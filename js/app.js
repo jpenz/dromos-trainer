@@ -7,7 +7,7 @@
     U = window.StudyLibrary, Q = window.MusicXmlImport, R = window.ResourceLibrary, V = window.VideoStudy, C = window.PracticeCoach, GV = window.GuitarVoicings, E = window.EarDrills,
     PP = window.PlayerProfiles, HJ = window.HarmonyJourney, SL = window.SongLibrary, CM = window.ChordMap, CP = window.ChordPath, MH = window.MelodyHarmony, PL = window.PitchLab, TK = window.SoloToolkit,
     PG = window.PageGuides, TE = window.TacticalExamples, BK = window.BouzoukiKnowledge, PK = window.PickingLab, PV = window.PickingView, PE = window.PracticeEngine, OL = window.OnsetListener, TAKES = window.TakeRecorder,
-    EX = window.Explorer;
+    EX = window.Explorer, CX = window.ChordsPage;
 
   const cycle = T.buildCycle();
   const N = cycle.length;
@@ -296,6 +296,7 @@
     stopPitchListening({ record: false, quiet: true }); stopPlay();
     // The Fretboard page saves to the outgoing player before the switch.
     if (EX) EX.hide();
+    if (CX) CX.hide();
     const profile = PP.switchTo(profileId);
     if (!profile) return;
     applyPlayerProfile(profile);
@@ -308,8 +309,8 @@
   // ====================== primary navigation model ======================
   // Primary destinations follow the player's journey: orient, hear, connect
   // melody to harmony, map/comp, then solo. Reference tools follow beneath.
-  const NAV_DEFAULT_VIEW = { today: "today", explore: "explore", hear: "ear", melody: "melody", harmony: "cycle", matrix: "chordmap", solo: "solo", picking: "picking", repertoire: "songs", learn: "styles", coach: "coach", progress: "progress" };
-  const VIEW_NAV = { today: "today", explore: "explore", ear: "hear", melody: "melody", cycle: "harmony", prog: "harmony", chordmap: "matrix", triads: "harmony", solo: "solo", picking: "picking", songs: "repertoire", analyze: "repertoire", styles: "learn", video: "learn", examples: "learn", concepts: "learn", coach: "coach", progress: "progress" };
+  const NAV_DEFAULT_VIEW = { today: "today", explore: "explore", chords: "chords", hear: "ear", melody: "melody", harmony: "cycle", matrix: "chordmap", solo: "solo", picking: "picking", repertoire: "songs", learn: "styles", coach: "coach", progress: "progress" };
+  const VIEW_NAV = { today: "today", explore: "explore", chords: "chords", ear: "hear", melody: "melody", cycle: "harmony", prog: "harmony", chordmap: "matrix", triads: "harmony", solo: "solo", picking: "picking", songs: "repertoire", analyze: "repertoire", styles: "learn", video: "learn", examples: "learn", concepts: "learn", coach: "coach", progress: "progress" };
 
   // One sentence per workspace answering "what is this FOR" — the purposes the
   // pedagogy research settled on, in the player's language.
@@ -350,6 +351,7 @@
     if (state.view === "styles") return state.styles.section === "greek" ? `Greek pulse · ${S.byId(state.styles.styleId).title}` : "Foundation · general musical skills";
     if (["video", "concepts", "progress", "today"].includes(state.view)) return instrument;
     if (state.view === "explore") return `${instrument} · ${state.tonic}`;
+    if (state.view === "chords") return instrument;
     const mode = M.MODES[state.modeId];
     return `${instrument} · ${state.tonic} ${mode ? mode.name : ""}`;
   }
@@ -357,7 +359,7 @@
 
   // ---- Shell v2 (FR-84): context bar, Coach drawer, Focus mode ----------
   const VIEW_TITLE = {
-    today: "Today", explore: "Fretboard", ear: "Ear", melody: "Melody", cycle: "Changes Gym", prog: "Song Map", triads: "Comp",
+    today: "Today", explore: "Fretboard", chords: "Chords", ear: "Ear", melody: "Melody", cycle: "Changes Gym", prog: "Song Map", triads: "Comp",
     chordmap: "Matrix", solo: "Solo", picking: "Picking", songs: "Songs", analyze: "Analyze", styles: "Greek Pulse",
     video: "Video Study", examples: "Tactical Examples", concepts: "Concepts", coach: "Practice Coach", progress: "Progress"
   };
@@ -778,6 +780,45 @@
     }).filter(Boolean);
   }
 
+  // Whole-chord grips for the course instruments (bouzouki, laouto) from the
+  // chord-shape engine: the full strum a player would hold, one per bass note
+  // per part of the neck, with the true lowest note named. Placements run
+  // from the lowest sounding note up, as FB.findGrip returns them.
+  const ENGINE_TYPE = { maj: "maj", min: "min", dim: "dim", aug: "aug", maj7: "maj7", dom7: "dom7", m7: "min7", m7b5: "m7b5", dim7: "dim7" };
+  function engineChordVoicings(chord) {
+    const CS = window.ChordShapes;
+    const typeId = ENGINE_TYPE[chord.quality];
+    if (!CS || !typeId) return [];
+    const bassWord = { R: "Root", 3: "3rd", b3: "3rd", 5: "5th", b5: "5th", "#5": "5th", b7: "7th", 7: "7th", bb7: "7th" };
+    const tuning = window.Tuning.current();
+    const all = CS.shapes(tuning, chord.rootPc, typeId);
+    const CP = window.ChordPractice;
+    // Grips a published chart prints come first, then the engine's shortlist.
+    const printed = CP ? all.filter((shape) => CP.printed(tuning.id, chord.rootPc, typeId, shape.id)) : [];
+    const rest = CS.core(all).filter((shape) => !printed.some((p) => p.id === shape.id));
+    return printed.concat(rest).map((shape) => {
+      const placements = shape.notes.slice().sort((a, b) => a.midi - b.midi).map((n) => {
+        const own = chordTone(chord, n.role);
+        return {
+          stringIndex: n.course, fret: n.fret, midi: n.midi,
+          note: Object.assign({}, own || {}, {
+            pc: n.pc, role: n.role, roleLabel: n.roleLabel, colorGroup: n.group === "other" ? "root" : n.group,
+            name: own && own.name ? own.name : spellPc(n.pc)
+          })
+        };
+      });
+      const bass = `${bassWord[shape.bass.role] || "Root"} in the bass`;
+      const tags = [bass];
+      if (printed.includes(shape)) tags.push("In print");
+      if (shape.effort === "stretch") tags.push("Stretch");
+      return {
+        // The grip as a player writes it, lowest course to highest; x is a course left out.
+        label: shape.frets.map((f) => (f == null ? "x" : String(f))).join(" "),
+        detail: tags.join(" · "), family: bass, placements, span: shape.fretSpan, lowFret: shape.lowFret, highFret: shape.highFret, gripId: shape.id
+      };
+    });
+  }
+
   function cycleChordVoicings(chord) {
     const kind = state.cycleComping.kind;
     // Six-string CAGED/barre forms are useful on guitar, but they are not a
@@ -786,7 +827,9 @@
     // guitar grip with impossible string indexes.
     if (kind === "full") {
       const isGuitar = /^guitar/.test(window.Tuning.currentId());
-      return isGuitar && GV ? GV.fullVoicings(chord) : compactFourVoicings(chord);
+      if (isGuitar && GV) return GV.fullVoicings(chord);
+      const engine = engineChordVoicings(chord);
+      return engine.length ? engine : compactFourVoicings(chord);
     }
     if (kind === "triad") {
       const triadId = TR.TRIAD_OF[chord.quality] || "maj";
@@ -814,7 +857,7 @@
     c.voicingIndex = Math.min(c.voicingIndex, Math.max(0, voicings.length - 1));
     const isGuitar = /^guitar/.test(window.Tuning.currentId());
     const kindCopy = {
-      full: isGuitar ? ["Full 6", "open + E/A-family"] : ["Course-safe 4", "playable on this tuning"],
+      full: isGuitar ? ["Full 6", "open + E/A-family"] : ["Full chord", "every course you strum"],
       triad: ["Triad 3", "nearest 3-string forms"],
       four: ["Compact 4", "root + colour + guide"]
     };
@@ -829,7 +872,7 @@
       <span class="panel-label">Voicing weight</span>
       <div class="cycle-voice-kinds">${Object.entries(kindCopy).map(([id, [label, detail]]) => `<button data-cycle-voice-kind="${id}" class="${id === c.kind ? "active" : ""}"><b>${label}</b><span>${detail}</span></button>`).join("")}</div>
       <div class="cycle-chord-steps">${entries.map((item, index) => `<button data-cycle-chord-step="${index}" class="${index === c.step ? "active" : ""}"><i>${item.chord.degreeLabel}</i><b>${item.chord.symbol}</b><span>${item.tonic}</span></button>`).join("<span class=\"pchip-arrow\">→</span>")}</div>
-      ${voicings.length ? `<div class="cycle-voicing-options">${voicings.map((item, index) => `<button data-cycle-voicing="${index}" class="${index === c.voicingIndex ? "active" : ""}"><b>${item.label}</b><span>${item.family} · frets ${item.lowFret}–${item.highFret || Math.max(...item.placements.map((placement) => placement.fret))}</span></button>`).join("")}</div>` : `<p class="cycle-voicing-help"><b>No six-string full form is defined for ${chord.symbol}.</b> Use Compact 4: it keeps the chord's defining tones without inventing an awkward barre.</p>`}
+      ${voicings.length ? `<div class="cycle-voicing-options">${voicings.map((item, index) => `<button data-cycle-voicing="${index}" class="${index === c.voicingIndex ? "active" : ""}"><b>${item.label}</b><span>${item.detail || `${item.family} · frets ${item.lowFret}–${item.highFret || Math.max(...item.placements.map((placement) => placement.fret))}`}</span></button>`).join("")}</div>` : `<p class="cycle-voicing-help"><b>No six-string full form is defined for ${chord.symbol}.</b> Use Compact 4: it keeps the chord's defining tones without inventing an awkward barre.</p>`}
       <p class="cycle-voicing-help">Hear/think: roots locate the chord, 3rds name major or minor colour, and 7ths carry dominant pull. Prefer the smallest useful move; a full shape is an option, not a requirement.</p>`;
     $("cycleWorkoutTonic").onchange = (event) => {
       stopPlay(); state.tonic = event.target.value; c.step = 0; c.voicingIndex = 0; persistPreferences(); renderCycle();
@@ -985,7 +1028,7 @@
     FB.render(svg(), { grip: { placements: voicing.placements }, nextGrip: nextVoicing ? { placements: nextVoicing.placements } : null, labelMode: state.labelMode, lefty: state.lefty, flavourPcs: M.flavourPcs(state.tonic, state.modeId) });
     svg().setAttribute("aria-label", `${window.Tuning.current().name} ${voicing.label} for ${chord.symbol} in key ${entries[c.step].tonic}`);
     const tones = voicing.placements.slice().reverse().map((placement) => `<div class="note-chip held" data-group="${placement.note.colorGroup}"><span class="chip-role">${placement.note.roleLabel}</span><span class="chip-name">${placement.note.name}</span><span class="chip-tag">fret ${placement.fret}</span></div>`).join("");
-    $("readout").innerHTML = `<div class="ro-head"><span class="fn-badge fn-deg">${chord.degreeLabel}</span><span class="ro-symbol">${chord.symbol}</span><span class="ro-key">key ${entries[c.step].tonic} · ${voicing.label}</span></div><div class="tri-tags"><span class="tri-set">${voicing.family}</span><span class="tri-fret">frets ${voicing.lowFret}–${voicing.highFret || Math.max(...voicing.placements.map((placement) => placement.fret))}</span></div><div class="ro-notes">${tones}</div><div class="ro-foot">Play the lowest note as a bass cue, then listen for the 3rd${chord.notes.some((note) => note.role === "7" || note.role === "b7") ? " and 7th" : ""}. Finish the complete route before the next key begins; its Roman numerals stay the same while every chord name moves.</div>`;
+    $("readout").innerHTML = `<div class="ro-head"><span class="fn-badge fn-deg">${chord.degreeLabel}</span><span class="ro-symbol">${chord.symbol}</span><span class="ro-key">key ${entries[c.step].tonic} · ${voicing.label}</span></div><div class="tri-tags">${voicing.detail ? voicing.detail.split(" · ").map((tag) => `<span class="tri-set">${tag}</span>`).join("") : `<span class="tri-set">${voicing.family}</span><span class="tri-fret">frets ${voicing.lowFret}–${voicing.highFret || Math.max(...voicing.placements.map((placement) => placement.fret))}</span>`}</div><div class="ro-notes">${tones}</div><div class="ro-foot">Play the lowest note as a bass cue, then listen for the 3rd${chord.notes.some((note) => note.role === "7" || note.role === "b7") ? " and 7th" : ""}. Finish the complete route before the next key begins; its Roman numerals stay the same while every chord name moves.</div>`;
     renderChangeGuide(journey, voicing, nextVoicing);
     renderProgressionWorkoutRoadmap(entries, c.step);
   }
@@ -8922,6 +8965,13 @@
       transport: false, journey: false, readout: false, split: false,
       space: false, arrows: false,
       hint: "Tab to the note row and press a note to add or remove it · Set root, then a note, moves the root"
+    },
+    // The Chords page plays only when asked (Strum, Arpeggiate, a tapped box):
+    // no transport; its own keys step the grips and strum.
+    chords: {
+      transport: false, journey: false, readout: false, split: false,
+      space: false, arrows: false,
+      hint: "← → step through the grips up the neck · ↑ ↓ change the bass note · Enter or Space strums"
     }
   };
 
@@ -8950,6 +9000,7 @@
     if (v === "lab") v = "solo";   // compatibility with bookmarks from the first version
     if (state.view === "video" && v !== "video" && V) V.destroy();
     if (v !== "explore" && EX) EX.hide();
+    if (v !== "chords" && CX) CX.hide();
     stopPitchListening({ record: false, quiet: true });
     stopPlay();
     cancelTaximiBridge();
@@ -8988,8 +9039,8 @@
     if ($("repertoireTabs")) $("repertoireTabs").classList.toggle("hidden", nav !== "repertoire");
     if ($("learnTabs")) $("learnTabs").classList.toggle("hidden", nav !== "learn");
     syncHarmonyTabs();
-    ["panelToday", "panelExplore", "panelCycle", "panelProg", "panelChordMap", "panelEar", "panelMelody", "panelLab", "panelPicking", "panelTriads", "panelSolo", "panelVideo", "panelStyles", "panelExamples", "panelSongs", "panelAnalyze", "panelConcepts", "panelCoach", "panelProgress"].forEach((id) => $(id).classList.add("hidden"));
-    $("stage").classList.toggle("hidden", v === "explore" || v === "ear" || v === "melody" || v === "video" || v === "styles" || v === "examples" || v === "analyze" || v === "concepts" || v === "coach" || v === "today" || v === "progress" || v === "songs");
+    ["panelToday", "panelExplore", "panelChords", "panelCycle", "panelProg", "panelChordMap", "panelEar", "panelMelody", "panelLab", "panelPicking", "panelTriads", "panelSolo", "panelVideo", "panelStyles", "panelExamples", "panelSongs", "panelAnalyze", "panelConcepts", "panelCoach", "panelProgress"].forEach((id) => $(id).classList.add("hidden"));
+    $("stage").classList.toggle("hidden", v === "explore" || v === "chords" || v === "ear" || v === "melody" || v === "video" || v === "styles" || v === "examples" || v === "analyze" || v === "concepts" || v === "coach" || v === "today" || v === "progress" || v === "songs");
     $("scaleStrip").classList.toggle("hidden", v !== "prog");
     $("progStrip").classList.toggle("hidden", v !== "prog");
     $("triadStrip").classList.toggle("hidden", v !== "triads");
@@ -9002,6 +9053,7 @@
     $("pickingStatus").classList.toggle("hidden", v !== "picking");
     if (v === "cycle") { $("panelCycle").classList.remove("hidden"); renderCycle(); }
     else if (v === "explore") { $("panelExplore").classList.remove("hidden"); if (EX) EX.show(); }
+    else if (v === "chords") { $("panelChords").classList.remove("hidden"); if (CX) CX.show(); }
     else if (v === "prog") { $("panelProg").classList.remove("hidden"); syncProgControls(); renderProg(); }
     else if (v === "chordmap") { $("panelChordMap").classList.remove("hidden"); renderChordMap(); }
     else if (v === "triads") { $("panelTriads").classList.remove("hidden"); syncTriadControls(); renderTriads(); }
@@ -9078,13 +9130,48 @@
       },
       load: () => (PP ? PP.active().preferences.explore : null),
       save: (value) => { if (PP) PP.updatePreferences({ explore: value }); },
-      audio: AU
+      audio: AU,
+      // The Shapes action on a chord card opens the Chords page on that chord.
+      chordTypeFor: (quality) => (window.ChordsModel ? window.ChordsModel.typeForQuality(quality) : null),
+      openChords: (spec) => { if (CX) { CX.open(spec); setView("chords"); } }
+    };
+  }
+
+  // The Chords page reaches the app only through this host: the instrument,
+  // handedness, the profile's store, the audio engine, and the Fretboard
+  // page's current scale (for "Chords in D Rast").
+  function chordsHost() {
+    const base = explorerHost();
+    return {
+      tunings: base.tunings,
+      tuning: base.tuning,
+      setTuning: base.setTuning,
+      profileId: base.profileId,
+      lefty: base.lefty,
+      setLefty: base.setLefty,
+      load: () => (PP ? PP.active().preferences.chords : null),
+      save: (value) => { if (PP) PP.updatePreferences({ chords: value }); },
+      audio: AU,
+      scale: () => {
+        const XM = window.ExplorerModel;
+        if (!XM || !PP) return null;
+        const board = XM.cleanPrefs(PP.active().preferences.explore);
+        const tonic = base.tonicPc();
+        // The Fretboard page follows the app's key; so does its scale here.
+        if (Number.isInteger(tonic) && board.offsets.length) board.root = tonic;
+        const described = XM.describe(board);
+        if (described.empty) return null;
+        const entry = described.entry && !described.entry.mine ? described.entry : null;
+        return { rootPc: board.root, acc: board.acc, offsets: board.offsets.slice(), name: described.name, base: entry ? entry.id : "" };
+      },
+      openFretboard: () => setView("explore")
     };
   }
 
   // ============================= wiring ==================================
   function wire() {
     if (EX) EX.mount(explorerHost());
+    if (CX) CX.mount(chordsHost());
     if (typeof MutationObserver !== "undefined" && svg()) {
       new MutationObserver(queueNeckLegend).observe(svg(), { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "data-target-role"] });
     }
@@ -9669,6 +9756,7 @@
 
   function rerender() {
     if (state.view === "explore") { if (EX) EX.refresh(); }
+    else if (state.view === "chords") { if (CX) CX.refresh(); }
     else if (state.view === "cycle") renderCycle();
     else if (state.view === "prog") renderProg();
     else if (state.view === "chordmap") renderChordMap();
@@ -9734,12 +9822,15 @@
     $("bpm").value = state.bpm; $("bpmVal").textContent = state.bpm;
     C.mount({ context: coachContext, onAction: useCoachAction, profileId: player.id });
     // A Fretboard share link (#fretboard?...) opens that page whatever the profile last showed.
+    // A Chords share link (#chords?...) opens the Chords page the same way.
     window.addEventListener("hashchange", () => {
-      if (!/^#fretboard/.test(location.hash)) return;
-      if (state.view === "explore") applyView("explore");
-      else setView("explore");
+      const target = /^#fretboard/.test(location.hash) ? "explore" : /^#chords/.test(location.hash) ? "chords" : null;
+      if (!target) return;
+      if (state.view === target) applyView(target);
+      else setView(target);
     });
     if (/^#fretboard/.test(location.hash)) setView("explore");
+    else if (/^#chords/.test(location.hash)) setView("chords");
     else setView(player.preferences.view);
     // The first screen is drawn: show it. Until now the page showed only the rail and the top bar.
     document.documentElement.classList.remove("booting");

@@ -6,7 +6,9 @@
  * Every module that touches the neck must read string count and open pitches
  * from here — never from a literal 6. A bouzouki has four courses.
  *
- * Schema: { id, name, sub, open, names, frets, octaves? }. `open` lists the
+ * Schema: { id, name, sub, open, names, frets, scale, octaves? }. `scale` is
+ * the vibrating string length in millimetres (nut to bridge); chord reach is
+ * measured on it (js/chord-shapes.js). `open` lists the
  * strings (or the thick string of each course) in physical order, MIDI.
  * `octaves` is optional: the thin octave partner of each course, or null.
  * `open` need not rise in pitch (the laouto is re-entrant), so never treat
@@ -23,7 +25,8 @@
       // low -> high, MIDI
       open: [40, 45, 50, 55, 59, 64],
       names: ["E", "A", "D", "G", "B", "E"],
-      frets: 24
+      frets: 24,
+      scale: 650
     },
     {
       id: "bouzouki4",
@@ -32,7 +35,8 @@
       // C3 F3 A3 D4 — the guitar's top four strings, each down a whole step
       open: [48, 53, 57, 62],
       names: ["C", "F", "A", "D"],
-      frets: 24
+      frets: 24,
+      scale: 670
     },
     {
       id: "laouto4",            // id kept so saved profiles keep working
@@ -49,7 +53,9 @@
       names: ["C", "G", "D", "A"],
       // Thin partner of each course: C4 G3 D4 an octave up; A is a unison pair.
       octaves: [60, 55, 62, null],
-      frets: 20
+      frets: 20,
+      // 71 cm on current steriano instruments (maker listings; research Q1).
+      scale: 710
     },
     {
       id: "bouzouki3",
@@ -57,7 +63,8 @@
       sub: "D A D: the older 3-course tuning",
       open: [50, 57, 62],
       names: ["D", "A", "D"],
-      frets: 24
+      frets: 24,
+      scale: 670
     },
     {
       id: "guitarDropD",
@@ -65,7 +72,8 @@
       sub: "D A D G B E",
       open: [38, 45, 50, 55, 59, 64],
       names: ["D", "A", "D", "G", "B", "E"],
-      frets: 24
+      frets: 24,
+      scale: 650
     }
   ];
 

@@ -331,8 +331,12 @@ test("Harmony progression workout transposes verified modal routes", () => {
   assert.match(app, /Same Greek\/modal route, transposed by fourths/);
   assert.match(app, /journey\.label = "Progression workout"/,
     "the Now card must not mislabel a modal workout as Song Map");
-  assert.match(app, /Course-safe 4/,
+  // Non-guitar instruments never receive six-string guitar grips: their full
+  // chords come from the chord-shape engine, which works on the tuning itself.
+  assert.match(app, /if \(isGuitar && GV\) return GV\.fullVoicings\(chord\);\s*const engine = engineChordVoicings\(chord\);\s*return engine\.length \? engine : compactFourVoicings\(chord\);/,
     "non-guitar instruments must not receive six-string guitar grips");
+  assert.match(app, /const all = CS\.shapes\(tuning, chord\.rootPc, typeId\);/);
+  assert.match(app, /printed\.concat\(rest\)/, "grips a published chart prints lead the list");
 });
 
 test("focus colours retain labels, shape cues, and readable secondary text", () => {
