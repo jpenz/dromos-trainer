@@ -21,6 +21,7 @@
     sarakatsianos: { url: "https://olympias.lib.uoi.gr/jspui/bitstream/teiep/512/1/lpm_000146.pdf", type: "academic thesis" },
     ordoulidis: { url: "https://etheses.whiterose.ac.uk/id/eprint/3230/1/Ordoulidis_Final.Thesis.pdf", type: "academic thesis" },
     papageorgiou: { url: "https://pergamos.lib.uoa.gr/uoa/dl/frontend/file/lib/default/data/2921734/theFile", type: "academic thesis" },
+    chianis: { url: "https://folkways-media.si.edu/docs/folkways/artwork/FW34024.pdf", type: "record liner notes" },
     katsanevaki: { url: "https://amsacta.unibo.it/id/eprint/3203/1/Microsoft_Word_-_Katsanevaki_MOISA%2CBologna__2_.pdf", type: "academic paper" },
     mwKurd: { url: "https://www.maqamworld.com/en/maqam/kurd.php", type: "teacher reference" },
     mwSuznak: { url: "https://www.maqamworld.com/en/maqam/suznak.php", type: "teacher reference" },
@@ -56,14 +57,19 @@
 
   const RAW = [
     // ---- Greek dromoi -------------------------------------------------------
-    S("matzore", "Matzore", "Ματζόρε", "dromos", [0, 2, 4, 5, 7, 9, 11], {
-      note: "Western major. Ordoulidis keeps it apart from Rast, whose 7th drops on the way down.",
-      src: ["bouzoukispot", "ordoulidis"]
+    S("matzore", "Matzore (Tsargiah)", "Ματζόρε (Τσαργκιάχ)", "dromos", [0, 2, 4, 5, 7, 9, 11], {
+      note: "Western major. The laouto teacher Christos Zotos calls it Tsargiah. Ordoulidis keeps it apart from Rast, whose 7th drops on the way down.",
+      src: ["bouzoukispot", "ordoulidis", "sarakatsianos"]
     }),
     S("rast", "Rast", "Ραστ", "dromos", [0, 2, 4, 5, 7, 9, 11], {
       descending: [0, 2, 4, 5, 7, 9, 10],
       note: "The 7th drops a semitone on the way down. Played without frets, the 3rd and 7th sit a little lower.",
       src: ["bouzoukispot", "ordoulidis", "goumas"]
+    }),
+    S("ousak_zotos", "Ousak (Zotos)", "Ουσάκ", "dromos", [0, 2, 3, 5, 7, 9, 10], {
+      descending: [0, 1, 3, 5, 7, 8, 10],
+      note: "As Christos Zotos teaches it on the laouto: it rises with a natural 2nd and a raised 6th and comes down through the notes of the other Ousak entry.",
+      src: ["sarakatsianos"]
     }),
     S("ousak", "Ousak", "Ουσάκ", "dromos", [0, 1, 3, 5, 7, 8, 10], {
       note: "The 2nd moves between ♭2 and 2 and the 6th is unstable. Frets give one fixed version.",
@@ -144,22 +150,36 @@
     }),
     S("neveser", "Neveser", "Νεβεσέρ", "dromos", [0, 2, 3, 6, 7, 8, 11], {
       disputed: true,
-      note: "Same notes as Niavent according to Ordoulidis. Goumas lists it separately.",
-      src: ["ordoulidis", "goumas"]
+      note: "Christos Zotos teaches Neveser with these notes, the same going up and coming down. Both theses on his teaching print them. Ordoulidis gives the same notes to Niavent. Goumas lists it separately.",
+      src: ["sarakatsianos", "ordoulidis", "goumas"]
     }),
     S("karsigar", "Karsigar (Kartsigar)", "Καρσιγάρ", "dromos", [0, 2, 3, 5, 6, 9, 10], {
-      note: "From one source group only. In makam practice the 2nd is lowered.",
-      src: ["bouzoukispot", "mixingaband"]
+      descending: [0, 1, 3, 5, 6, 9, 10],
+      note: "Zotos writes the name Katsigiar and lowers the 2nd on the way down. In makam practice the 2nd is lowered.",
+      src: ["bouzoukispot", "mixingaband", "sarakatsianos"]
+    }),
+    S("moustaar", "Moustaar", "Μουστάρ", "dromos", [0, 3, 4, 6, 7, 9, 11], {
+      descending: [0, 3, 4, 6, 7, 9, 10],
+      note: "From the laouto teaching of Christos Zotos. The 7th drops a semitone on the way down. Mystakidis does not teach it.",
+      src: ["sarakatsianos"]
+    }),
+    S("evic", "Evic", "Έβιτς", "dromos", [0, 1, 4, 6, 7, 8, 11], {
+      note: "From the laouto teaching of Christos Zotos: Hijazkar with a raised 4th. He calls the name Piraiotikos wrong for it. It turns up mostly inside Hijaz and Hijazkar taximia.",
+      src: ["sarakatsianos"]
     }),
 
     // ---- Epirus -------------------------------------------------------------
-    S("epirus_penta_major", "Epirotic pentatonic (major type)", "Πεντατονική ματζόρε (ηπειρώτικη)", "epirus", [0, 2, 5, 7, 9], {
-      note: "Degrees 1 2 4 5 6, not the Western major pentatonic. A neutral 3rd passes in the slide from 4 down to 2, and ♭7 turns up as a foreign note.",
-      src: ["papageorgiou", "katsanevaki"]
+    S("miroloi", "Miroloi (Epirus lament)", "Μοιρολόι", "epirus", [0, 2, 5, 7, 9], {
+      note: "Degrees 1 2 4 5 6, with no 3rd. Free metre over a held tonic, and the melody leans on the 2nd. Players slide in notes of the minor type, and the band then goes into a pogonisio on the same tonic. One source writes the common Epirus major type as 1 2 3 5 6.",
+      src: ["papageorgiou", "chianis", "sarakatsianos"]
     }),
-    S("epirus_penta_minor", "Epirotic pentatonic (minor type)", "Πεντατονική μινόρε (ηπειρώτικη)", "epirus", [0, 3, 5, 7, 10], {
-      note: "Same five notes as the major type, centred on another note. Players mix the two.",
-      src: ["papageorgiou", "katsanevaki"]
+    S("epirus_penta_major", "Pogonisio major pentatonic", "Πωγωνίσιο ματζόρε (πεντατονική)", "epirus", [0, 2, 5, 7, 9], {
+      note: "Degrees 1 2 4 5 6, not the Western major pentatonic. The same notes as the miroloi, in dance tunes. A neutral 3rd passes in the slide from 4 down to 2, and ♭7 turns up as a foreign note.",
+      src: ["papageorgiou", "sarakatsianos", "katsanevaki"]
+    }),
+    S("epirus_penta_minor", "Pogonisio minor pentatonic", "Πωγωνίσιο μινόρε (πεντατονική)", "epirus", [0, 3, 5, 7, 10], {
+      note: "Degrees 1 ♭3 4 5 ♭7. The same five notes as the major type, centred on another note. Players mix the two.",
+      src: ["papageorgiou", "sarakatsianos", "katsanevaki"]
     }),
     S("epirus_penta_minor_sharp4", "Epirotic minor pentatonic, raised 4th", "Πεντατονική μινόρε με οξυμένη 4η", "epirus", [0, 3, 6, 7, 10], {
       note: "From a single recording (Chalilis, Parakalamos). The raised 4th is played less than a semitone below the 5th.",
@@ -189,7 +209,7 @@
       src: ["wikiPenta"]
     }),
     S("minor_pentatonic", "Minor pentatonic", "Πεντατονική μινόρε", "western", [0, 3, 5, 7, 10], {
-      note: "Same notes as the Epirotic minor type.",
+      note: "Degrees 1 ♭3 4 5 ♭7. The same notes as the Pogonisio minor pentatonic of Epirus.",
       src: ["wikiPenta"]
     }),
     S("blues", "Blues", "Μπλουζ", "western", [0, 3, 5, 6, 7, 10], { src: ["wikiBlues"] }),

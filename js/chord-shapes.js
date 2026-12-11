@@ -51,6 +51,8 @@
   const TYPES = Object.freeze([
     T("maj",  "major",              "",      [0, 4, 7],     ["R", "3", "5"], [], "triad"),
     T("min",  "minor",              "m",     [0, 3, 7],     ["R", "b3", "5"], [], "triad"),
+    // The root alone: one note, or the same note on several courses.
+    T("root", "root only",          "",      [0],           ["R"], [], "triad"),
     T("five", "open fifth",         "5",     [0, 7],        ["R", "5"], [], "triad"),
     T("sus4", "suspended 4th",      "sus4",  [0, 5, 7],     ["R", "4", "5"], [], "triad"),
     T("sus2", "suspended 2nd",      "sus2",  [0, 2, 7],     ["R", "2", "5"], [], "triad"),
@@ -250,7 +252,7 @@
       notes,
       bass: { course: bass.course, fret: bass.fret, midi: bass.midi, pc: bass.pc, role: bass.role, roleLabel: bass.roleLabel },
       inversion,
-      inversionName: t.roles.length === 2
+      inversionName: t.roles.length === 1 ? "Root only" : t.roles.length === 2
         ? (inversion === 0 ? "Root in the bass" : "5th in the bass")
         : (INVERSION_NAME[inversion] || "Root position"),
       rootCourse, movable: opens === 0,

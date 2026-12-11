@@ -59,7 +59,7 @@ test("every catalogue entry is well formed and ids are unique", () => {
   }
   assert.equal(L.get("nope"), null);
   assert.deepEqual(L.byFamily("epirus").map((s) => s.id),
-    ["epirus_penta_major", "epirus_penta_minor", "epirus_penta_minor_sharp4"]);
+    ["miroloi", "epirus_penta_major", "epirus_penta_minor", "epirus_penta_minor_sharp4"]);
   // The research JSON plus the app's natural and harmonic minor.
   for (const id of ["rast", "ousak", "hijaz", "hijazkar", "piraeotikos", "tabahaniotikos", "sabah", "nikriz",
     "neveser", "karsigar", "matzore", "ionian", "dorian", "phrygian", "lydian", "mixolydian", "aeolian", "locrian",

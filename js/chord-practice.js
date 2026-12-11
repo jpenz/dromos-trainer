@@ -46,10 +46,14 @@
     })
   });
 
+  // Who a set of chords is reported from. The last two are not teachers:
+  // they are practices a named study describes.
   const TEACHERS = Object.freeze({
     zotos: "Christos Zotos",
     mystakidis: "Dimitris Mystakidis",
-    grigoriadis: "Dimitris Grigoriadis"
+    grigoriadis: "Dimitris Grigoriadis",
+    ison: "Older players",
+    parakalamos: "Parakalamos players today"
   });
 
   const c = (semis, type, alt) => Object.freeze(alt ? { semis, type, alt } : { semis, type });
@@ -103,7 +107,7 @@
     // rises A B C D E F sharp G and comes down through this scale (Sar. 44-48).
     ousak: [
       set("zotos", "sarakatsianos2011", [c(0, "min"), c(5, "min"), c(10, "min")], [c(10, "min"), c(0, "min")],
-        "Zotos calls this scale Kiourdi. His Ousak rises with a natural 2nd and a raised 6th, where he plays a major chord on the 4th, and comes down through these notes."),
+        "Zotos calls this scale Kiourdi and says no tunes belong to it. His own Ousak rises with a natural 2nd and a raised 6th: see Ousak (Zotos)."),
       set("mystakidis", "skotis2008", [c(0, "min"), c(5, "min"), c(10, "min")], null, "")
     ],
     // A B C D E flat F sharp G. Zotos "Katsigiar" (Sar. 51-54: Am, Cm, D, G,
@@ -128,9 +132,15 @@
       set("zotos", "sarakatsianos2011", [c(0, "min"), c(5, "min"), c(7, "maj", "dom7")], [c(7, "maj"), c(0, "min")], "Zotos calls this scale Niavent."),
       set("mystakidis", "skotis2008", [c(0, "min"), c(5, "min"), c(7, "maj")], null, "Mystakidis calls this scale the harmonic minor.")
     ],
-    // D E F G sharp A B flat C sharp. Mystakidis "Niavent" (Machairiotis 53:
-    // G sharp dim, A). Skotis 38 prints two chord names that do not fit.
+    // A B C D sharp E F G sharp. Zotos "Neveser": both theses print these notes
+    // (Sar. 61 and 109 from A; Skotis 44 from C). Sar. 63: main chords I and V
+    // only (Am, E), cadence V to Im. Skotis 44 reports Cm, Fm, G, a minor chord
+    // on the natural 4th, which its own printed scale does not have.
+    // Mystakidis calls the same notes "Niavent" (Machairiotis 53: G sharp dim,
+    // A); Skotis 38 prints two chord names for him that do not fit.
     niavent_neveser: [
+      set("zotos", "sarakatsianos2011", [c(0, "min"), c(7, "maj")], [c(7, "maj"), c(0, "min")],
+        "Zotos calls this scale Neveser. Two main chords only, on the 1st and the 5th. A second thesis reports him adding a minor chord on the natural 4th, a note the scale does not have."),
       set("mystakidis", "machairiotis2015", [c(0, "min"), c(6, "dim", "dim7"), c(7, "maj")], null,
         "Mystakidis calls this scale Niavent. The source's word for the diminished chord can also mean the four-note one.")
     ],
@@ -140,6 +150,50 @@
       set("zotos", "sarakatsianos2011", [c(0, "min"), c(3, "maj"), c(10, "min")], [c(10, "min"), c(0, "min")],
         "Coming down he plays the chord on the 4th as a diminished triad."),
       set("mystakidis", "skotis2008", [c(0, "min"), c(3, "maj"), c(10, "maj")], null, "")
+    ],
+    // Zotos "Tsargiah", also plain major (Sar. 21-23: C, F, G7; V7 to I).
+    // Skotis 37 "Matzore": Mystakidis C F G, Zotos C F G7.
+    matzore: [
+      set("zotos", "sarakatsianos2011", [c(0, "maj"), c(5, "maj"), c(7, "dom7")], [c(7, "dom7"), c(0, "maj")],
+        "Zotos calls this scale Tsargiah. The 7th on the chord of the 5th is what tells it from Rast."),
+      set("mystakidis", "skotis2008", [c(0, "maj"), c(5, "maj"), c(7, "maj")], null, "")
+    ],
+    // Natural minor from A. Skotis 37: Mystakidis Am C Dm G; Zotos Am C D G or Gm.
+    natural_minor: [
+      set("zotos", "skotis2008", [c(0, "min"), c(3, "maj"), c(5, "maj"), c(10, "maj", "min")], null,
+        "His chord on the 4th is major, as in his Ousak."),
+      set("mystakidis", "skotis2008", [c(0, "min"), c(3, "maj"), c(5, "min"), c(10, "maj")], null, "")
+    ],
+    // Zotos's Ousak, from A: up A B C D E F sharp G, down A G F E D C B flat
+    // (Sar. 44-48). Main I III IV VII = Am, C, D rising or Dm falling, Gm;
+    // VII major only when the melody rests on it. Cadence VIIm to Im.
+    // Skotis 40 from D: Dm, G, C or Cm.
+    ousak_zotos: [
+      set("zotos", "sarakatsianos2011", [c(0, "min"), c(3, "maj"), c(5, "maj", "min"), c(10, "min", "maj")], [c(10, "min"), c(0, "min")],
+        "The chord on the 4th is major going up and minor coming down. The chord on the 7th is minor; it turns major only when the melody rests on the 7th.")
+    ],
+    // Moustaar from C: up C D sharp E F sharp G A B, down with B flat
+    // (Sar. 32-35). Main I and V; cadence V to I. Skotis 43 reports C F G.
+    moustaar: [
+      set("zotos", "sarakatsianos2011", [c(0, "maj"), c(7, "maj")], [c(7, "maj"), c(0, "maj")],
+        "Two main chords. When the melody rests on the 2nd or the 4th he plays a four-note diminished chord built on the tonic.")
+    ],
+    // Evic from C: C D flat E F sharp G A flat B (Sar. 41-44). The chords of
+    // Hijazkar, with F natural kept in every chord: C, D flat, Fm, B dim7;
+    // cadence B dim7 to D flat to C. Skotis 43 reports C, D, Fm, G.
+    evic: [
+      set("zotos", "sarakatsianos2011", [c(0, "maj"), c(1, "maj"), c(5, "min"), c(11, "dim7")], [c(11, "dim7"), c(1, "maj"), c(0, "maj")],
+        "The same chords as Hijazkar. He keeps the natural 4th in every chord, although the scale raises it.")
+    ],
+    // The miroloi, C D F G A. Papageorgiou 2020: laouto and violin hold Do
+    // while the klarino dwells on Re; today the Sib-Re figure is harmonised
+    // with Sib major. Chianis: free metre over a drone on the tonal centre.
+    // None of the laouto theses mentions the miroloi.
+    miroloi: [
+      set("ison", "papageorgiou2020", [c(0, "root")], null,
+        "The laouto holds the tonic and nothing else while the klarino leans on the 2nd."),
+      set("parakalamos", "papageorgiou2020", [c(0, "root"), c(10, "maj")], null,
+        "The tonic stays. A major chord a tone below it goes under the melody's turn from the flat 7th to the 2nd.")
     ],
     // Pogonisio major, C D F G A. Sar. 69-70 (C, F, G; G to C).
     epirus_penta_major: [
@@ -166,7 +220,8 @@
     houzam_forum: "segiah_flat6", segiah_list: "segiah_flat6",         // 0 3 4 5 7 8 11
     kiourdi_makam: "ousak",                                            // 0 1 3 5 7 8 10
     niavent_minor: "harmonic_minor",                                   // 0 2 3 5 7 8 11
-    neveser: "niavent_neveser"                                         // 0 2 3 6 7 8 11
+    neveser: "niavent_neveser",                                        // 0 2 3 6 7 8 11
+    minor_pentatonic: "epirus_penta_minor"                             // 0 3 5 7 10
   });
   // The notes each set was printed for, as semitones above the tonic. A test
   // holds every scale id that points at a set to exactly these notes.
@@ -175,7 +230,81 @@
     hijaz: "0,1,4,5,7,8,10", hijazkar: "0,1,4,5,7,8,11", ousak: "0,1,3,5,7,8,10",
     karsigar: "0,2,3,5,6,9,10", nikriz: "0,2,3,6,7,9,10", harmonic_minor: "0,2,3,5,7,8,11",
     niavent_neveser: "0,2,3,6,7,8,11", sabah: "0,2,3,4,7,8,10",
-    epirus_penta_major: "0,2,5,7,9", epirus_penta_minor: "0,3,5,7,10"
+    epirus_penta_major: "0,2,5,7,9", epirus_penta_minor: "0,3,5,7,10",
+    matzore: "0,2,4,5,7,9,11", natural_minor: "0,2,3,5,7,8,10", ousak_zotos: "0,2,3,5,7,9,10",
+    moustaar: "0,3,4,6,7,9,11", evic: "0,1,4,6,7,8,11", miroloi: "0,2,5,7,9"
+  });
+
+  // Zotos's printed chord row: the chord he writes over every degree of the
+  // dromos (Sarakatsianos 2011, read from the notation images; page numbers
+  // are PDF pages). Semitones above the tonic, rising form. A degree is left
+  // out where the printed chord is none of the grip engine's types, or where
+  // the printed name and the printed notes disagree and neither can be
+  // preferred. Keys are set keys, as in SETS.
+  const r = (chords) => Object.freeze({ teacher: "zotos", source: "sarakatsianos2011", chords: Object.freeze(chords) });
+  const ROWS = Object.freeze({
+    matzore: r([c(0, "maj"), c(2, "min"), c(4, "min"), c(5, "maj"), c(7, "dom7"), c(9, "min"), c(11, "dim")]),        // Sar. 22
+    rast: r([c(0, "maj"), c(2, "min"), c(4, "min"), c(5, "maj"), c(7, "maj"), c(9, "min"), c(11, "dim")]),            // Sar. 24
+    segiah_natural6: r([c(0, "maj"), c(4, "min"), c(5, "maj"), c(7, "maj"), c(9, "min")]),                            // Sar. 27
+    segiah_flat6: r([c(0, "maj"), c(4, "min"), c(5, "min"), c(7, "aug")]),                                            // Sar. 30
+    moustaar: r([c(0, "maj"), c(3, "dim7"), c(4, "min"), c(6, "dim7"), c(7, "maj"), c(9, "min")]),                    // Sar. 34
+    hijaz: r([c(0, "maj"), c(1, "dim7"), c(4, "dim"), c(5, "min"), c(7, "dim"), c(8, "aug"), c(10, "min")]),          // Sar. 37
+    hijazkar: r([c(0, "maj"), c(1, "maj"), c(4, "min"), c(5, "min"), c(8, "aug"), c(11, "dim7")]),                    // Sar. 39
+    evic: r([c(0, "maj"), c(1, "maj"), c(4, "min"), c(8, "aug"), c(11, "dim7")]),                                     // Sar. 43
+    ousak_zotos: r([c(0, "min"), c(2, "min"), c(3, "maj"), c(5, "maj"), c(7, "min"), c(9, "dim7"), c(10, "maj")]),    // Sar. 47
+    ousak: r([c(0, "min"), c(1, "maj"), c(3, "maj"), c(5, "min"), c(7, "dim"), c(8, "maj"), c(10, "min")]),           // Sar. 50 (Kiourdi)
+    karsigar: r([c(0, "min"), c(2, "min"), c(3, "min"), c(5, "maj"), c(6, "aug"), c(9, "dim7"), c(10, "maj")]),       // Sar. 53
+    nikriz: r([c(0, "min"), c(2, "maj"), c(3, "dim7"), c(6, "dim7"), c(7, "maj"), c(9, "dim7")]),                     // Sar. 57
+    harmonic_minor: r([c(0, "min"), c(2, "dim7"), c(3, "aug"), c(5, "min"), c(7, "maj"), c(8, "dim7"), c(11, "dim7")]), // Sar. 60
+    niavent_neveser: r([c(0, "min"), c(3, "aug"), c(7, "maj"), c(8, "dim7")]),                                        // Sar. 63
+    sabah: r([c(0, "min"), c(3, "maj"), c(4, "dim"), c(7, "min"), c(8, "min")]),                                      // Sar. 66
+    epirus_penta_major: r([c(0, "maj"), c(2, "min"), c(5, "maj"), c(7, "maj"), c(9, "min")]),                         // Sar. 69
+    epirus_penta_minor: r([c(0, "min7"), c(3, "maj"), c(5, "min"), c(7, "min"), c(10, "maj")])                        // Sar. 71
+  });
+
+  // Tunes Zotos names for each dromos (Sarakatsianos 2011, the same pages).
+  const TUNES = Object.freeze({
+    rast: ["Τα αστέρια βασιλεύουνε", "Κλαίνε θρηνούνε τα βουνά", "Μαργιόλικο", "Ω πω πω Μαρία", "Ωραία που 'ναι η νύφη μας"],
+    segiah_natural6: ["Πρεβεζιάνικο", "Αγκινάρα με τα αγκάθια", "Καρβασαράς", "Κακιά γειτόνισσα"],
+    moustaar: ["Μαντζουράνα", "Ήλιος", "Τζουμέρκα μου περήφανα", "Μάτια σαν και τα δικά σου"],
+    hijaz: ["Δροσούλα", "Παπάκι", "Αυτά τα μάτια τα γλυκά", "Σαράντα πέντε Κυριακές", "Πουλάκι ξένο", "Γιούργια"],
+    hijazkar: ["Το πονεμένο στήθος μου", "Γλυκά λαλούνε τα πουλιά"],
+    evic: ["Μεμέτης"],
+    ousak_zotos: ["Για μια φορά είναι η λεβεντιά", "Εμένα να με κλάψετε", "Στ' Αναπλιού το Παλαμήδι", "Μου παρήγγειλε τ' αηδόνι", "Πανώρια"],
+    karsigar: ["Βελούχι", "Με μάρανε η ποδιά σου", "Σουλιμιώτισσα", "Τρεις βλαχοπούλες λυγερές", "Σου παραγγέλνω μαύρη γη"],
+    nikriz: ["Μαυριδερούλα", "Πέρα εκεί στην αετοράχη", "Τρικαλινή μου πέρδικα", "Ταχυδρόμος", "Τρία παιδιά βολιώτικα"],
+    harmonic_minor: ["Αγάπα με Ανθούλα μου", "Ιτιά", "Από ξένο τόπο", "Σ' αγαπώ γιατί είσαι ωραία"],
+    niavent_neveser: ["Αυγερινός"],
+    sabah: ["Τριτσιμπίδας", "Μαραίνομαι ο καημένος", "Δάφνες", "Μια γαλάζια περιστέρα", "Βλάχα πλένει στο ποτάμι"],
+    epirus_penta_major: ["Χαλασιά μου", "Μάγια μου 'χεις καμωμένα", "Αυτά τα μαύρα μάτια", "Γιατρός"],
+    epirus_penta_minor: ["Γιάννη μου το μαντήλι σου", "Ζαλίζομαι", "Δεροπολίτισσα", "Ένα βράδυ βγήκε ο Χάρος", "Δέλβινο και Τσαπουρνιά"]
+  });
+  Object.keys(TUNES).forEach((k) => Object.freeze(TUNES[k]));
+
+  // How much of the chord players sound, by depth (js/scale-chords.js DEPTHS).
+  const u = (who, says, source) => Object.freeze({ who, says, source });
+  const USAGE = Object.freeze({
+    root: Object.freeze([
+      u("Older players", "The laouto once held only the drone: the tonic of the tune, and nothing over it.", "machairiotis2015"),
+      u("Christos Zotos", "Even he, who teaches whole chords, at moments plays only the root of the chord: twice, after a rest, in Papadia.", "sarakatsianos2011"),
+      u("Chianis, record notes", "On the mainland the laouto keeps the beat and holds the tonic, or the note a tone below or above it.", "chianis")
+    ]),
+    five: Object.freeze([
+      u("Dimitris Mystakidis", "Teaches root-and-5th chords. Under klarino, violin or oud a tempered 3rd sounds out of tune.", "skotis2008"),
+      u("Dimitris Grigoriadis", "A drone or a root-and-5th chord first. A major or minor chord only when the tune needs it.", "machairiotis2015")
+    ]),
+    chord: Object.freeze([
+      u("Christos Zotos", "Always the whole chord with its 3rd. Every tune is major or minor, so the chord says which.", "sarakatsianos2011"),
+      u("Christos Zotos", "Few chords: the main chords of the dromos. The others bend the style.", "sarakatsianos2011")
+    ]),
+    seventh: Object.freeze([
+      u("Christos Zotos", "A 7th only where the dromos asks for it: on the 5th in Tsargiah and on the tonic of the Pogoni minor pentatonic. Not on the 5th in Rast or Nikriz.", "sarakatsianos2011")
+    ])
+  });
+
+  // A depth to offer when a scale is chosen, where a source gives one.
+  const HINTS = Object.freeze({
+    miroloi: Object.freeze({ depth: "root", says: "In a miroloi the laouto holds the tonic.", source: "papageorgiou2020" })
   });
 
   // Where the teachers agree and where they do not. Short, for the Coach
@@ -186,6 +315,14 @@
       id: "role", title: "What the laouto is for",
       points: Object.freeze([
         v("Christos Zotos", "Few chords: the main chords of the dromos, about one to a bar. Fills go in the singer's or soloist's breaths, never over the melody.", "sarakatsianos2011")
+      ])
+    }),
+    Object.freeze({
+      id: "when", title: "When the chord changes",
+      points: Object.freeze([
+        v("Christos Zotos", "In five tunes written out from his playing: tsamiko in 3, a chord on beats 1 and 3. Kalamatiano in 7, on beat 1 and the last quarter. In 5, on beats 1, 3 and 4.", "sarakatsianos2011"),
+        v("Christos Zotos", "In the same tunes: fast syrto in 2, one chord to a bar and two at the cadence. Slow 4, on beats 1 and 3.", "sarakatsianos2011"),
+        v("Christos Zotos", "Between chords he walks single bass notes, and at times he puts the 3rd of the chord in the bass.", "sarakatsianos2011")
       ])
     }),
     Object.freeze({
@@ -229,11 +366,30 @@
   }
 
   // ---- lookups ---------------------------------------------------------------
+  const own = (o, k) => typeof k === "string" && Object.prototype.hasOwnProperty.call(o, k);
+  const keyOf = (id) => (own(ALIAS, id) ? ALIAS[id] : id);
   // The teacher sets for a scale id from js/scale-library.js, or [].
   function forScale(id) {
-    const key = Object.prototype.hasOwnProperty.call(ALIAS, id) ? ALIAS[id] : id;
-    return typeof key === "string" && Object.prototype.hasOwnProperty.call(SETS, key) ? SETS[key] : [];
+    const key = keyOf(id);
+    return own(SETS, key) ? SETS[key] : [];
   }
+  // Zotos's printed chord on every degree of the scale, or null.
+  function row(id) {
+    const key = keyOf(id);
+    return own(ROWS, key) ? ROWS[key] : null;
+  }
+  // Tunes Zotos names for the scale, or [].
+  function tunes(id) {
+    const key = keyOf(id);
+    return own(TUNES, key) ? TUNES[key] : [];
+  }
+  // What sources say about playing at a depth ("root", "five", "chord", "seventh"), or [].
+  function usage(depth) { return own(USAGE, depth) ? USAGE[depth] : []; }
+  // A depth worth offering for this scale, with its source, or null.
+  function hint(id) { return own(HINTS, id) ? HINTS[id] : null; }
 
-  window.ChordPractice = { SOURCES, TEACHERS, SETS, ALIAS, SET_NOTES, PRINTED, VIEWS, forScale, printed };
+  window.ChordPractice = {
+    SOURCES, TEACHERS, SETS, ROWS, TUNES, USAGE, HINTS, ALIAS, SET_NOTES, PRINTED, VIEWS,
+    forScale, row, tunes, usage, hint, printed
+  };
 })();
