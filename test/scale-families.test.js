@@ -228,3 +228,22 @@ test("the same notes under another name are linked, not merged", () => {
   assert.deepEqual(same("hijaz"), []);
   assert.deepEqual(same("nope"), []);
 });
+
+test("no sentence shown on its own starts from an unnamed he or his", () => {
+  const SL = win.ScaleLibrary;
+  const named = (text, where) => {
+    const first = String(text).search(/\b(he|his)\b/i);
+    const name = String(text).search(/Zotos|Mystakidis|Grigoriadis|Hatzopoulos|The thesis/);
+    if (first >= 0) assert.ok(name >= 0 && name < first, where + ": " + text);
+  };
+  for (const lens of SF.LENSES) for (const g of SF.lens(lens.id)) named(g.hint || "", "hint " + g.id);
+  for (const s of SL.SCALES) {
+    for (const x of SL.extras(s.id)) named(x.says, "extra " + s.id);
+    const f = SF.familyOf(s.id);
+    if (f) { named(f.says, "family " + f.id); named(f.kept, "kept " + f.id); }
+    for (const flow of SF.flowsFrom(s.id)) {
+      assert.ok(flow.seenText && flow.seenText.includes(flow.where), s.id + " to " + flow.to);
+      if (flow.seen !== "tune") assert.match(flow.seenText, /^Zotos/, s.id + " to " + flow.to);
+    }
+  }
+});

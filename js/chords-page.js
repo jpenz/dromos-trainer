@@ -510,33 +510,16 @@
     const hint = practice.hint(scaleId);
     return hint && hint.depth !== depth && DEPTHS.indexOf(hint.depth) >= 0 ? hint : null;
   }
-  // The scale list as groups: [{ id, label, hint, scales }]. The list renders
-  // whatever this returns, so groups can be regrouped as data (a scale may sit
-  // in more than one group). Today: the library's families, then My scales.
-  // entries: library scale entries; saved: the player's [{ id, name, offsets }].
-  function scaleGroups(entries, saved) {
-    const list = Array.isArray(entries) ? entries : [];
-    const lib = window.ScaleLibrary;
-    const fams = lib && typeof lib.families === "function" ? lib.families() : [];
-    const ids = fams.map((f) => f.id);
-    list.forEach((e) => { if (e && e.family && ids.indexOf(e.family) < 0) { ids.push(e.family); fams.push({ id: e.family, label: e.family }); } });
-    const groups = fams.map((f) => ({ id: f.id, label: f.label, hint: "", scales: list.filter((e) => e && e.family === f.id) }))
-      .filter((g) => g.scales.length);
-    const mine = (Array.isArray(saved) ? saved : []).filter((s) => s && s.id && Array.isArray(s.offsets))
-      .map((s) => ({ id: "my:" + s.id, name: s.name, greek: "", family: "mine", offsets: s.offsets, mine: true }));
-    if (mine.length) groups.push({ id: "mine", label: "My scales", hint: "", scales: mine });
-    return groups;
+  // Where this scale moves to, for the chips in the #chordsRelated slot:
+  // [{ label: "Moves to", scales: [{ id, name, text, at }] }], from
+  // ScaleFamilies.flowsFrom through the shared picker module; none when no
+  // source shows a move.
+  function relatedScales(scaleId) {
+    const SP = window.ScalePicker;
+    const chips = scaleId && SP ? Array.from(SP.flowChips(scaleId)) : [];
+    return chips.length ? [{ label: "Moves to", scales: chips.map((c) => ({ id: c.flow.to, name: c.name, text: c.text, at: c.flow.at })) }] : [];
   }
-  // Scales this one leads into, for the chips under the number row:
-  // [{ label: "Moves to", scales: [{ id, name }] }]. No data yet.
-  function relatedScales(scaleId) { return scaleId ? [] : []; }
-  // "Hijaz · 1 ♭2 3 4 5 ♭6 ♭7".
-  function scaleLabel(scale) {
-    const lib = window.ScaleLibrary;
-    if (!scale) return "No scale";
-    const formula = lib && Array.isArray(scale.offsets) && scale.offsets.length ? lib.degreeLabels(scale.offsets).join(" ") : "";
-    return scale.name + (formula ? " · " + formula : "");
-  }
+
 
   // ---- the family: every degree's chord in each part of the neck -------------------
   // Rows: the main chords of the dromos first, then the other degrees, then
@@ -868,8 +851,8 @@
     typeForQuality, chordInfo, gripsFor, printedSource, lowestGrip, rowLabel, rowsFor, matrix, findCell, defaultGrip,
     stepGrip, stepRow, unit, courseName, sentence, spelled, pattern, fretWindow, neckMarks, degreeName,
     boxGeometry, boxSvg, scaleChips, teacherLines, strumNotes, arpNotes, play,
-    teacherShort, shortCite, ladderFor, tileLine, tiles, leadLine, taughtLine, tileFor, cadenceLine, depthLine, depthOffer, scaleLabel,
-    scaleGroups, relatedScales, bestGrip, openingGrip, firstGrip, clearGripCache, gripCacheSize: () => gripCache.size, GRIP_CACHE_MAX, numeralWords, tileSpoken, applyLinkScale, linkScale,
+    teacherShort, shortCite, ladderFor, tileLine, tiles, leadLine, taughtLine, tileFor, cadenceLine, depthLine, depthOffer,
+    relatedScales, bestGrip, openingGrip, firstGrip, clearGripCache, gripCacheSize: () => gripCache.size, GRIP_CACHE_MAX, numeralWords, tileSpoken, applyLinkScale, linkScale,
     familyOrder, bassFits, familyGrid, stepFamily
   };
 
@@ -888,11 +871,13 @@
   let geomKey = "";
   // ui.stepChord: a progression's chord that the number row does not show at
   // this depth (E♭° where the row has E♭°7); it is the chord on the page while set.
-  const ui = { sevenths: false, octaveSaid: false, octaveGrip: "", octaveTuning: "", shown: {}, status: "", query: "", zone: "", usageOpen: false, stepChord: null };
+  const ui = { sevenths: false, octaveSaid: false, octaveGrip: "", octaveTuning: "", shown: {}, status: "", zone: "", usageOpen: false, stepChord: null };
   let cache = null;   // { key, list, rows, grip, info }
   let sc = null;      // { key, scale, ladder, tiles }
   let fam = null;     // { key, rows }
   let prog = null;    // the Progressions block under the number row (js/progressions-view.js)
+  let pickerUi = null; // the scale picker (js/scale-picker.js)
+  let flowBox = null;  // the "Moves to" chips in #chordsRelated
 
   const $ = (id) => document.getElementById(id);
   const tuning = () => host.tuning();
@@ -1089,13 +1074,8 @@
     $("chordsPickers").innerHTML =
       '<div class="cx-moderow">' +
         seg("cx-mode", MODES, { scale: "In a scale", chord: "Any chord" }, "How to choose the chord", "cx-mode") +
-        '<div id="chordsScaleField" class="nx-scale cx-scalefield">' +
-          '<button type="button" id="chordsScaleBtn" class="nx-select cx-scalebtn" aria-haspopup="dialog" aria-expanded="false" aria-controls="chordsScalePop"><span class="visually-hidden">Scale: </span><span id="chordsScaleName" class="nx-scale-name"></span></button>' +
-          '<div id="chordsScalePop" class="nx-pop" role="dialog" aria-label="Choose a scale" hidden>' +
-            '<label for="chordsScaleSearch" class="visually-hidden">Search scales by name, Greek name or degrees</label>' +
-            '<input type="search" id="chordsScaleSearch" placeholder="Name, Greek name or degrees, like 1 2 4 5 6" autocomplete="off" />' +
-            '<div id="chordsScaleList" class="nx-list"></div>' +
-          '</div></div>' +
+        // The scale picker (js/scale-picker.js) puts its button and list here.
+        '<div id="chordsScaleField" class="nx-scale cx-scalefield"></div>' +
         '<button type="button" id="chordsOptionsBtn" class="nx-btn cx-options-btn" aria-expanded="false" aria-controls="chordsOptions">Options</button>' +
       '</div>' +
       '<div id="chordsKeyRow" class="cx-pickrow cx-keyrow"><span id="chordsRootLabel" class="visually-hidden">Root</span><div class="nx-keyrow">' +
@@ -1116,6 +1096,8 @@
         '</select>' +
       '</div>' +
       '<div id="chordsScaleWork" class="cx-scalework">' +
+        // Where this scale moves, and the one explanation line (js/scale-picker.js).
+        '<div id="chordsRelated" class="cx-related sp-flowbox" hidden></div>' +
         '<div class="cx-depthrow">' +
           '<span id="chordsDepthLabel" class="cx-label">How much of the chord</span>' +
           seg("cx-depth", DEPTHS, DEPTH_LABEL, "How much of the chord", "cx-depth") +
@@ -1124,7 +1106,6 @@
         '<div class="cx-usagewrap"><p id="chordsUsage" class="cx-usage"></p>' +
           '<button type="button" id="chordsUsageMore" class="cx-link cx-usage-more" aria-expanded="false" aria-controls="chordsUsage" hidden>More</button></div>' +
         '<div id="chordsTiles" class="cx-tiles" role="toolbar" aria-label="Chords of the scale, one per degree"></div>' +
-        '<div id="chordsRelated" class="cx-related" hidden></div>' +
         '<p id="chordsCadence" class="cx-cadence-line"></p>' +
         '<p id="chordsTaught" class="cx-tunes"></p>' +
         '<p id="chordsTunes" class="cx-tunes"></p>' +
@@ -1166,19 +1147,6 @@
     $("chordsLefty").addEventListener("change", (event) => {
       if (host.setLefty) host.setLefty(event.target.checked);
       render(true);
-    });
-    $("chordsScaleSearch").addEventListener("input", (event) => { ui.query = event.target.value; renderPicker(); });
-    $("chordsScalePop").addEventListener("keydown", onPickerKey);
-    const leave = (event) => {
-      const next = event.relatedTarget;
-      if ($("chordsScalePop").hidden || !next || !next.closest) return;
-      if (!next.closest("#chordsScalePop, #chordsScaleBtn")) closePicker(false);
-    };
-    $("chordsScalePop").addEventListener("focusout", leave);
-    $("chordsScaleBtn").addEventListener("focusout", leave);
-    document.addEventListener("click", (event) => {
-      const pop = $("chordsScalePop");
-      if (pop && !pop.hidden && !event.target.closest("#chordsScalePop, #chordsScaleBtn")) closePicker(false);
     });
     if (typeof ResizeObserver !== "undefined") {
       new ResizeObserver(() => {
@@ -1246,10 +1214,6 @@
     if (zone) { ui.zone = zone.getAttribute("data-cx-zone"); renderGridBar(); renderMatrix(data()); settle(); return; }
     const famCell = t.closest("[data-cx-fam]");
     if (famCell) { selectFamily(famCell.getAttribute("data-cx-fam"), { sound: !viaKey, focus: true }); return; }
-    const related = t.closest("[data-cx-related]");
-    if (related) { chooseScale(related.getAttribute("data-cx-related"), false); return; }
-    const scaleOpt = t.closest("[data-cx-scale]");
-    if (scaleOpt) { chooseScale(scaleOpt.getAttribute("data-cx-scale")); return; }
     const root = t.closest("[data-cx-root]");
     if (root) {
       const pc = +root.getAttribute("data-cx-root");
@@ -1287,7 +1251,6 @@
     if (id === "chordsStrum") { sound("strum"); return; }
     if (id === "chordsArp") { sound("arp"); return; }
     if (id === "chordsShare") { share(); return; }
-    if (id === "chordsScaleBtn") { $("chordsScalePop").hidden ? openPicker() : closePicker(true); return; }
     if (id === "chordsUsageMore") { ui.usageOpen = !ui.usageOpen; usageFit(); return; }
     if (id === "chordsOptionsBtn") {
       const box2 = $("chordsOptions");
@@ -1295,7 +1258,7 @@
       $("chordsOptionsBtn").setAttribute("aria-expanded", String(!box2.hidden));
       return;
     }
-    if (id === "chordsChangeScale") { setMode("scale"); openPicker(); return; }
+    if (id === "chordsChangeScale") { setMode("scale"); if (pickerUi) pickerUi.open(); return; }
   }
 
   // A fingering or reach change keeps the selected grip when it still exists.
@@ -1426,12 +1389,16 @@
     render(false);
   }
 
-  function chooseScale(id, fromPicker) {
+  // A scale from the picker, or a move along a flow (a key with it; Back
+  // also puts the spelling back).
+  function chooseScale(id, to) {
+    const t = to || {};
+    if (Number.isInteger(t.rootPc) && host.setKey) host.setKey(mod12(t.rootPc));
     if (host.setScale) host.setScale(id);
+    if ((t.acc === "sharp" || t.acc === "flat") && host.setScaleAcc) host.setScaleAcc(t.acc);
     sc = null; fam = null;
     st.degree = "s0";
     syncScaleChord();
-    closePicker(fromPicker !== false);
     persist();
     render(false);
   }
@@ -1567,55 +1534,6 @@
     else fallback();
   }
 
-  // ---- scale picker ---------------------------------------------------------------
-  function openPicker() {
-    ui.query = "";
-    $("chordsScaleSearch").value = "";
-    renderPicker();
-    $("chordsScalePop").hidden = false;
-    $("chordsScaleBtn").setAttribute("aria-expanded", "true");
-    $("chordsScaleSearch").focus();
-  }
-  function closePicker(returnFocus) {
-    const pop = $("chordsScalePop");
-    if (!pop) return;
-    pop.hidden = true;
-    $("chordsScaleBtn").setAttribute("aria-expanded", "false");
-    if (returnFocus) $("chordsScaleBtn").focus();
-  }
-  function onPickerKey(event) {
-    if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); closePicker(true); return; }
-    if (event.key === "Enter" && event.target === $("chordsScaleSearch")) {
-      const first = $("chordsScaleList").querySelector("[data-cx-scale]");
-      if (first) { event.preventDefault(); first.click(); }
-      return;
-    }
-    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
-    event.stopPropagation();
-    const items = [$("chordsScaleSearch")].concat(Array.from($("chordsScaleList").querySelectorAll("[data-cx-scale]")));
-    const at = items.indexOf(document.activeElement);
-    const next = items[Math.max(0, Math.min(items.length - 1, at + (event.key === "ArrowDown" ? 1 : -1)))];
-    if (next) { event.preventDefault(); next.focus(); }
-  }
-  function renderPicker() {
-    const lib = window.ScaleLibrary;
-    const EM = window.ExplorerModel;
-    if (!lib) return;
-    const search = EM && EM.searchScales ? EM.searchScales : (items) => items;
-    const groups = scaleGroups(lib.SCALES, host.savedScales ? host.savedScales() : []);
-    const scale = scaleNow();
-    const currentId = scale ? scale.id : "";
-    let shown = 0;
-    const html = groups.map((group) => {
-      const items = search(group.scales, ui.query);
-      if (!items.length) return "";
-      shown += items.length;
-      return `<div class="nx-group cx-group" role="group" aria-label="${esc(group.label)}"><div class="cx-group-head" aria-hidden="true"><p class="nx-group-label">${esc(group.label)}</p>${group.hint ? `<p class="cx-group-hint">${esc(group.hint)}</p>` : ""}</div>${items.map((item) =>
-        `<button type="button" class="nx-option" data-cx-scale="${esc(item.id)}" aria-pressed="${item.id === currentId}"><span class="nx-opt-name">${esc(item.name)}</span>${item.greek ? `<span class="nx-opt-greek" lang="el">${esc(item.greek)}</span>` : ""}<span class="nx-opt-degrees">${esc(lib.degreeLabels(item.offsets).join(" "))}</span></button>`).join("")}</div>`;
-    }).join("");
-    $("chordsScaleList").innerHTML = shown ? html : `<p class="nx-quiet">No scale matches “${esc(ui.query)}”.</p>`;
-  }
-
   // ---- rendering ---------------------------------------------------------------
   function render(forceNeck) {
     if (!visible || !st) return;
@@ -1744,8 +1662,7 @@
     $("chordsTypeRow").hidden = keyMode;
     $("chordsScaleField").hidden = !keyMode;
     // The key leads the button: on a phone the key row lives inside the list.
-    $("chordsScaleName").textContent = (scale ? rootName(scale.rootPc, scale.acc) + " · " : "") + scaleLabel(scale);
-    $("chordsScaleBtn").title = scale && scale.greek ? scale.greek : "";
+    if (pickerUi) pickerUi.render();
   }
 
   function renderOptions() {
@@ -1800,12 +1717,8 @@
       }).join("");
     }
     row.setAttribute("data-cx-rove", "");
-    const related = relatedScales(scaleId);
-    const relBox = $("chordsRelated");
-    relBox.innerHTML = related.filter((g) => g && Array.isArray(g.scales) && g.scales.length).map((g) =>
-      `<div class="cx-related-line"><span class="cx-label">${esc(g.label)}</span><div class="cx-chips">${g.scales.map((s) =>
-        `<button type="button" class="cx-chip" data-cx-related="${esc(s.id)}">${esc(s.name)}</button>`).join("")}</div></div>`).join("");
-    relBox.hidden = !relBox.innerHTML;
+    // Where this dromos moves, and the way back (js/scale-picker.js).
+    if (flowBox) flowBox.render();
     const cadence = lao ? cadenceLine(d.ladder) : "";
     const lead = d.tiles.length ? leadLine(d.ladder) : "";
     $("chordsCadence").innerHTML = (lead ? `<span class="cx-lead">${esc(lead)}</span>` : "") +
@@ -1834,8 +1747,8 @@
     const compact = width <= 600 || short;
     panel.classList.toggle("cx-compact", compact);
     panel.classList.toggle("cx-short", short);
-    const keyRow = $("chordsKeyRow"), pop = $("chordsScalePop"), typeRow = $("chordsTypeRow");
-    if (compact && inScale()) { if (keyRow.parentNode !== pop) pop.insertBefore(keyRow, pop.firstChild); }
+    const keyRow = $("chordsKeyRow"), pop = pickerUi ? pickerUi.slot : null, typeRow = $("chordsTypeRow");
+    if (compact && inScale() && pop) { if (keyRow.parentNode !== pop) pop.insertBefore(keyRow, pop.firstChild); }
     else if (keyRow.nextSibling !== typeRow) typeRow.parentNode.insertBefore(keyRow, typeRow);
     const opts = $("chordsOptions"), share = $("chordsShare"), btn = $("chordsOptionsBtn"), big = panel.querySelector(".cx-big");
     const actions = $("chordsActions"), depthRow = panel.querySelector(".cx-depthrow"), modeRow = panel.querySelector(".cx-moderow"), pickers = $("chordsPickers");
@@ -2148,6 +2061,27 @@
     if (!panel || mounted) return;
     build();
     wire();
+    if (window.ScalePicker) {
+      pickerUi = window.ScalePicker.create({
+        field: $("chordsScaleField"), id: "chordsScale",
+        current: () => {
+          const scale = scaleNow();
+          return scale ? Object.assign({}, scale, { custom: !scale.id }) : null;
+        },
+        saved: () => (host.savedScales ? host.savedScales() : []),
+        prefs: () => (host.pickerPrefs ? host.pickerPrefs() : null),
+        setPrefs: (p) => { if (host.setPickerPrefs) host.setPickerPrefs(p); },
+        choose: (id) => chooseScale(id)
+      });
+      flowBox = window.ScalePicker.flows({
+        root: $("chordsRelated"), id: "chordsFlow",
+        current: () => {
+          const scale = scaleNow();
+          return scale ? { id: scale.base || "", rootPc: scale.rootPc, acc: scale.acc, name: scale.name } : null;
+        },
+        go: (to) => chooseScale(to.id, to)
+      });
+    }
     if (window.ProgressionsView) {
       prog = window.ProgressionsView.create({
         root: $("chordsProg"), id: "chordsPg", inlineLine: true, chart: progChart,
@@ -2170,11 +2104,12 @@
     owner = host.profileId ? host.profileId() : null;
     // The open progression belongs to the player: another profile starts closed.
     if (window.ProgressionsView) window.ProgressionsView.setProfile(owner);
+    if (window.ScalePicker) window.ScalePicker.setProfile(owner);
     st = cleanPrefs(host.load());
     cache = null; sc = null; fam = null; geomKey = ""; ui.shown = {}; ui.octaveSaid = false; ui.octaveGrip = ""; ui.zone = ""; ui.stepChord = null;
     $("chordsOptions").hidden = true;
     $("chordsOptionsBtn").setAttribute("aria-expanded", "false");
-    closePicker(false);
+    if (pickerUi) pickerUi.close(false);
     const decoded = typeof location !== "undefined" ? decodeHash(location.hash, host.tunings().map((t) => t.id)) : null;
     if (decoded) {
       st = applyShared(st, decoded);
@@ -2229,7 +2164,7 @@
   function hide() {
     visible = false;
     clearTimeout(saveTimer);
-    if (mounted) closePicker(false);
+    if (pickerUi) pickerUi.close(false);
     saveNow();
     st = null;
     owner = null;

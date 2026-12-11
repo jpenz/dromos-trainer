@@ -28,7 +28,7 @@
     })();
   </script>
   <link rel="stylesheet" href="css/fonts.css?v=116" />
-  <link rel="stylesheet" href="css/styles.css?v=121" />
+  <link rel="stylesheet" href="css/styles.css?v=122" />
 </head>
 <body>
   <div class="app">
@@ -284,6 +284,9 @@
                 </div>
                 <div id="exploreActions" class="nx-actions"></div>
               </header>
+              <!-- The formula with its extra notes, then where this dromos moves and the one explanation line (js/scale-picker.js). -->
+              <p id="exploreFormula" class="nx-formula"></p>
+              <div id="exploreFlows" class="sp-flowbox" hidden></div>
               <p id="exploreSummary" class="nx-summary"></p>
               <div id="exploreAboutText" class="nx-about" hidden></div>
               <div id="exploreSaveSlot"></div>
@@ -305,7 +308,6 @@
                 <section id="exploreChords" class="pg-block" aria-labelledby="exploreChordsTitle"><h3 id="exploreChordsTitle" class="pg-h">Chords</h3></section>
                 <section id="exploreProg" class="pg-block" hidden></section>
               </div>
-              <p id="exploreSame" class="nx-quiet" hidden></p>
               <p id="explorePairs" class="nx-quiet" hidden></p>
             </div>
 
@@ -912,7 +914,7 @@
   <script src="js/theory.js?v=95"></script>
   <script src="js/harmony-journey.js?v=15"></script>
   <script src="js/modes.js?v=119"></script>
-  <script src="js/scale-library.js?v=119"></script>
+  <script src="js/scale-library.js?v=122"></script>
   <script src="js/chord-map.js?v=119"></script>
   <script src="js/chord-path.js?v=119"></script>
   <script src="js/melody-harmony.js?v=27"></script>
@@ -940,17 +942,18 @@
   <script src="js/fretboard.js?v=116"></script>
   <script src="js/guitar-voicings.js?v=14"></script>
   <script src="js/audio.js?v=116"></script>
-  <script src="js/page-guides.js?v=121"></script>
-  <script src="js/neck-explorer.js?v=121"></script>
-  <script src="js/explorer.js?v=121"></script>
+  <script src="js/page-guides.js?v=122"></script>
+  <script src="js/neck-explorer.js?v=122"></script>
+  <script src="js/explorer.js?v=122"></script>
   <script src="js/chord-shapes.js?v=119"></script>
   <script src="js/chord-practice.js?v=119"></script>
   <script src="js/scale-chords.js?v=119"></script>
-  <script src="js/chords-page.js?v=121"></script>
-  <script src="js/scale-families.js?v=121"></script>
+  <script src="js/chords-page.js?v=122"></script>
+  <script src="js/scale-families.js?v=122"></script>
   <script src="js/scale-progressions.js?v=121"></script>
   <script src="js/progressions-view.js?v=121"></script>
-  <script src="js/app.js?v=121"></script>
+  <script src="js/scale-picker.js?v=122"></script>
+  <script src="js/app.js?v=122"></script>
   <script>
     if ("serviceWorker" in navigator && location.protocol !== "file:") {
       navigator.serviceWorker.register("sw.js");

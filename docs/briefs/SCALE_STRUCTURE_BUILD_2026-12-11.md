@@ -1,6 +1,6 @@
 # Build brief: under the scale board (chords, progressions, target notes), extra notes, one grouped scale picker, flows, the scale sheet (v121 and v122)
 
-11 Dec 2026. Second of three steps. The plan is `SCALE_STRUCTURE_AND_NOTES_PLAN_2026-12-11.md`; the page it extends is described in `CHORDS_BY_NUMBER_2026-12-11.md`. The player's own notes and the AI research button come after and are not part of this brief. Item 0 ships first as v121; items 1 to 5 follow as v122.
+11 Dec 2026. Second of three steps. The plan is `SCALE_STRUCTURE_AND_NOTES_PLAN_2026-12-11.md`; the page it extends is described in `CHORDS_BY_NUMBER_2026-12-11.md`. The player's own notes and the AI research button come after and are not part of this brief. Item 0 shipped as v121. Items 1, 2 and 3 are v122; items 4 and 5 are v123.
 
 ## What the player asked for
 
@@ -66,6 +66,8 @@ Choosing a row opens it: its boxes become the stepper. One box is current. Previ
 
 ### 1. Extra notes on every neck
 
+Token names below follow the plan's wording; use the tokens DESIGN.md has today (the secondary text colour is `--text-2`). v121 already uses a full-size hollow dot in a role colour for a chord note outside the scale in target view; an extra note is smaller, neutral and in parentheses, so the two never look alike. In target view (a chord is current) extra notes are not drawn.
+
 - One new marker kind in `js/neck-explorer.js`: `extra`. About two thirds the diameter of a scale tone, hollow, 1.5 px ring in `--ink-2` (the secondary text colour), the degree label inside in `--ink-2`, in parentheses when the label fits: `(♭7)`. Never a role colour, never the accent, never colour alone: the size, the hollow ring and the parentheses carry it. Contrast of ring and label against the neck at least 3:1 in all three themes; measure it.
 - Fretboard page: when the current scale has extras, draw them with the scale. One switch, "Extra notes", on by default, stored with the page's other options. The formula line under the scale name reads, for Rast, `1 2 3 4 5 6 7 · also (♭7) coming down`; group by role using `EXTRA_ROLES` labels.
 - Chords page: in scale mode the neck's ghost positions already show where chord tones sit; do not add scale extras there. Instead the tile flag "adds A♭" stays as it is.
@@ -78,7 +80,7 @@ Choosing a row opens it: its boxes become the stepper. One box is current. Previ
 Today the Fretboard page and the Chords page each have their own. Make one component (`js/scale-picker.js`, `window.ScalePicker`, classes `.sp-`), and use it on both, and on any other page that lets the player choose a library scale.
 
 - A search box on top: name, Greek name with or without accents, alias, degree formula ("1 b3 4 5 b7").
-- Under it a row of chips, one selected: Family · Major or minor · Where it is played · Mine. The first three come from `ScaleFamilies.LENSES`; Mine is the player's saved scales and recent scales. The chosen chip is remembered per profile.
+- Under it a row of chips, one selected: Family · Major or minor · Where played · Mine. The first three come from `ScaleFamilies.LENSES`; Mine is the player's saved scales and recent scales. The chosen chip is remembered per profile.
 - The list is sectioned by `lens(id)` groups: a sticky group header with the label, the hint in small text under it, then rows. A row: name, Greek name, formula, and a small "disputed" mark where the library says so. In "Where it is played" a scale may appear under two headers; that is intended.
 - Recents (last five) sit above the groups in every lens.
 - Typing filters across all groups and hides empty ones. Arrow keys move, Enter chooses, Escape closes and returns focus. Follow the WAI-ARIA combobox with listbox popup pattern, groups as `role="group"` with a label.
@@ -141,3 +143,14 @@ Register `js/scale-families.js`, `js/teaching-notes.js`, `js/scale-progressions.
 - The same picker opens from Fretboard and Chords, with the same last-used chip.
 - Concepts shows the teachers' notes by topic, searchable.
 - Screenshots read at 390, 834, 1366 and 3840 px in Graphite, plus Marble and Stage at one width each.
+
+## As built in v122 (items 1 to 3), after the design and code reviews
+
+- An extra note on the neck is bare text in parentheses, small and quiet, with no ring. Filled means root, 3rd, 5th or 7th; a ring means another scale note; parentheses mean an extra note. With labels off it is a small hollow dot. Extra notes are not drawn in target view.
+- Each extra note carries its degree name in `ScaleLibrary.extras()` (`degree`). The page does not derive it.
+- One explanation slot sits under the chips on both pages. It shows "Same notes as ..." by default, an extra note's line after a tap, and what changed after a move. Its height depends on the scale only.
+- Chips name the scale as the title will read after the tap ("Ousak (Zotos) on the 2nd", "Ousak (Kiourdi)"). Back comes first. A chip that equals the Back target is hidden, and a move that lands on the previous step counts as Back.
+- Search covers every scale and the saved ones whatever the lens; names that start with the query come first.
+- Phones: the scale title opens the picker, the picker is a sheet of fixed height, and the "Notes on the neck" grid sits inside Settings.
+- Sentences shown on their own name their speaker (`seenText` on flows; a test forbids an unnamed "he" or "his").
+- Not built: Coach context for extras and flows (the server strips unknown context fields; the Fretboard page sends none).

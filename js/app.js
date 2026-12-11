@@ -9208,6 +9208,20 @@
         const XM = window.ExplorerModel;
         return XM && PP ? XM.cleanPrefs(PP.active().preferences.explore).saved : [];
       },
+      // The scale picker's lens and recents: one per profile, shared with the
+      // Fretboard page, kept with its board.
+      pickerPrefs: () => {
+        const XM = window.ExplorerModel;
+        if (!XM || !PP) return null;
+        const board = XM.cleanPrefs(PP.active().preferences.explore);
+        return { lens: board.lens, recent: board.recent };
+      },
+      setPickerPrefs: (p) => {
+        const XM = window.ExplorerModel;
+        if (!XM || !PP || !p) return;
+        const board = XM.cleanPrefs(PP.active().preferences.explore);
+        PP.updatePreferences({ explore: XM.cleanPrefs(Object.assign(board, { lens: p.lens, recent: p.recent })) });
+      },
       openFretboard: () => setView("explore")
     };
   }

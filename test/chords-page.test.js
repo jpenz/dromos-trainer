@@ -496,23 +496,17 @@ test("the root alone: the lowest sounding place, and the sentence says which cou
   assert.equal(M.lowestGrip([]), null);
 });
 
-test("the scale button label, the scale list as groups and the related-scale slot", () => {
-  assert.equal(M.scaleLabel(scaleOf("hijaz", 2, "flat")), "Hijaz · 1 ♭2 3 4 5 ♭6 ♭7");
-  assert.equal(M.scaleLabel(null), "No scale");
-  const groups = M.scaleGroups(SL.SCALES, [{ id: "s1", name: "Mine", offsets: [0, 2, 4] }]);
-  eq(groups.map((g) => g.label), ["Greek dromoi", "Epirus", "Western", "My scales"]);
-  assert.ok(groups.every((g) => typeof g.id === "string" && typeof g.hint === "string" && g.scales.length));
-  assert.equal(groups[3].scales[0].id, "my:s1");
-  assert.equal(M.scaleGroups(SL.SCALES, []).length, 3);
-  eq(M.relatedScales("hijaz"), []);
-});
-
-test("scale search folds accents and reads formulas", () => {
-  const X = w.ExplorerModel;
-  const ids = (q) => X.searchScales(SL.SCALES, q).map((s) => s.id);
-  ["miroloi", "Μοιρολόι", "μοιρολοι", "ΜΟΙΡΟΛΟΙ", "1 2 4 5 6"].forEach((q) => assert.ok(ids(q).includes("miroloi"), q));
-  assert.ok(ids("1 b3 4 5 b7").includes("minor_pentatonic"));
-  assert.ok(ids("1 b3 4 5 b7").includes("epirus_penta_minor"));
+test("the related-scale slot holds the flows the sources show, and the picker label leads with the key", () => {
+  const x = load(["js/scale-families.js", "js/scale-picker.js"]);
+  const rel = clone(x.ChordsModel.relatedScales("nikriz"));
+  eq(rel.map((g) => g.label), ["Moves to"]);
+  eq(rel[0].scales.map((s) => s.text), Array.from(x.ScaleFamilies.flowsFrom("nikriz"), (f) => x.ScaleLibrary.get(f.to).name.split(" / ")[0]).sort((a, b) => rel[0].scales.findIndex((s) => s.text === a) - rel[0].scales.findIndex((s) => s.text === b)));
+  assert.ok(rel[0].scales.every((s) => /^Move to /.test(s.name) && s.at === 0));
+  eq(clone(x.ChordsModel.relatedScales("ionian")), [], "no flow is invented");
+  eq(clone(x.ChordsModel.relatedScales("")), []);
+  eq(clone(M.relatedScales("hijaz")), [], "without the picker module the slot stays empty");
+  assert.equal(x.ScalePicker.label(scaleOf("hijaz", 2, "flat")), "D · Hijaz · 1 ♭2 3 4 5 ♭6 ♭7");
+  assert.equal(x.ScalePicker.label(null), "No scale");
 });
 
 test("the default grip is low on the neck whatever its bass, a printed grip first", () => {

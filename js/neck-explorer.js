@@ -228,10 +228,26 @@
     return markers;
   }
 
+  // An extra note's text at the 12 px label size: about 7 px a character
+  // ("♭" and "♯" count as one), with 2 px of backing either side.
+  const textWidth = (text) => Array.from(String(text)).length * 7 + 4;
+  // Does "label" fit in w pixels (the cell's own width between fret lines)?
+  function extraFits(label, w) { return textWidth("(" + label + ")") <= w; }
+  // What an extra note shows in a cell w pixels wide: "(C♯)", else "C♯", else
+  // a small dot (text null). No label (labels mode None): the dot.
+  function extraText(label, w) {
+    const l = String(label || "");
+    if (!l) return null;
+    if (textWidth("(" + l + ")") <= w) return "(" + l + ")";
+    if (textWidth(l) <= w) return l;
+    return null;
+  }
+
   // items: [{ s, f, role, label, kind, ring }] where kind is "on" (a scale or chord
   // tone, filled by role or a hollow ring), "dim" (a scale tone outside the
-  // selected chord) or "ghost" (a faint name on a note outside the set), and
-  // ring marks the selected note.
+  // selected chord), "extra" (a note the scale also uses: small, hollow,
+  // neutral, in parentheses), "open" (a chord note outside the scale) or
+  // "ghost" (a faint name on a note outside the set), and ring marks the selected note.
   function drawMarkers(svg, geom, items) {
     let layer = svg.querySelector(".nx-markers");
     if (!layer) return;
@@ -241,6 +257,23 @@
       const box = geom.cell(item.s, item.f);
       if (item.kind === "ghost") {
         fresh.appendChild(el("text", { x: box.cx, y: box.cy, class: "nx-ghost", "text-anchor": "middle", "dominant-baseline": "central" }, item.label || ""));
+        return;
+      }
+      // An extra note: bare text in parentheses, quiet, on a patch of the
+      // neck's own colour so strings and fret lines do not cross it; a small
+      // hollow dot when there is no label or no room for one.
+      if (item.kind === "extra") {
+        const room = (geom.vertical ? geom.across : geom.along) - 4;
+        const text = extraText(item.label, room);
+        const g2 = el("g", { class: "nx-marker", "data-role": "extra", "data-kind": "extra", "data-look": text ? "text" : "dot" });
+        if (text) {
+          const w = textWidth(text);
+          g2.appendChild(el("rect", { x: box.cx - w / 2, y: box.cy - 8, width: w, height: 16, rx: 2, class: item.f === 0 && geom.from === 0 ? "nx-back nx-back-open" : "nx-back" }));
+          g2.appendChild(el("text", { x: box.cx, y: box.cy, class: "nx-label", "text-anchor": "middle", "dominant-baseline": "central" }, text));
+        } else {
+          g2.appendChild(el("circle", { cx: box.cx, cy: box.cy, r: Math.max(3, Math.round(r / 3)), class: "nx-dot" }));
+        }
+        fresh.appendChild(g2);
         return;
       }
       const group = el("g", { class: "nx-marker", "data-role": item.role || "other", "data-kind": item.kind || "on" });
@@ -255,5 +288,5 @@
     layer.replaceWith(fresh);
   }
 
-  window.NeckExplorer = { clampRange, cells, positions, pitchRanks, geometry, draw, drawMarkers, INLAY, DOUBLE_INLAY };
+  window.NeckExplorer = { clampRange, cells, positions, pitchRanks, geometry, draw, drawMarkers, extraFits, extraText, INLAY, DOUBLE_INLAY };
 })();

@@ -288,16 +288,6 @@ test("sound on tap sends one note with its course to the AudioEngine", () => {
   assert.equal(engine.AudioEngine.courseLayers(M.tapNotes(LAOUTO, 3, 0)[0], "laouto").length, 1, "the A course is a unison pair");
 });
 
-test("search finds scales by name, Greek name or degrees", () => {
-  const all = w.ScaleLibrary.SCALES;
-  const ids = (q) => M.searchScales(all, q).map((s) => s.id);
-  assert.ok(ids("hijaz").includes("hijazkar"));
-  assert.ok(ids("Χιτζ").includes("hijaz"));
-  assert.ok(ids("b2 3").includes("hijaz"));
-  assert.ok(!ids("b2 3").includes("rast"));
-  assert.equal(ids("").length, all.length);
-});
-
 test("the Fretboard view is registered everywhere a view is", () => {
   const html = read("index.html");
   const app = read("js/app.js");
@@ -360,8 +350,11 @@ test("controller ordering: profile switch, shared links and the neck's steady po
   const show = ex.slice(ex.indexOf("function show()"), ex.indexOf("function refresh()"));
   assert.ok(show.indexOf("host.setTonicPc(st.root)") < show.indexOf("host.setTuning(decoded.tuningId)"));
   assert.match(ex.slice(ex.indexOf("function refresh()")), /if \(applying\) return;/);
-  // Nothing above the neck changes height with the board.
-  assert.ok(html.indexOf('id="exploreSame"') > html.indexOf('id="exploreNeckWrap"'), "Same notes as sits below the neck");
+  // Over the neck, the formula, the moves row and the explanation line change
+  // height with the scale id only, never with the key, a tap, hover or the board
+  // (js/scale-picker.js: hasBand, sameText and the library's extras decide).
+  assert.ok(html.indexOf('id="exploreFlows"') < html.indexOf('id="exploreNeckWrap"'));
+  assert.ok(html.indexOf('id="exploreSame"') < 0, "same notes live in the explanation line");
   assert.match(css, /\.nx-status \{ height: 20px;[^}]*white-space: nowrap;/);
   assert.match(css, /\.nx-title \{[^}]*white-space: nowrap;/);
   // Left-handed on this page is the app-wide setting.

@@ -362,3 +362,20 @@ test("1 2 4 5 6 toggled by hand is named as the dance scale, not as the miroloi"
   assert.deepEqual(hits, ["epirus_penta_major", "miroloi"]);
   assert.deepEqual([...L.get("miroloi").offsets], [...L.get("epirus_penta_major").offsets]);
 });
+
+test("every extra note carries its name by number, read the way its line speaks of it", () => {
+  const deg = (id) => Object.fromEntries(Array.from(L.extras(id), (x) => [x.semis, x.degree]));
+  assert.deepEqual(deg("rast"), { 10: "♭7" });
+  assert.deepEqual(deg("hijazkar"), { 6: "♯4" });          // "the 4th is raised"
+  assert.equal(deg("ousak_zotos")[6], "♭5");               // "the 5th is lowered"
+  assert.deepEqual(deg("epirus_penta_minor"), { 2: "2", 8: "♭6" });
+  assert.deepEqual(deg("miroloi"), { 3: "♭3", 10: "♭7" });
+  for (const s of L.SCALES) {
+    for (const x of L.extras(s.id)) {
+      assert.match(x.degree, /^[♭♯]?[2-7]$/, s.id + " " + x.semis);
+      // Where the line names a degree by number, the name agrees with it (chord lines speak of the chord's degree instead).
+      const said = Array.from(String(x.says).matchAll(/\b([2-7])(?:nd|rd|th)\b/g), (m) => m[1]);
+      if (said.length && x.source && x.role !== "chord") assert.ok(said.includes(x.degree.replace(/[♭♯]/, "")), s.id + " " + x.semis + " " + x.degree + ": " + x.says);
+    }
+  }
+});
