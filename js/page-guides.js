@@ -27,13 +27,16 @@
       targetId: "exploreNeck"
     },
     chords: {
-      purpose: "Every way to hold a chord",
-      answer: "Pick a chord, see every way to hold it, pick one, hear it.",
-      result: "The table under the neck shows the best grip for each bass note in each part of the neck.",
-      steps: ["Choose the root and the chord type.", "Read the table: each row is a bass note, each column a part of the neck. Tap a box to put that grip on the neck and hear it.", "Use ← and → to walk the grips up the neck and ↑ and ↓ to change the bass note; Strum and Arpeggiate play the grip again."],
-      done: "You can play the chord with the root, the 3rd and the 5th in the bass in two parts of the neck.",
-      why: "The lowest note decides how a chord sits under a melody, so the same chord in another inversion or position is a different colour, not a spare fingering.",
+      purpose: "The chords of a scale by number, and every way to hold them",
+      answer: "Pick a key and a scale, read its chords by number, tap one to see every way to hold it and hear it.",
+      result: "The number row shows one chord for each degree of the scale; the table under the neck shows the best grip for each bass note, or for the whole family, in each part of the neck.",
+      steps: ["Choose the key and the scale; they are the same key and scale as the Fretboard page. Any chord drops the scale and picks a chord by root and type.", "Choose how much of the chord: the root, the root and 5th, the chord, or the 7th. Tap a number, or press 1 to 7, to put that chord on the neck.", "Read the table: This chord shows each bass note in each part of the neck; The family shows every chord of the scale. Tap a box to hear it, use the arrow keys to walk the grips, and Strum or Arpeggiate to play it again."],
+      done: "You can play the main chords of a dromos in two parts of the neck and say each one's number.",
+      why: "A number names a chord's place in the scale, so the same row works in every key; the lowest note decides how the chord sits under a melody.",
       terms: [
+        ["Number", "The chord's degree in the scale, in Roman numerals: uppercase is major, lowercase minor, ° diminished, + augmented, ♭ a degree below the major scale's."],
+        ["Main", "On the laouto, the chords the named teacher gives as the main chords of this dromos. Off the laouto the page names no teacher."],
+        ["Adds", "A chord that uses a note outside the scale says which note it adds."],
         ["Chord box", "Courses run left to right as they sit on the instrument, frets run down. A dot is a fretted note with its finger number, ○ is an open course, × is a course you do not play, a long bar is an index barre. A number at the side is the first fret shown."],
         ["Bass note", "The lowest sounding note of the grip. On the laouto the G course is the lowest string, so near the nut the bass is whatever the G course plays: open C is C with G in the bass; A (1-2-2-0) and G (2-0-0-2) have the root in the bass. From about fret 5 up the C course can be lower."],
         ["One finger per note", "Christos Zotos teaches one finger for each note of the chord."],

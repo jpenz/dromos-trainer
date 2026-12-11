@@ -198,8 +198,10 @@ test("the installable app shell links its offline assets", () => {
     "picking runs need a cancel-safe count-in and metronome on the shared audio clock");
   assert.match(read("js/app.js"), /PK\.buildPracticePlan/,
     "Picking Loop and Evolve must share the tested pure run planner");
-  assert.match(read("sw.js"), /fetch\(event\.request\)[\s\S]*caches\.match\(event\.request\)/,
-    "online sessions must prefer the deployed app and use cache only as an offline fallback");
+  assert.match(read("sw.js"), /function networkFirst\(event\) \{[\s\S]*caches\.match\(event\.request\)[\s\S]*fetch\(event\.request\)/,
+    "online sessions must load the deployed page and use the cached page only as a fallback");
+  assert.match(read("sw.js"), /event\.request\.mode !== "navigate" \? cacheFirst\(event\) : networkFirst\(event\)/,
+    "a page load never comes cache-first: the page is what names the current file versions");
   assert.match(read("js/fretboard.js"), /get N_FRETS\(\)/,
     "the road must use the selected instrument's fret range");
   // Version pins used to be written out by hand here, so every legitimate

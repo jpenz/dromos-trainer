@@ -364,13 +364,20 @@
     return notes;
   }
 
-  // Search: name, Greek name, or degrees ("b2 3" finds Hijaz and kin).
+  // Case and accents fold away, so "μοιρολοι" finds "Μοιρολόι" and
+  // "nikriz" finds "Nikriz"; the Greek final sigma reads as sigma.
+  function fold(value) {
+    return String(value == null ? "" : value).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/ς/g, "σ");
+  }
+  // Search: name, Greek name, or degrees ("b2 3" finds Hijaz and kin,
+  // "1 2 4 5 6" finds the miroloi).
   function searchScales(entries, query) {
-    const q = String(query || "").trim().toLowerCase();
-    if (!q) return entries;
-    const formula = /\d/.test(q) ? q.replace(/b/g, "♭").replace(/#/g, "♯").replace(/\s+/g, " ") : null;
+    const raw = String(query || "").trim().toLowerCase();
+    if (!raw) return entries;
+    const q = fold(raw);
+    const formula = /\d/.test(raw) ? raw.replace(/b/g, "♭").replace(/#/g, "♯").replace(/[\s,]+/g, " ").trim() : null;
     return entries.filter((e) => {
-      if (e.name.toLowerCase().indexOf(q) >= 0 || String(e.greek || "").toLowerCase().indexOf(q) >= 0) return true;
+      if (fold(e.name).indexOf(q) >= 0 || fold(e.greek).indexOf(q) >= 0) return true;
       if (!formula) return false;
       return (" " + lib().degreeLabels(e.offsets).join(" ") + " ").indexOf(" " + formula + " ") >= 0;
     });
@@ -382,7 +389,7 @@
     pcsOf, has, toggle, setRoot, setKey, autoSpell, chooseScale, entryFor, describe,
     degreeInfo, intervalName, scaleRoles, chordsFor, toneTable, markers, legend,
     addSaved, renameSaved, removeSaved, encodeHash, decodeHash, applyShared,
-    tapNotes, playTap, searchScales
+    tapNotes, playTap, searchScales, fold
   };
 
   // =========================== page controller ===============================

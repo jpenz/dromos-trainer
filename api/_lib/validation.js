@@ -9,7 +9,7 @@ export const PROGRESSIONS = {
   minor: ["i-bVII-i", "iv-bVII-i", "bVI-bVII-i"],
   harmonicMinor: ["iio-V-i", "iv-V-i", "bVI-ii-V-i"],
   ousak: ["i-bVII-i", "bII-i", "bII-bVII-i"],
-  hijaz: ["I-bII-I", "I-iv-I", "I-iv-bVII-I", "bII-I"]
+  hijaz: ["I-bII-I", "I-biidim7-I", "I-iv-I", "I-iv-bVII-I", "bII-I"]
 };
 
 const EVENT_TYPES = ["view_opened", "exercise_completed", "target_missed", "ear_answered", "coach_action_opened", "song_imported"];
@@ -35,7 +35,20 @@ export function coachContext(value) {
     studyId: raw.studyId == null ? null : member(raw.studyId, STUDIES, null),
     bpm: Number.isFinite(raw.bpm) ? Math.max(40, Math.min(200, Math.round(raw.bpm))) : 84,
     analysisChords: text(raw.analysisChords, 640),
-    analysisLine: text(raw.analysisLine, 960)
+    analysisLine: text(raw.analysisLine, 960),
+    chords: chordsContext(raw.chords)
+  };
+}
+
+// The Chords page: the scale, how much of the chord, and the degree in view.
+export const CHORD_DEPTHS = ["root", "five", "chord", "seventh"];
+function chordsContext(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  return {
+    mode: member(value.mode, ["scale", "chord"], "scale"),
+    scale: text(value.scale, 60),
+    depth: member(value.depth, CHORD_DEPTHS, "chord"),
+    degree: text(value.degree, 24)
   };
 }
 
@@ -103,5 +116,6 @@ export function selfTest() {
   check("unknown navigation is rejected", action({ kind: "navigate", view: "https://bad.example" }) === null);
   check("unknown study is rejected", action({ kind: "study", studyId: "whole-book-copy" }) === null);
   check("coach context cannot use unsupported tuning", coachContext({ tuningId: "anything" }).tuningId === "guitar");
+  check("chords context keeps only a known depth", coachContext({ chords: { depth: "loud", scale: "D Hijaz" } }).chords.depth === "chord");
   return { ok: tests.every((test) => test.pass), results: tests };
 }

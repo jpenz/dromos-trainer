@@ -21,6 +21,7 @@
     sarakatsianos: { url: "https://olympias.lib.uoi.gr/jspui/bitstream/teiep/512/1/lpm_000146.pdf", type: "academic thesis" },
     ordoulidis: { url: "https://etheses.whiterose.ac.uk/id/eprint/3230/1/Ordoulidis_Final.Thesis.pdf", type: "academic thesis" },
     papageorgiou: { url: "https://pergamos.lib.uoa.gr/uoa/dl/frontend/file/lib/default/data/2921734/theFile", type: "academic thesis" },
+    chianis: { url: "https://folkways-media.si.edu/docs/folkways/artwork/FW34024.pdf", type: "record liner notes" },
     katsanevaki: { url: "https://amsacta.unibo.it/id/eprint/3203/1/Microsoft_Word_-_Katsanevaki_MOISA%2CBologna__2_.pdf", type: "academic paper" },
     mwKurd: { url: "https://www.maqamworld.com/en/maqam/kurd.php", type: "teacher reference" },
     mwSuznak: { url: "https://www.maqamworld.com/en/maqam/suznak.php", type: "teacher reference" },
@@ -56,14 +57,19 @@
 
   const RAW = [
     // ---- Greek dromoi -------------------------------------------------------
-    S("matzore", "Matzore", "Ματζόρε", "dromos", [0, 2, 4, 5, 7, 9, 11], {
-      note: "Western major. Ordoulidis keeps it apart from Rast, whose 7th drops on the way down.",
-      src: ["bouzoukispot", "ordoulidis"]
+    S("matzore", "Matzore (Tsargiah)", "Ματζόρε (Τσαργκιάχ)", "dromos", [0, 2, 4, 5, 7, 9, 11], {
+      note: "Western major. The laouto teacher Christos Zotos calls it Tsargiah. Ordoulidis keeps it apart from Rast, whose 7th drops on the way down.",
+      src: ["bouzoukispot", "ordoulidis", "sarakatsianos"]
     }),
     S("rast", "Rast", "Ραστ", "dromos", [0, 2, 4, 5, 7, 9, 11], {
       descending: [0, 2, 4, 5, 7, 9, 10],
       note: "The 7th drops a semitone on the way down. Played without frets, the 3rd and 7th sit a little lower.",
       src: ["bouzoukispot", "ordoulidis", "goumas"]
+    }),
+    S("ousak_zotos", "Ousak (Zotos)", "Ουσάκ", "dromos", [0, 2, 3, 5, 7, 9, 10], {
+      descending: [0, 1, 3, 5, 7, 8, 10],
+      note: "As Christos Zotos teaches it on the laouto: it rises with a natural 2nd and a raised 6th and comes down through the notes of the other Ousak entry.",
+      src: ["sarakatsianos"]
     }),
     S("ousak", "Ousak", "Ουσάκ", "dromos", [0, 1, 3, 5, 7, 8, 10], {
       note: "The 2nd moves between ♭2 and 2 and the 6th is unstable. Frets give one fixed version.",
@@ -144,22 +150,40 @@
     }),
     S("neveser", "Neveser", "Νεβεσέρ", "dromos", [0, 2, 3, 6, 7, 8, 11], {
       disputed: true,
-      note: "Same notes as Niavent according to Ordoulidis. Goumas lists it separately.",
-      src: ["ordoulidis", "goumas"]
+      note: "Christos Zotos teaches Neveser with these notes, the same going up and coming down. Both theses on his teaching print them. Ordoulidis gives the same notes to Niavent. Goumas lists it separately.",
+      src: ["sarakatsianos", "ordoulidis", "goumas"]
     }),
     S("karsigar", "Karsigar (Kartsigar)", "Καρσιγάρ", "dromos", [0, 2, 3, 5, 6, 9, 10], {
-      note: "From one source group only. In makam practice the 2nd is lowered.",
-      src: ["bouzoukispot", "mixingaband"]
+      descending: [0, 1, 3, 5, 6, 9, 10],
+      note: "Zotos writes the name Katsigiar and lowers the 2nd on the way down. In makam practice the 2nd is lowered.",
+      src: ["bouzoukispot", "mixingaband", "sarakatsianos"]
+    }),
+    S("moustaar", "Moustaar", "Μουστάρ", "dromos", [0, 3, 4, 6, 7, 9, 11], {
+      descending: [0, 3, 4, 6, 7, 9, 10],
+      note: "From the laouto teaching of Christos Zotos. The 7th drops a semitone on the way down. Mystakidis does not teach it.",
+      src: ["sarakatsianos"]
+    }),
+    S("evic", "Evic", "Έβιτς", "dromos", [0, 1, 4, 6, 7, 8, 11], {
+      note: "From the laouto teaching of Christos Zotos: Hijazkar with a raised 4th. He calls the name Piraiotikos wrong for it. It turns up mostly inside Hijaz and Hijazkar taximia.",
+      src: ["sarakatsianos"]
     }),
 
     // ---- Epirus -------------------------------------------------------------
-    S("epirus_penta_major", "Epirotic pentatonic (major type)", "Πεντατονική ματζόρε (ηπειρώτικη)", "epirus", [0, 2, 5, 7, 9], {
-      note: "Degrees 1 2 4 5 6, not the Western major pentatonic. A neutral 3rd passes in the slide from 4 down to 2, and ♭7 turns up as a foreign note.",
-      src: ["papageorgiou", "katsanevaki"]
+    // Order matters here: the dance scale is listed before the miroloi, which
+    // has the same notes, so that five notes toggled by hand (1 2 4 5 6) are
+    // named as the scale and get its chords. The miroloi is a way of playing
+    // those notes over a held tonic, and is reached by choosing it.
+    S("epirus_penta_major", "Pogonisio major pentatonic", "Πωγωνίσιο ματζόρε (πεντατονική)", "epirus", [0, 2, 5, 7, 9], {
+      note: "Degrees 1 2 4 5 6, not the Western major pentatonic. The same notes as the miroloi, in dance tunes. A neutral 3rd passes in the slide from 4 down to 2, and ♭7 turns up as a foreign note.",
+      src: ["papageorgiou", "sarakatsianos", "katsanevaki"]
     }),
-    S("epirus_penta_minor", "Epirotic pentatonic (minor type)", "Πεντατονική μινόρε (ηπειρώτικη)", "epirus", [0, 3, 5, 7, 10], {
-      note: "Same five notes as the major type, centred on another note. Players mix the two.",
-      src: ["papageorgiou", "katsanevaki"]
+    S("miroloi", "Miroloi (Epirus lament)", "Μοιρολόι", "epirus", [0, 2, 5, 7, 9], {
+      note: "Degrees 1 2 4 5 6, with no 3rd. Free metre over a held tonic, and the melody leans on the 2nd. Players slide in notes of the minor type, and the band then goes into a pogonisio on the same tonic. One source writes the common Epirus major type as 1 2 3 5 6.",
+      src: ["papageorgiou", "chianis", "sarakatsianos"]
+    }),
+    S("epirus_penta_minor", "Pogonisio minor pentatonic", "Πωγωνίσιο μινόρε (πεντατονική)", "epirus", [0, 3, 5, 7, 10], {
+      note: "Degrees 1 ♭3 4 5 ♭7. The same five notes as the major type, centred on another note. Players mix the two.",
+      src: ["papageorgiou", "sarakatsianos", "katsanevaki"]
     }),
     S("epirus_penta_minor_sharp4", "Epirotic minor pentatonic, raised 4th", "Πεντατονική μινόρε με οξυμένη 4η", "epirus", [0, 3, 6, 7, 10], {
       note: "From a single recording (Chalilis, Parakalamos). The raised 4th is played less than a semitone below the 5th.",
@@ -189,7 +213,7 @@
       src: ["wikiPenta"]
     }),
     S("minor_pentatonic", "Minor pentatonic", "Πεντατονική μινόρε", "western", [0, 3, 5, 7, 10], {
-      note: "Same notes as the Epirotic minor type.",
+      note: "Degrees 1 ♭3 4 5 ♭7. The same notes as the Pogonisio minor pentatonic of Epirus.",
       src: ["wikiPenta"]
     }),
     S("blues", "Blues", "Μπλουζ", "western", [0, 3, 5, 6, 7, 10], { src: ["wikiBlues"] }),
@@ -211,6 +235,87 @@
 
   function families() { return FAMILIES.map((f) => ({ id: f.id, label: f.label })); }
   function byFamily(id) { return SCALES.filter((s) => s.family === id); }
+
+  // Extra notes: notes a scale uses that are not in its rising form. Roles:
+  //   down     comes in on the way down
+  //   up       comes in on the way up
+  //   pull     a note drawn toward its neighbour
+  //   passing  touched in passing, or the note that turns the scale into another
+  //   chord    a note the teacher's chords add to the scale
+  // Every entry names where it was read (a key of SRC and the PDF page).
+  // Notes that only differ on the way down are read from `descending` and
+  // need no entry here unless a source says more about them.
+  const X = (semis, role, says, src, page) => ({ semis, role, says, src, page: page || "" });
+  const SAR = "sarakatsianos", PAP = "papageorgiou";
+  const NIKRIZ_STEP = "In his taximi a chromatic step from the tonic to the 2nd leads to the chord on the 5th.";
+  const NEVESER_X = [
+    X(5, "passing", "Lower the 4th, with a stop on the 3rd, and it is Niavent.", SAR, "111"),
+    X(9, "passing", "A raised 6th and a lowered 7th in passing turn it toward Nikriz.", SAR, "111"),
+    X(10, "passing", "A raised 6th and a lowered 7th in passing turn it toward Nikriz.", SAR, "111"),
+    X(1, "passing", NIKRIZ_STEP, SAR, "110")
+  ];
+  const NIAVENT_X = [X(6, "passing", "Raise the 4th and the scale is Neveser.", SAR, "78")];
+  const EVIC_X = [X(5, "chord", "Zotos's chords keep the natural 4th, as in Hijazkar.", SAR, "43")];
+  const SEGIAH_X = [X(2, "chord", "Over the chord on the 5th the 2nd is natural.", SAR, "27")];
+  const PENTA_MINOR_X = [
+    X(2, "chord", "Grace notes fill out Zotos's chords, so that none lacks its 3rd.", SAR, "71-72"),
+    X(8, "chord", "Grace notes fill out Zotos's chords, so that none lacks its 3rd.", SAR, "71-72")
+  ];
+  const EXTRA = {
+    rast: [X(10, "down", "Mystakidis and Grigoriadis lower the 7th coming down. Zotos keeps it natural on the laouto.", SAR, "23-24")],
+    segiah_forum: SEGIAH_X, houzam_list: SEGIAH_X,
+    hijaz: [X(11, "passing", "The 7th is often raised, which turns Hijaz toward Hijazkar.", SAR, "41")],
+    hijazkar: [X(6, "pull", "At the opening of his taximi the 4th is raised, pulled toward the 5th.", SAR, "93-94")],
+    evic: EVIC_X, piraeotikos: EVIC_X,
+    ousak_zotos: [X(6, "passing", "In his taximi the 5th is lowered: Nikriz on the 3rd, Katsigiar on the tonic.", SAR, "99")],
+    karsigar: [X(7, "passing", "The 5th is raised for a turn to Huseini and lowered to come back.", SAR, "103")],
+    nikriz: [
+      X(11, "up", "Zotos raises the 7th on the way up and lets it fall coming down.", SAR, "56"),
+      X(5, "passing", "A short stop on the lowered 4th hints at Niavent.", SAR, "105"),
+      X(1, "passing", NIKRIZ_STEP, SAR, "106")
+    ],
+    niavent_minor: NIAVENT_X, harmonic_minor: NIAVENT_X,
+    neveser: NEVESER_X, niavent_neveser: NEVESER_X,
+    sabah: [
+      X(1, "down", "The 2nd is lowered on the way down, an Ousak ending.", SAR, "65"),
+      X(11, "pull", "The 7th is raised as a pull to the tonic. Zotos also puts the top of Sabah a semitone under the octave.", SAR, "64, 114")
+    ],
+    miroloi: [
+      X(10, "passing", "The flat 7th, foreign to the scale, ornaments the 2nd: a figure of the Parakalamos school.", PAP, "38"),
+      X(3, "passing", "The flat 3rd ornaments the 2nd as a foreign note, and the lament turns for a while to the minor pentatonic.", PAP, "37, 40")
+    ],
+    epirus_penta_minor: PENTA_MINOR_X, minor_pentatonic: PENTA_MINOR_X,
+    epirus_penta_major: [
+      X(4, "chord", "Zotos's chords on the 1st and the 5th are major. Grace notes supply the 3rd the scale lacks.", SAR, "70"),
+      X(11, "chord", "Zotos's chords on the 1st and the 5th are major. Grace notes supply the 3rd the scale lacks.", SAR, "70")
+    ]
+  };
+  const EXTRA_ROLES = deepFreeze([
+    { id: "down", label: "Coming down" }, { id: "up", label: "Going up" }, { id: "pull", label: "Pulled" },
+    { id: "passing", label: "In passing" }, { id: "chord", label: "In the chords" }
+  ]);
+
+  // The extra notes of a scale, lowest first: [{ semis, role, says, source: { url, type } | null, page }].
+  function extras(id) {
+    const scale = get(id);
+    if (!scale) return [];
+    const base = scale.offsets.map((s) => ((s % 12) + 12) % 12);
+    const out = [];
+    const seen = {};
+    const table = Object.prototype.hasOwnProperty.call(EXTRA, id) ? EXTRA[id] : [];
+    table.forEach((x) => {
+      if (base.indexOf(x.semis) >= 0 || seen[x.semis]) return;
+      seen[x.semis] = true;
+      out.push({ semis: x.semis, role: x.role, says: x.says, source: { url: SRC[x.src].url, type: SRC[x.src].type }, page: x.page });
+    });
+    (scale.descending || []).forEach((s) => {
+      const semis = ((s % 12) + 12) % 12;
+      if (base.indexOf(semis) >= 0 || seen[semis]) return;
+      seen[semis] = true;
+      out.push({ semis, role: "down", says: "Comes in on the way down.", source: null, page: "" });
+    });
+    return out.sort((a, b) => a.semis - b.semis);
+  }
   function get(id) { return typeof id === "string" && Object.prototype.hasOwnProperty.call(BY_ID, id) ? BY_ID[id] : null; }
 
   // ---- pitch helpers --------------------------------------------------------
@@ -541,7 +646,7 @@
 
   window.ScaleLibrary = {
     SCALES, FAMILIES: deepFreeze(families()),
-    families, byFamily, get, match,
+    families, byFamily, get, match, extras, EXTRA_ROLES,
     spell, degreeLabels, intervalLabels, chords, validate, oneLetter,
     parseRoot, normalize
   };

@@ -51,6 +51,8 @@
   const TYPES = Object.freeze([
     T("maj",  "major",              "",      [0, 4, 7],     ["R", "3", "5"], [], "triad"),
     T("min",  "minor",              "m",     [0, 3, 7],     ["R", "b3", "5"], [], "triad"),
+    // The root alone: one note, or the same note on several courses.
+    T("root", "root only",          "",      [0],           ["R"], [], "triad"),
     T("five", "open fifth",         "5",     [0, 7],        ["R", "5"], [], "triad"),
     T("sus4", "suspended 4th",      "sus4",  [0, 5, 7],     ["R", "4", "5"], [], "triad"),
     T("sus2", "suspended 2nd",      "sus2",  [0, 2, 7],     ["R", "2", "5"], [], "triad"),
@@ -109,15 +111,25 @@
   function accidental(n) { return n > 0 ? "♯".repeat(n) : "♭".repeat(-n); }
   // Note names of a chord, one letter per chord degree: D major is D F♯ A,
   // never D G♭ A. Returns [] for a root it cannot read.
+  const PLAIN_SHARP = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"];
+  const PLAIN_FLAT = ["C", "D♭", "D", "E♭", "E", "F", "G♭", "G", "A♭", "A", "B♭", "B"];
   function spell(rootName, typeId) {
     const root = parseRoot(rootName);
     const t = type(typeId);
     if (!root || !t) return [];
+    // Diminished chords are written with plain notes, as the laouto theses
+    // print them: D flat diminished 7th is D flat, E, G, B flat, not F flat,
+    // A double flat, C double flat.
+    const plain = typeId === "dim" || typeId === "dim7";
+    const sharpRoot = /♯|#/.test(String(rootName));
     return t.iv.map((semis, k) => {
       const li = (root.letter + ROLE[t.roles[k]].degree - 1) % 7;
-      let dev = mod12(root.pc + semis) - LETTER_PC[li];
+      const pc = mod12(root.pc + semis);
+      let dev = pc - LETTER_PC[li];
       if (dev > 6) dev -= 12;
       if (dev < -6) dev += 12;
+      const awkward = Math.abs(dev) > 1 || (dev === -1 && (li === 0 || li === 3)) || (dev === 1 && (li === 2 || li === 6));
+      if (plain && k > 0 && awkward) return (sharpRoot ? PLAIN_SHARP : PLAIN_FLAT)[pc];
       return LETTERS[li] + accidental(dev);
     });
   }
@@ -250,7 +262,7 @@
       notes,
       bass: { course: bass.course, fret: bass.fret, midi: bass.midi, pc: bass.pc, role: bass.role, roleLabel: bass.roleLabel },
       inversion,
-      inversionName: t.roles.length === 2
+      inversionName: t.roles.length === 1 ? "Root only" : t.roles.length === 2
         ? (inversion === 0 ? "Root in the bass" : "5th in the bass")
         : (INVERSION_NAME[inversion] || "Root position"),
       rootCourse, movable: opens === 0,

@@ -223,6 +223,32 @@ Everything below the region uses `var(--token)` or `color-mix(in oklab, var(--to
 
 Measured WCAG contrast: body text is at least 11:1 on every surface in every theme; `--text-2` at least 6.8:1; `--text-3` at least 4.4:1 (use it on bg, panel and control only, never on `--surface-selected`); on-accent on accent 10.3:1 (Graphite, Stage) and 5.9:1 (Marble). Role fills are at least 4.1:1 against the neck well and carry their label at 4.9:1 or more.
 
+### Wide-gamut screens (Display P3)
+
+Under `@media (color-gamut: p3)` the accent and three role colours swap to OKLCH values with the same lightness as the sRGB token and more chroma. Lightness drives contrast, so every pair moved by less than 0.1. Measured 11 Dec 2026 with `work/dromos-research/palette/palette_check.py` maths, luminance taken from unclamped linear RGB; every value checked inside the P3 gamut. Root stays neutral. Marble's 7th is not swapped: at the higher chroma it still fits sRGB, so P3 adds nothing. Graphite and Stage share the values.
+
+| Token | Graphite and Stage (P3) | Contrast before to after | Marble (P3) | Contrast before to after |
+|---|---|---|---|---|
+| accent | oklch(0.799 0.205 172) | on-accent 10.26 to 10.49 | oklch(0.500 0.185 252) | on-accent 5.87 to 5.93 |
+| accent-hover | oklch(0.850 0.200 172) | 12.05 to 12.34 | oklch(0.450 0.165 252) | 7.28 to 7.34 |
+| accent-pressed | oklch(0.741 0.190 172) | 8.34 to 8.52 | oklch(0.411 0.150 252) | 8.62 to 8.68 |
+| role-third | oklch(0.660 0.195 48) | label 5.74 to 5.69 (Stage 6.31 to 6.27) | oklch(0.540 0.185 40) | label 5.46 to 5.51, well 4.60 to 4.64 |
+| role-fifth | oklch(0.620 0.180 240) | label 5.32 to 5.32 (Stage 5.86) | oklch(0.541 0.135 232) | label 4.92 to 4.91, well 4.15 to 4.14 |
+| role-seventh | oklch(0.860 0.145 328) | label 11.83 to 11.76 | unchanged #5935BE | |
+
+The block sits inside the THEME TOKENS region with indented selectors; the dark values use `:root:not([data-theme="marble"])` so they never override Marble's 7th.
+
+### Chords page additions (v119)
+
+- Number-row tiles use `--surface-panel`; the selected tile `--accent-subtle`; an extra (a teacher's chord outside the row) is an outlined tile. The "Main" tag is neutral (`--surface-selected`), never the accent.
+- Chord-box frets and strings are 1 px `<line>` elements on half-pixel coordinates with `shape-rendering: crispEdges` and `vector-effect: non-scaling-stroke`; dots keep anti-aliasing.
+- Layout follows the page's width through `container: cxpage / inline-size` on `#panelChords`, not the window. Phone strips scroll-snap to their cells.
+- `prefers-contrast: more` steps box lines, row rules and unselected pill edges up one token.
+- Selected controls take weight 600, the same as `.cx-pill[aria-pressed="true"]`; 700 is kept for numerals and chord names.
+- Chord boxes have no pixel size: `width = viewBox width x clamp(1px, 0.11cqi, 1.6px)` (family grid caps at 1.35px), so grips and finger numbers grow on iPads and 4K screens. Dots follow `--marker-scale` like neck markers (larger on Stage).
+- Compact layout (`.cx-compact`, set by the page when it is 600 px wide or less or the screen is 480 px tall or less): the key row sits at the top of the scale list and the scale button names the key; Share, Numbers/Names and Options share one More panel beside Strum; the usage line is one line with More; the number row is one sideways snap row. `.cx-short` (landscape phones) also puts the depth control and its line on one row.
+- At Root depth every other place the root lives is a hollow ring in `--role-root` with R.
+
 ### The rules
 
 - **The accent has two jobs only:** the primary action on the page, and the current selection or the playing position. Kickers, numbered discs, finger numbers, section labels, musical accents and notices are neutral text.

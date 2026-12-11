@@ -59,7 +59,7 @@ test("every catalogue entry is well formed and ids are unique", () => {
   }
   assert.equal(L.get("nope"), null);
   assert.deepEqual(L.byFamily("epirus").map((s) => s.id),
-    ["epirus_penta_major", "epirus_penta_minor", "epirus_penta_minor_sharp4"]);
+    ["epirus_penta_major", "miroloi", "epirus_penta_minor", "epirus_penta_minor_sharp4"]);
   // The research JSON plus the app's natural and harmonic minor.
   for (const id of ["rast", "ousak", "hijaz", "hijazkar", "piraeotikos", "tabahaniotikos", "sabah", "nikriz",
     "neveser", "karsigar", "matzore", "ionian", "dorian", "phrygian", "lydian", "mixolydian", "aeolian", "locrian",
@@ -314,4 +314,51 @@ test("validate() guards custom scales before saving", () => {
   assert.equal(L.validate({ name: "Float", offsets: [0, 4.5, 7] }).ok, false);
   assert.equal(L.validate(null).ok, false);
   assert.ok(L.validate({ name: "", offsets: [0] }).errors.length >= 2);
+});
+
+test("extra notes: outside the rising form, with a role and where it was read", () => {
+  const SL = lib;
+  const roles = Array.from(SL.EXTRA_ROLES, (r) => r.id);
+  assert.deepEqual(roles, ["down", "up", "pull", "passing", "chord"]);
+  let withExtras = 0;
+  for (const scale of SL.SCALES) {
+    const list = Array.from(SL.extras(scale.id));
+    if (list.length) withExtras++;
+    const seen = new Set();
+    let last = -1;
+    for (const x of list) {
+      assert.ok(Number.isInteger(x.semis) && x.semis > 0 && x.semis < 12, scale.id);
+      assert.ok(!Array.from(scale.offsets).includes(x.semis), scale.id + ": " + x.semis + " is not a note of the rising scale");
+      assert.ok(!seen.has(x.semis), scale.id + ": one entry to a note");
+      seen.add(x.semis);
+      assert.ok(x.semis > last, scale.id + ": lowest first");
+      last = x.semis;
+      assert.ok(roles.includes(x.role), scale.id + " " + x.role);
+      assert.ok(x.says.length > 0 && x.says.length <= 200);
+      assert.doesNotMatch(x.says, /—/);
+      if (x.source) { assert.match(x.source.url, /^https:\/\//); assert.ok(x.source.type.length > 0); }
+      else assert.equal(x.role, "down", scale.id + ": only notes read off the descending form go without a page");
+    }
+    // Every note that differs on the way down is among them.
+    for (const s of Array.from(scale.descending || [])) {
+      if (!Array.from(scale.offsets).includes(s)) assert.ok(seen.has(s), scale.id + " down " + s);
+    }
+  }
+  assert.ok(withExtras >= 20);
+  const of = (id) => Array.from(SL.extras(id), (x) => x.semis + ":" + x.role);
+  assert.deepEqual(of("rast"), ["10:down"]);
+  assert.deepEqual(of("ousak_zotos"), ["1:down", "6:passing", "8:down"]);
+  // Zotos's Nikriz rises with a natural 7th.
+  assert.deepEqual(of("nikriz"), ["1:passing", "5:passing", "11:up"]);
+  assert.deepEqual(of("neveser"), of("niavent_neveser"));
+  assert.deepEqual(of("miroloi"), ["3:passing", "10:passing"]);
+  assert.deepEqual(of("ionian"), []);
+  assert.deepEqual(of("nope"), []);
+  assert.deepEqual(of("__proto__"), []);
+});
+
+test("1 2 4 5 6 toggled by hand is named as the dance scale, not as the miroloi", () => {
+  const hits = Array.from(L.match([2, 4, 7, 9, 11], 2), (s) => s.id);
+  assert.deepEqual(hits, ["epirus_penta_major", "miroloi"]);
+  assert.deepEqual([...L.get("miroloi").offsets], [...L.get("epirus_penta_major").offsets]);
 });
