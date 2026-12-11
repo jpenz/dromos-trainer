@@ -85,7 +85,8 @@
     const s = SL() ? SL().get(id) : null;
     const name = shortName(s ? s.name : id);
     const z = zotosOther(id);
-    if (!z) return name;
+    // "Matzore (Tsargiah)" already carries Zotos's name.
+    if (!z || fold(name).indexOf(fold(z)) >= 0) return name;
     return /\)$/.test(name) ? name.replace(/\)$/, ", " + z + ")") : name + " (" + z + ")";
   }
 
@@ -383,6 +384,32 @@
     clearTrail();
   }
   function clearTrail() { trail.steps = []; trail.used = null; }
+  // One move along a flow from the scale the page shows (cur = { id, rootPc,
+  // acc, name }), on the shared trail: the chips above the neck and the
+  // scale sheet's rows both move this way. A move that lands where Back
+  // would go is Back. go(to) moves the page; now() reads where it landed
+  // (a refused move leaves no step). Returns "move", "back" or "".
+  function travel(flow, cur, go, now) {
+    if (!flow || !cur) return "";
+    const to = { id: flow.to, rootPc: mod12(cur.rootPc + flow.at) };
+    if (isBackTarget(trail.steps, to)) return backOnce(go) ? "back" : "";
+    const step = { from: { id: cur.id, rootPc: cur.rootPc, acc: cur.acc, name: cur.name }, to, flow };
+    trail.steps = trailPush(trail.steps, step);
+    trail.used = step;
+    if (go) go({ id: to.id, rootPc: to.rootPc });
+    const here = now ? now() : null;
+    if (!here || here.id !== to.id || mod12(here.rootPc) !== to.rootPc) { trail.steps = trail.steps.slice(0, -1); trail.used = null; return ""; }
+    return "move";
+  }
+  // Back one step on the shared trail; false when there is none.
+  function backOnce(go) {
+    const { steps, step } = trailBack(trail.steps);
+    if (!step) return false;
+    trail.steps = steps;
+    trail.used = null;
+    if (go) go({ id: step.from.id, rootPc: step.from.rootPc, acc: step.from.acc });
+    return true;
+  }
 
   // ============================ the picker (DOM) ===============================
   // opts = {
@@ -812,27 +839,19 @@
       const to = { id: chip.flow.to, rootPc: mod12(cur.rootPc + chip.flow.at) };
       // Back where the last move came from: that is Back.
       if (isBackTarget(trail.steps, to)) { goBack(); return; }
-      const step = { from: { id: cur.id, rootPc: cur.rootPc, acc: cur.acc, name: cur.name }, to, flow: chip.flow };
-      trail.steps = trailPush(trail.steps, step);
-      trail.used = step;
       held = null;
       key = "";
-      if (o.go) o.go({ id: to.id, rootPc: to.rootPc });
-      // The page may have kept the old scale (the move was refused): no trail then.
-      const now = here();
-      if (!now || now.id !== to.id || mod12(now.rootPc) !== to.rootPc) { trail.steps = trail.steps.slice(0, -1); trail.used = null; }
+      // The page may keep the old scale (the move was refused): no trail then.
+      travel(chip.flow, cur, o.go, here);
       render();
       restore("back");
     }
     function goBack() {
-      const { steps, step } = trailBack(trail.steps);
-      if (!step) return;
-      trail.steps = steps;
-      trail.used = null;
+      if (!trail.steps.length) return;
       say = null;
       held = null;
       key = "";
-      if (o.go) o.go({ id: step.from.id, rootPc: step.from.rootPc, acc: step.from.acc });
+      backOnce(o.go);
       render();
       restore("chip");
     }
@@ -905,7 +924,7 @@
     nextIndex, label, buttonName, placement, aliasOf, shortName, zotosOther, flowName,
     relationText, chipText, chipName, flowChips, hasBand, isFlowTarget, changesText, moveLine, focusLine, lineText, lineHtml,
     extraSource, extraLine, sameText,
-    trailPush, trailBack, trailHolds, isBackTarget, backText, setProfile, clearTrail, trail,
+    trailPush, trailBack, trailHolds, isBackTarget, backText, setProfile, clearTrail, travel, backOnce, trail,
     create, flows, words
   });
 })(typeof window !== "undefined" ? window : globalThis);

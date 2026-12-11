@@ -92,7 +92,9 @@
       extras: r.extras !== false,
       saved: cleanSaved(r.saved),
       // The scale picker's chosen lens and recent scales (js/scale-picker.js).
-      lens: picker(r).lens, recent: picker(r).recent
+      lens: picker(r).lens, recent: picker(r).recent,
+      // The scale sheet open or closed, as the player left it; null: by the width (js/scale-sheet.js).
+      sheet: r.sheet === true ? true : r.sheet === false ? false : null
     };
   }
   const defaults = () => cleanPrefs(null);
@@ -490,7 +492,7 @@
   let mounted = false;
   let visible = false;
   // ui.tile: the chord tile chosen while no progression is open ({ key, chord }).
-  const ui = { tile: null, arm: false, about: false, form: null };
+  const ui = { tile: null, arm: false, form: null };
   let geom = null;
   let geomKey = "";
   let saveTimer = 0;
@@ -507,6 +509,7 @@
   let pairsKey = "";
   let pickerUi = null;   // the scale picker (js/scale-picker.js)
   let flowBox = null;    // the "Moves to" chips under the scale name
+  let sheet = null;      // the scale sheet, the last block (js/scale-sheet.js)
   let formulaKey = "";
 
   const $ = (id) => document.getElementById(id);
@@ -584,7 +587,7 @@
     $("exploreActions").innerHTML =
       '<button type="button" id="exploreSettings" class="nx-btn nx-settings-toggle" aria-expanded="false" aria-controls="exploreControls">Settings</button>' +
       '<button type="button" id="exploreRootPick" class="nx-btn nx-rootpick" aria-pressed="false">Set root</button>' +
-      '<button type="button" id="exploreAbout" class="nx-btn" aria-expanded="false" aria-controls="exploreAboutText" hidden>About</button>' +
+      '<button type="button" id="exploreAbout" class="nx-btn" hidden>About</button>' +
       '<button type="button" id="exploreSave" class="nx-btn" hidden>Save</button>' +
       '<button type="button" id="exploreRename" class="nx-btn" hidden>Rename</button>' +
       '<button type="button" id="exploreDelete" class="nx-btn" hidden>Delete</button>' +
@@ -707,6 +710,11 @@
       if (host.openChords) host.openChords({ mode: "scale", degree: grips.getAttribute("data-pg-grips") });
       return;
     }
+    // "Open in Chords", at the right of the chords' heading: the Chords page on this scale and key.
+    if (t.closest("[data-pg-tochords]")) {
+      if (host.openChords) host.openChords({ mode: "scale" });
+      return;
+    }
     const tile = t.closest("[data-pg-tile]");
     if (tile) { chooseTile(tile.getAttribute("data-pg-tile"), tile); return; }
     const depth = t.closest("[data-pg-depth]");
@@ -727,7 +735,8 @@
       renderChips();
       return;
     }
-    if (id === "exploreAbout") { ui.about = !ui.about; renderHead(); return; }
+    // About: the scale sheet at the foot of the page opens and comes into view.
+    if (id === "exploreAbout") { if (sheet) sheet.reveal(); return; }
     if (id === "exploreSave") { openForm("save"); return; }
     if (id === "exploreRename") { openForm("rename"); return; }
     if (id === "exploreSaveCancel") { closeForm(); return; }
@@ -877,8 +886,21 @@
     renderControls();
     renderChips();
     renderBlocks();
+    renderSheet();
     renderNeck(!!forceNeck);
     renderLegend();
+  }
+
+  // The scale sheet, the last block on the page; About shows when it has something to say.
+  function renderSheet() {
+    const m = sheet ? sheet.update() : null;
+    $("exploreAbout").hidden = !(m && m.sections.length);
+  }
+  function sheetScale() {
+    if (!st) return null;
+    const d = describe(st);
+    if (d.empty) return null;
+    return { id: d.entry && !d.entry.mine ? d.entry.id : "", rootPc: st.root, acc: st.acc, name: d.name, offsets: st.offsets.slice() };
   }
 
   function renderHead() {
@@ -900,16 +922,6 @@
     if (d.entry && d.entry.disputed) tags.push("Sources differ");
     if (d.entry && d.entry.mine) tags.push("My scale");
     $("exploreTags").innerHTML = tags.map((tag) => `<span class="nx-tag">${esc(tag)}</span>`).join("");
-    const entry = d.entry && !d.entry.mine ? d.entry : null;
-    const hasAbout = !!(entry && (entry.note || entry.sources.length));
-    $("exploreAbout").hidden = !hasAbout;
-    $("exploreAbout").setAttribute("aria-expanded", String(hasAbout && ui.about));
-    const about = $("exploreAboutText");
-    about.hidden = !(hasAbout && ui.about);
-    if (hasAbout && ui.about) {
-      const types = entry.sources.map((src) => `<a href="${esc(src.url)}" target="_blank" rel="noopener">${esc(src.type)}</a>`).join(", ");
-      about.innerHTML = (entry.note ? `<p>${esc(entry.note)}</p>` : "") + (types ? `<p class="nx-sources">Sources: ${types}</p>` : "");
-    }
     const t = tuning();
     $("exploreSummary").textContent = t.name + " · frets " + st.from + " to " + st.to;
     if (flowBox) flowBox.render();
@@ -1145,7 +1157,8 @@
     const depthSeg = '<div class="nx-seg pg-depth" role="group" aria-label="How much of the chord">' +
       CMd.DEPTHS.map((v) => `<button type="button" data-pg-depth="${v}" aria-pressed="${v === prefs.depth}">${esc(CMd.DEPTH_LABEL[v])}</button>`).join("") + "</div>";
     const cur = currentTile();
-    box.innerHTML = `<div class="pg-chartsbar">${title}${depthSeg}</div>` +
+    const toChords = host.openChords ? '<button type="button" class="cx-link pg-tochords" data-pg-tochords>Open in Chords</button>' : "";
+    box.innerHTML = `<div class="pg-chartsbar">${title}<div class="pg-chartsend">${depthSeg}${toChords}</div></div>` +
       (charts.length ? `<div class="pg-tiles" role="group" aria-label="Chords of the scale, one per degree">${charts.map((tile) => chartTile(tile, cur, lefty)).join("")}</div>`
         : '<p class="nx-quiet">This scale has too few notes for chords.</p>');
     if (had) restoreFocus(box, had);
@@ -1154,11 +1167,11 @@
   function focusIn(box) {
     const a = document.activeElement;
     if (!a || !box.contains(a)) return null;
-    for (const attr of ["data-pg-tile", "data-pg-depth", "data-pg-grips"]) if (a.hasAttribute(attr)) return [attr, a.getAttribute(attr)];
+    for (const attr of ["data-pg-tile", "data-pg-depth", "data-pg-grips", "data-pg-tochords"]) if (a.hasAttribute(attr)) return [attr, a.getAttribute(attr)];
     return ["data-pg-tile", ""];
   }
   function restoreFocus(box, k) {
-    const next = (k[1] ? box.querySelector(`[${k[0]}="${k[1]}"]`) : null) || box.querySelector('[data-pg-tile][aria-pressed="true"]') || box.querySelector("[data-pg-tile]");
+    const next = box.querySelector(k[1] ? `[${k[0]}="${k[1]}"]` : `[${k[0]}]`) || box.querySelector('[data-pg-tile][aria-pressed="true"]') || box.querySelector("[data-pg-tile]");
     if (next) next.focus({ preventScroll: true });
   }
 
@@ -1317,11 +1330,18 @@
           return { id: d.entry && !d.entry.mine ? d.entry.id : "", rootPc: st.root, acc: st.acc, name: d.name };
         },
         // A move: the key and the scale together; Back also puts the spelling back.
-        go: (to) => {
-          const next = chooseScale(setKey(st, to.rootPc), to.id);
-          commit(to.acc ? Object.assign({}, next, { acc: to.acc }) : autoSpell(next));
-          status("");
-        }
+        go: moveTo
+      });
+    }
+    if (window.ScaleSheet && $("exploreSheet")) {
+      sheet = window.ScaleSheet.create({
+        root: $("exploreSheet"), id: "exploreSheet",
+        current: sheetScale,
+        stored: () => (st ? st.sheet : null),
+        store: (open) => { if (!st) return; st = Object.assign({}, st, { sheet: !!open }); persist(); },
+        go: moveTo,
+        now: () => { const c = sheetScale(); return c ? { id: c.id, rootPc: c.rootPc } : null; },
+        moved: () => { if (flowBox) flowBox.render(); }
       });
     }
     placeNotes();
@@ -1331,6 +1351,12 @@
       if (mq.addEventListener) mq.addEventListener("change", onMq); else if (mq.addListener) mq.addListener(onMq);
     }
     mounted = true;
+  }
+
+  function moveTo(to) {
+    const next = chooseScale(setKey(st, to.rootPc), to.id);
+    commit(to.acc ? Object.assign({}, next, { acc: to.acc }) : autoSpell(next));
+    status("");
   }
 
   function syncRange() {
@@ -1351,7 +1377,7 @@
     keysKey = ""; pairsKey = "";
     const tonic = host.tonicPc();
     if (Number.isInteger(tonic) && st.offsets.length) st.root = mod12(tonic);
-    ui.tile = null; ui.arm = false; ui.about = false;
+    ui.tile = null; ui.arm = false;
     chartsKey = "";
     closeForm();
     const decoded = typeof location !== "undefined" ? decodeHash(location.hash, host.tunings().map((t) => t.id)) : null;

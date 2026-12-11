@@ -26,7 +26,8 @@
       terms: [["Root", "The home note of the scale, drawn with a double ring."], ["Custom", "A set of notes changed from a named scale. Save keeps it under My scales on this device."], ["Octave pair", "On the laouto the C, G and D courses pair a thick string with a thin one an octave higher."],
         ["Extra notes", "Small notes in brackets, like (♭7), are notes a source says the scale also uses, for example coming down or in passing. Tap one in the line under the scale name, or on the neck, to read what the source says."],
         ["Scale list", "Group the scales by family, by major or minor, or by where they are played; Mine holds your recent and saved scales. Typing searches every scale whatever the group."],
-        ["Moves to and Back", "Moves to lists the scales a source shows this dromos moving to; a tap changes the key and the scale together. Back goes back one move at a time."]],
+        ["Moves to and Back", "Moves to lists the scales a source shows this dromos moving to; a tap changes the key and the scale together. Back goes back one move at a time."],
+        ["About", "Opens the scale sheet, the last block on the page: the notes, the family, where the dromos moves, the tunes Zotos names, what the teachers say and the sources. Tap its title to close or open it; the page remembers that choice."]],
       targetId: "exploreNeck"
     },
     chords: {
@@ -46,7 +47,8 @@
         ["Index barre", "Dimitris Mystakidis lays the index across two courses and the other fingers take the rest; his movable shapes come in two families, root on the C course and root on the G course (Skotis 2008, Machairiotis 2015)."],
         ["Stretch", "A grip wider than a comfortable hand on this neck, measured in millimetres. On the 71 cm laouto two frets fit the hand anywhere, three from about fret 3 up, four from about fret 7 up."],
         ["Scale list", "Group the scales by family, by major or minor, or by where they are played; Mine holds your recent and saved scales. Typing searches every scale whatever the group."],
-        ["Moves to and Back", "Moves to lists the scales a source shows this dromos moving to; a tap changes the key and the scale together. Back goes back one move at a time."]
+        ["Moves to and Back", "Moves to lists the scales a source shows this dromos moving to; a tap changes the key and the scale together. Back goes back one move at a time."],
+        ["About the scale", "The last block on the page, as on the Fretboard page: the notes, the family, where the dromos moves, each laouto teacher's chords for it, what the teachers say, and every source the page cites. What the teachers say about chords opens their notes on Concepts."]
       ],
       notes: [
         "The laouto keeps the beat and holds the tonal centre with few chords: the main chords of the dromos, about one per bar (Zotos, reported in Sarakatsianos 2011).",
@@ -266,7 +268,8 @@
       steps: ["Read the top answer of each concept card before opening its detail.", "Choose the one layer that most clearly breaks in your playing.", "Do its smallest drill, then return to the original phrase and listen for one improvement."],
       done: "You can name the cause of the problem and test it with a smaller exercise.",
       why: "Separating causes makes practice faster: timing is not repaired by more note choices, and unclear harmony is not repaired by playing faster.",
-      terms: [["Pyramid", "The main answer comes first; supporting reasons and details follow underneath."], ["Layer", "One part of playing, such as time, harmony, route, or articulation."], ["Smallest drill", "The least complicated version that still tests the problem."]],
+      terms: [["Pyramid", "The main answer comes first; supporting reasons and details follow underneath."], ["Layer", "One part of playing, such as time, harmony, route, or articulation."], ["Smallest drill", "The least complicated version that still tests the problem."],
+        ["What the teachers say", "What named laouto teachers say, each line with its source and page: their words in summary, not the app's advice. Choose a topic or search with two letters or more; a link such as Nikriz on the neck opens that scale on the Fretboard page in your key."]],
       targetId: "conceptPyramid"
     },
     coach: {

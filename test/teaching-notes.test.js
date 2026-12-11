@@ -66,3 +66,18 @@ test("search reads the text and the teacher, any word order", () => {
   assert.deepEqual(hits(""), []);
   assert.deepEqual(hits("zzzz"), []);
 });
+
+test("a note or a family line reads on its own: it names its family, its rule and its player", () => {
+  const leans = /\b(this family|the rule|that rule|this dromos)\b/i;
+  for (const x of TN.NOTES) {
+    assert.doesNotMatch(x.says, leans, x.id);
+    // A thesis note is about someone else, so it has to name him before "he" or "his".
+    if (x.who === "thesis") {
+      const he = x.says.search(/\b(he|his)\b/i);
+      const name = x.says.search(/Zotos|Mystakidis|Grigoriadis|Hatzopoulos/);
+      if (he >= 0) assert.ok(name >= 0 && name < he, x.id + ": " + x.says);
+    }
+  }
+  for (const f of SF.FAMILIES) for (const text of [f.says, f.kept]) assert.doesNotMatch(text, leans, f.id);
+  assert.doesNotMatch(TN.WHO.thesis, /author/i, "the thesis author has a name");
+});

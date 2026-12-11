@@ -28,7 +28,7 @@
     })();
   </script>
   <link rel="stylesheet" href="css/fonts.css?v=116" />
-  <link rel="stylesheet" href="css/styles.css?v=122" />
+  <link rel="stylesheet" href="css/styles.css?v=123" />
 </head>
 <body>
   <div class="app">
@@ -288,7 +288,6 @@
               <p id="exploreFormula" class="nx-formula"></p>
               <div id="exploreFlows" class="sp-flowbox" hidden></div>
               <p id="exploreSummary" class="nx-summary"></p>
-              <div id="exploreAboutText" class="nx-about" hidden></div>
               <div id="exploreSaveSlot"></div>
               <div id="exploreControls" class="nx-controls" role="group" aria-label="Fretboard settings"></div>
               <div id="exploreNoteRow" class="nx-noterow"></div>
@@ -307,6 +306,8 @@
               <div id="exploreBlocks" class="pg-blocks">
                 <section id="exploreChords" class="pg-block" aria-labelledby="exploreChordsTitle"><h3 id="exploreChordsTitle" class="pg-h">Chords</h3></section>
                 <section id="exploreProg" class="pg-block" hidden></section>
+                <!-- The last block: what the sources say about this scale (js/scale-sheet.js). About opens it. -->
+                <section id="exploreSheet" class="ss-sheet" hidden></section>
               </div>
               <p id="explorePairs" class="nx-quiet" hidden></p>
             </div>
@@ -336,8 +337,9 @@
               <!-- In a scale: the progressions (js/progressions-view.js), after the grips, before the teachers and sources. -->
               <section id="chordsProg" class="pg-block" hidden></section>
               <section id="chordsScale" class="cx-strip" hidden></section>
-              <section id="chordsTeachers" class="cx-strip" hidden></section>
-              <div id="chordsSources" class="cx-foot" hidden></div>
+              <!-- The last block: what the sources say about this scale, the teachers' chords,
+                   every source the page cites, and the link to the teachers on Concepts (js/scale-sheet.js). -->
+              <section id="chordsSheet" class="ss-sheet" hidden></section>
             </div>
 
             <!-- Cycle / Harmony -->
@@ -827,6 +829,10 @@
             <!-- Concepts -->
             <div id="panelConcepts" class="panel hidden">
               <div id="conceptPyramid" class="concept-pyramid"></div>
+              <!-- What the laouto teachers say, by topic, searchable (js/scale-sheet.js). Linked as #concepts?topic=chords.
+                   Above the research shelf: the shelf is a long list of outside links, the notes are the app's own reading. -->
+              <section id="conceptTeachers" class="ss-teachers" aria-labelledby="conceptTeachersTitle"></section>
+              <div id="conceptShelf" class="concept-pyramid"></div>
             </div>
 
             <!-- Coach -->
@@ -942,18 +948,20 @@
   <script src="js/fretboard.js?v=116"></script>
   <script src="js/guitar-voicings.js?v=14"></script>
   <script src="js/audio.js?v=116"></script>
-  <script src="js/page-guides.js?v=122"></script>
+  <script src="js/page-guides.js?v=123"></script>
   <script src="js/neck-explorer.js?v=122"></script>
-  <script src="js/explorer.js?v=122"></script>
+  <script src="js/explorer.js?v=123"></script>
   <script src="js/chord-shapes.js?v=119"></script>
   <script src="js/chord-practice.js?v=119"></script>
   <script src="js/scale-chords.js?v=119"></script>
-  <script src="js/chords-page.js?v=122"></script>
-  <script src="js/scale-families.js?v=122"></script>
+  <script src="js/chords-page.js?v=123"></script>
+  <script src="js/scale-families.js?v=123"></script>
   <script src="js/scale-progressions.js?v=121"></script>
   <script src="js/progressions-view.js?v=121"></script>
-  <script src="js/scale-picker.js?v=122"></script>
-  <script src="js/app.js?v=122"></script>
+  <script src="js/scale-picker.js?v=123"></script>
+  <script src="js/teaching-notes.js?v=123"></script>
+  <script src="js/scale-sheet.js?v=123"></script>
+  <script src="js/app.js?v=123"></script>
   <script>
     if ("serviceWorker" in navigator && location.protocol !== "file:") {
       navigator.serviceWorker.register("sw.js");
