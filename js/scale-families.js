@@ -49,27 +49,27 @@
   });
   const FAMILIES = Object.freeze([
     fam("rast", "Rast family", ["tsargiah", "rast"],
-      "On a fretted laouto the two have the same notes. He sets Rast apart with slides and unpicked notes.",
-      "Whether his Rast taximi passes into Tsargiah cannot be heard. He plays no Tsargiah taximi.", "76-78, 84"),
+      "On a fretted laouto the two have the same notes. Zotos sets Rast apart with slides and unpicked notes.",
+      "Whether Zotos's Rast taximi passes into Tsargiah cannot be heard. He plays no Tsargiah taximi.", "76-78, 84"),
     fam("segiah", "Segiah family", ["segiah", "houzam", "moustaar"],
       "All three raise the 2nd. Segiah and Houzam differ on the 6th, Segiah and Moustaar on the 4th.",
-      "His Segiah taximi only hints at Houzam, his Houzam taximi visits only Segiah, and his Moustaar taximi visits neither. The thesis reads this family as likeness of notes.", "76-77, 86-89, 91"),
+      "Zotos's Segiah taximi only hints at Houzam, his Houzam taximi visits only Segiah, and his Moustaar taximi visits neither. The thesis reads this family as likeness of notes.", "76-77, 86-89, 91"),
     fam("hijaz", "Hijaz family", ["hijaz", "hijazkar", "evic"],
       "All three have the wide step from the 2nd to the 3rd. Hijaz and Hijazkar differ on the 7th, Hijazkar and Evic on the 4th.",
-      "His Hijaz taximi keeps the rule.", "76-77, 92"),
+      "Zotos's Hijaz taximi keeps the rule.", "76-77, 92"),
     fam("ousak", "Ousak family", ["ousak", "kiourdi", "katsigiar"],
       "Ousak and Kiourdi differ only on the way up. Katsigiar differs more, but closes on the tonic the way Ousak does.",
-      "His Ousak taximi keeps the rule. His Kiourdi and Katsigiar taximia do not.", "76-78, 99, 102, 104"),
+      "Zotos's Ousak taximi keeps the rule. His Kiourdi and Katsigiar taximia do not.", "76-78, 99, 102, 104"),
     fam("nikriz", "Nikriz family", ["nikriz", "niavent", "neveser"],
       "Niavent and Neveser differ only on the 4th. Nikriz differs from Neveser on the 6th, and on the 7th coming down.",
-      "His Nikriz and Neveser taximia keep the rule. His Niavent taximi never reaches Neveser.", "55, 59, 61, 76, 78, 105-112")
+      "Zotos's Nikriz and Neveser taximia keep the rule. His Niavent taximi never reaches Neveser.", "55, 59, 61, 76, 78, 105-112")
   ]);
   // Sabah stands alone: a Sabah taximi need not leave Sabah (Sar. 64, 76, 78).
   // The pentatonics are scales outside every family: no modulation, no taximi
   // (Sar. 68 to 70, 80).
   const ALONE = Object.freeze({
     sabah: Object.freeze({ says: "Sabah stands alone. A Sabah taximi can stay in Sabah.", who: "zotos", src: SRC, page: "64, 76, 78" }),
-    pentatonic: Object.freeze({ says: "The pentatonics sit outside the families. He treats them as scales, with no moves to other dromoi and no taximi.", who: "zotos", src: SRC, page: "68-70, 80" })
+    pentatonic: Object.freeze({ says: "The pentatonics sit outside the families. Zotos treats them as scales, with no moves to other dromoi and no taximi.", who: "zotos", src: SRC, page: "68-70, 80" })
   });
 
   // Flows. `at` is where the new tonic sits, in semitones above the old one
@@ -218,6 +218,8 @@
         to: toId, toName: ZOTOS[x.to].name, zotos: x.to, at: x.at,
         relation: RELATION[x.at], part: x.part, partLabel: PART[x.part],
         seen: x.seen, seenLabel: SEEN[x.seen], where: x.where,
+        // seenText: where it was seen, as one phrase with the player named.
+        seenText: x.seen === "rule" ? "Zotos's rule: " + x.where : x.seen === "taximi" ? "Zotos, " + x.where : x.where,
         inFamily: !!(family && family.members.indexOf(x.to) >= 0), altered: x.altered,
         changes: x.at === 0 && x.part === "whole" ? changes(here, there) : [],
         who: x.who, src: x.src, page: x.page
@@ -323,7 +325,7 @@
   const LENSES = Object.freeze([
     Object.freeze({ id: "family", label: "Family", hint: "The families Christos Zotos teaches, then the rest." }),
     Object.freeze({ id: "colour", label: "Major or minor", hint: "By the chord on the tonic and the step to the 2nd." }),
-    Object.freeze({ id: "use", label: "Where it is played", hint: "A scale can sit in more than one group." })
+    Object.freeze({ id: "use", label: "Where played", hint: "A scale can sit in more than one group." })
   ]);
   function lens(id) {
     if (!lib()) return [];

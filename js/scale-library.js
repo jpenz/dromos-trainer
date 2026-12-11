@@ -245,9 +245,13 @@
   // Every entry names where it was read (a key of SRC and the PDF page).
   // Notes that only differ on the way down are read from `descending` and
   // need no entry here unless a source says more about them.
-  const X = (semis, role, says, src, page) => ({ semis, role, says, src, page: page || "" });
+  // degree: how the source names the note, when the plain reading would be
+  // wrong (a lowered 5th, not a raised 4th).
+  const X = (semis, role, says, src, page, degree) => ({ semis, role, says, src, page: page || "", degree: degree || "" });
+  // The plain reading of a note that is not in the scale, by semitones above the tonic.
+  const EXTRA_DEGREE = ["1", "♭2", "2", "♭3", "3", "4", "♯4", "5", "♭6", "6", "♭7", "7"];
   const SAR = "sarakatsianos", PAP = "papageorgiou";
-  const NIKRIZ_STEP = "In his taximi a chromatic step from the tonic to the 2nd leads to the chord on the 5th.";
+  const NIKRIZ_STEP = "In Zotos's taximi a chromatic step from the tonic to the 2nd leads to the chord on the 5th.";
   const NEVESER_X = [
     X(5, "passing", "Lower the 4th, with a stop on the 3rd, and it is Niavent.", SAR, "111"),
     X(9, "passing", "A raised 6th and a lowered 7th in passing turn it toward Nikriz.", SAR, "111"),
@@ -265,9 +269,9 @@
     rast: [X(10, "down", "Mystakidis and Grigoriadis lower the 7th coming down. Zotos keeps it natural on the laouto.", SAR, "23-24")],
     segiah_forum: SEGIAH_X, houzam_list: SEGIAH_X,
     hijaz: [X(11, "passing", "The 7th is often raised, which turns Hijaz toward Hijazkar.", SAR, "41")],
-    hijazkar: [X(6, "pull", "At the opening of his taximi the 4th is raised, pulled toward the 5th.", SAR, "93-94")],
+    hijazkar: [X(6, "pull", "At the opening of Zotos's taximi the 4th is raised, pulled toward the 5th.", SAR, "93-94")],
     evic: EVIC_X, piraeotikos: EVIC_X,
-    ousak_zotos: [X(6, "passing", "In his taximi the 5th is lowered: Nikriz on the 3rd, Katsigiar on the tonic.", SAR, "99")],
+    ousak_zotos: [X(6, "passing", "In Zotos's taximi the 5th is lowered: Nikriz on the 3rd, Katsigiar on the tonic.", SAR, "99", "♭5")],
     karsigar: [X(7, "passing", "The 5th is raised for a turn to Huseini and lowered to come back.", SAR, "103")],
     nikriz: [
       X(11, "up", "Zotos raises the 7th on the way up and lets it fall coming down.", SAR, "56"),
@@ -295,7 +299,8 @@
     { id: "passing", label: "In passing" }, { id: "chord", label: "In the chords" }
   ]);
 
-  // The extra notes of a scale, lowest first: [{ semis, role, says, source: { url, type } | null, page }].
+  // The extra notes of a scale, lowest first: [{ semis, degree, role, says, source: { url, type } | null, page }].
+  // degree is the note's name by number ("♭7"), as the source's line speaks of it.
   function extras(id) {
     const scale = get(id);
     if (!scale) return [];
@@ -306,13 +311,13 @@
     table.forEach((x) => {
       if (base.indexOf(x.semis) >= 0 || seen[x.semis]) return;
       seen[x.semis] = true;
-      out.push({ semis: x.semis, role: x.role, says: x.says, source: { url: SRC[x.src].url, type: SRC[x.src].type }, page: x.page });
+      out.push({ semis: x.semis, degree: x.degree || EXTRA_DEGREE[x.semis], role: x.role, says: x.says, source: { url: SRC[x.src].url, type: SRC[x.src].type }, page: x.page });
     });
     (scale.descending || []).forEach((s) => {
       const semis = ((s % 12) + 12) % 12;
       if (base.indexOf(semis) >= 0 || seen[semis]) return;
       seen[semis] = true;
-      out.push({ semis, role: "down", says: "Comes in on the way down.", source: null, page: "" });
+      out.push({ semis, degree: EXTRA_DEGREE[semis], role: "down", says: "Comes in on the way down.", source: null, page: "" });
     });
     return out.sort((a, b) => a.semis - b.semis);
   }

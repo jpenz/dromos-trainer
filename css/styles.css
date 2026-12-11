@@ -3435,26 +3435,6 @@ button:active:not(:disabled), .chip:active, summary:active { translate: 0 1px; f
 }
 .nx-select::after { content: "▾"; color: var(--text-2); }
 .nx-scale-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.nx-pop {
-  position: absolute; z-index: 80; top: calc(100% + var(--sp-1)); left: 0; width: 100%; min-width: min(340px, calc(100vw - 32px));
-  display: flex; flex-direction: column; gap: var(--sp-2); max-height: min(70vh, 560px); padding: var(--sp-3);
-  border-radius: var(--r-panel); background: var(--surface-panel); box-shadow: var(--shadow);
-}
-.nx-pop input { height: var(--h-control); padding: 0 var(--sp-3); border: var(--bw) solid var(--border-strong); border-radius: var(--r-control); background: var(--surface-control); color: var(--text); }
-.nx-list { display: grid; gap: var(--sp-3); overflow-y: auto; }
-.nx-group { display: grid; gap: var(--sp-1); }
-.nx-group-label { color: var(--text-3); font-size: var(--fs-label); font-weight: 600; }
-.nx-option {
-  display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--sp-2); min-height: var(--h-control); padding: var(--sp-2) var(--sp-3);
-  border: 0; border-radius: var(--r-control); background: transparent; color: var(--text); text-align: left;
-  transition: background-color var(--dur-1) var(--ease);
-}
-.nx-option:hover { background: var(--surface-hover); }
-.nx-option[aria-pressed="true"] { background: var(--surface-selected); }
-.nx-opt-name { font-weight: 600; }
-.nx-opt-greek { color: var(--text-2); }
-.nx-opt-degrees { flex-basis: 100%; color: var(--text-3); font-size: var(--fs-label); font-variant-numeric: tabular-nums; }
-.nx-option[aria-pressed="true"] .nx-opt-degrees { color: var(--text-2); }
 .nx-range { display: flex; align-items: center; gap: var(--sp-1); }
 .nx-range input {
   width: 52px; height: var(--h-control); padding: 0; border: var(--bw) solid var(--border-strong); border-radius: var(--r-control);
@@ -3536,13 +3516,12 @@ button:active:not(:disabled), .chip:active, summary:active { translate: 0 1px; f
 .nx-key-item[data-role="dim"] i { opacity: 0.42; }
 
 @media (pointer: coarse) {
-  #panelExplore :is(.nx-btn, .nx-step, .nx-select, .nx-instrument select, .nx-range input, .nx-save input, .nx-pop input),
+  #panelExplore :is(.nx-btn, .nx-step, .nx-select, .nx-instrument select, .nx-range input, .nx-save input),
   .nx-more > summary { height: var(--h-primary); }
   .nx-seg button, .nx-seg .nx-key { height: var(--h-primary); min-width: var(--h-primary); }
   .nx-keyfield { flex-basis: 680px; }
   .nx-keys.nx-seg { grid-template-columns: repeat(12, minmax(var(--h-primary), 1fr)); }
   .nx-step { width: var(--h-primary); }
-  .nx-option { min-height: var(--h-primary); }
 }
 @media (max-width: 620px) {
   /* Phone: title, a one-line summary and the action row; the settings
@@ -3750,12 +3729,6 @@ button.pg-box:hover { background: var(--surface-hover); }
 .cx-options { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--sp-3) var(--sp-6); padding: var(--sp-4); border-radius: var(--r-panel); background: var(--surface-panel); }
 .cx-checks { padding-top: 0; }
 
-/* The scale list: group headers stay in view while their rows scroll. */
-#chordsScalePop { max-width: min(560px, calc(100vw - 32px)); }
-#chordsScaleList { gap: var(--sp-2); }
-.cx-group { gap: 0; }
-.cx-group-head { position: sticky; top: 0; z-index: 1; display: grid; gap: 0; padding: var(--sp-1) var(--sp-3); background: var(--surface-panel); }
-.cx-group-hint { color: var(--text-3); font-size: var(--fs-label); line-height: var(--lh-text); }
 
 /* Depth: how much of the chord, and which of numeral or name is large. */
 .cx-scalework { display: grid; gap: var(--sp-2); min-width: 0; }
@@ -3791,7 +3764,6 @@ button.pg-box:hover { background: var(--surface-hover); }
 .cx-usage-more { flex: none; }
 .cx-tunes { color: var(--text-2); font-size: var(--fs-sec); line-height: var(--lh-text); text-wrap: pretty; }
 .cx-related { display: grid; gap: var(--sp-2); }
-.cx-related-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
 
 /* The neck: the grip in role colours, the rest of the chord faint, × on a
    course that is not played, an open course as a ring in its role colour. */
@@ -4084,3 +4056,129 @@ svg .fb-dot.shape[data-group="root"] .dot-bg, svg .fb-dot.shape[data-group="toni
 /* Today: the step's Go is a quiet tray button; the hero Start is the one primary action. */
 .today-plan button.mini { border-color: transparent; background: var(--surface-control); }
 .today-plan button.mini:hover { background: var(--surface-hover); }
+
+/* ---- One scale picker (js/scale-picker.js): a popover under its button on
+   wide screens, a bottom sheet on a phone (or a short landscape window).
+   Group headers stay in view while their rows scroll; the active row has the focus ring. ---- */
+.sp-btn .sp-name { font-variant-numeric: tabular-nums; }
+.sp-pop {
+  flex-direction: column; gap: var(--sp-2); padding: var(--sp-3); border: 0; border-radius: var(--r-panel);
+  background: var(--surface-panel); color: var(--text); box-shadow: var(--shadow);
+}
+.sp-pop[open] { display: flex; }
+.sp-pop:focus { outline: none; }
+/* left, right and width are set from the field before it opens: it never runs past the window. */
+.sp-pop:not(.sp-sheet) { position: absolute; z-index: 80; top: calc(100% + var(--sp-1)); bottom: auto; margin: 0; max-width: calc(100vw - 16px); max-height: min(70vh, 560px); }
+.sp-pop.sp-sheet {
+  position: fixed; inset: auto 0 0 0; width: 100%; max-width: 100%; height: 85dvh; max-height: 85dvh; margin: 0;
+  border-radius: var(--r-panel) var(--r-panel) 0 0; padding-bottom: max(var(--sp-3), env(safe-area-inset-bottom)); overscroll-behavior: contain;
+}
+.sp-pop.sp-sheet::backdrop { background: color-mix(in oklab, var(--surface-bg) 70%, transparent); }
+html.sp-locked, html.sp-locked body { overflow: hidden; overscroll-behavior: none; }
+.sp-slot:empty { display: none; }
+.sp-top { display: flex; gap: var(--sp-2); align-items: center; }
+.sp-search {
+  flex: 1 1 auto; min-width: 0; height: var(--h-control); padding: 0 var(--sp-3); border: var(--bw) solid var(--border-strong);
+  border-radius: var(--r-control); background: var(--surface-control); color: var(--text); font-size: var(--fs-body);
+}
+.sp-pop:not(.sp-sheet) .sp-close { display: none; }
+/* All four lenses in view at any width: they wrap rather than hide. */
+.sp-lenses { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-2); flex: none; }
+.sp-lens {
+  flex: none; height: var(--h-chip); padding: 0 var(--sp-3); border: var(--bw) solid var(--border-strong); border-radius: var(--r-pill);
+  background: transparent; color: var(--text-2); font-size: var(--fs-label); font-weight: 600; white-space: nowrap;
+  transition: background-color var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
+}
+.sp-lens:hover { background: var(--surface-hover); color: var(--text); }
+.sp-lens[aria-pressed="true"] { border-color: transparent; background: var(--surface-selected); color: var(--text); }
+.sp-lenses .sp-lens:focus-visible { outline-offset: -2px; }
+.sp-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.sp-group { display: grid; }
+.sp-group + .sp-group { margin-top: var(--sp-2); }
+.sp-ghead { position: sticky; top: 0; z-index: 1; display: grid; padding: var(--sp-1) var(--sp-3); background: var(--surface-panel); }
+.sp-glabel { color: var(--text-2); font-size: var(--fs-label); font-weight: 600; line-height: var(--lh-title); }
+.sp-ghint { color: var(--text-3); font-size: var(--fs-label); line-height: var(--lh-text); }
+.sp-opt {
+  display: block; min-height: var(--h-control); padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--r-control); color: var(--text); cursor: pointer; transition: background-color var(--dur-1) var(--ease);
+}
+.sp-opt:hover { background: var(--surface-hover); }
+.sp-opt[aria-selected="true"] { background: var(--surface-selected); }
+.sp-opt.sp-active { outline: 2px solid var(--focus); outline-offset: -2px; }
+.sp-oname { font-weight: 600; }
+.sp-ogreek { color: var(--text-2); }
+.sp-tag { white-space: nowrap; }
+.sp-nw { white-space: nowrap; }
+.sp-ogreek { margin-left: var(--sp-1); }
+.sp-nw .sp-tag { margin-left: var(--sp-1); }
+.sp-ztag { padding-inline: 0; background: transparent; color: var(--text-3); font-weight: 400; }
+.sp-oform { display: block; color: var(--text-3); font-size: var(--fs-label); font-variant-numeric: tabular-nums; }
+.sp-opt[aria-selected="true"] .sp-oform { color: var(--text-2); }
+.sp-empty { margin: 0; padding: var(--sp-1) var(--sp-3); }
+.sp-sheet .sp-opt { min-height: var(--h-primary); }
+@media (pointer: coarse) {
+  .sp-lens, .sp-close { height: var(--h-primary); }
+  .sp-search { height: var(--h-primary); }
+  .sp-opt { min-height: var(--h-primary); }
+}
+
+/* Flow chips: the way back, where this dromos moves, then the one explanation
+   line. The row shows for a scale with moves (or one a move lands on), the
+   line for a scale with something to say; their heights follow the scale
+   only, never the key, a tap or the pointer. */
+.sp-flowbox { position: relative; display: grid; gap: var(--sp-1); min-width: 0; }
+.sp-flows { display: flex; align-items: center; height: var(--h-chip); min-width: 0; }
+.sp-chips {
+  display: flex; flex-wrap: nowrap; align-items: center; gap: var(--sp-2); width: 100%; min-width: 0; height: 100%;
+  overflow-x: auto; overflow-y: hidden; scrollbar-width: none;
+}
+.sp-chips::-webkit-scrollbar { display: none; }
+.sp-chips.sp-fade-end { mask-image: linear-gradient(to right, black calc(100% - 40px), transparent); }
+.sp-chips.sp-fade-start { mask-image: linear-gradient(to right, transparent, black 40px); }
+.sp-chips.sp-fade-start.sp-fade-end { mask-image: linear-gradient(to right, transparent, black 40px, black calc(100% - 40px), transparent); }
+.sp-flows-label { flex: none; color: var(--text-2); font-size: var(--fs-label); font-weight: 600; line-height: var(--lh-title); }
+.sp-chip {
+  flex: none; height: var(--h-chip); padding: 0 var(--sp-3); border: var(--bw) solid var(--border-strong); border-radius: var(--r-pill);
+  background: transparent; color: var(--text); font-size: var(--fs-label); font-weight: 600; white-space: nowrap;
+  transition: background-color var(--dur-1) var(--ease);
+}
+.sp-chip:hover { background: var(--surface-hover); }
+.sp-chips .sp-chip:focus-visible { outline-offset: -2px; }
+/* Back: filled and borderless, so it never reads as a move forward. */
+.sp-chip.sp-back { border-color: transparent; background: var(--surface-selected); }
+.sp-chip.sp-back:hover { background: var(--surface-hover); }
+.sp-chip.sp-more { color: var(--text-2); }
+.sp-explain { margin: 0; overflow: hidden; color: var(--text-2); font-size: var(--fs-label); line-height: var(--lh-text); }
+.sp-explain.sp-quiet { color: var(--text-3); }
+.sp-explain a, #panelExplore .nx-status a { color: var(--text-2); }
+@media (max-width: 600px) { .sp-explain .sp-src-who { display: none; } }
+.sp-probe { position: absolute; top: 0; left: 0; visibility: hidden; pointer-events: none; }
+.sp-probe .sp-explain { height: auto; overflow: visible; }
+@media (pointer: coarse) {
+  .sp-flows, .sp-chip { height: var(--h-primary); }
+  .sp-chip { min-width: var(--h-primary); }
+}
+#panelChords .sp-flowbox { margin-bottom: var(--sp-2); }
+
+/* The formula under the scale name, and its extra notes: an ordinary line of
+   text that wraps; each extra note keeps a 44 px target that takes no room. */
+.nx-formula { margin: 0; color: var(--text-2); font-size: var(--fs-sec); line-height: var(--lh-text); font-variant-numeric: tabular-nums; }
+.nx-formula-degrees { color: var(--text); }
+.nx-extra {
+  position: relative; display: inline; padding: 0 2px; border: 0; border-radius: var(--r-control);
+  background: transparent; color: var(--text-2); font: inherit; font-weight: 600; line-height: inherit;
+  transition: background-color var(--dur-1) var(--ease);
+}
+.nx-extra::after { content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, var(--h-primary)); height: var(--h-primary); transform: translate(-50%, -50%); }
+.nx-extra:hover { background: var(--surface-hover); color: var(--text); }
+.nx-extra[aria-pressed="true"] { background: var(--surface-selected); color: var(--text); }
+.nx-extra:focus-visible { outline: 2px solid var(--focus); outline-offset: 0; }
+.nx-formula-off, .nx-formula-off .nx-extra { color: var(--text-3); }
+/* The title opens the scale picker on a phone. */
+.nx-title-btn { max-width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.nx-title-btn::after { content: " ▾"; color: var(--text-3); font-size: var(--fs-label); }
+.nx-marker[data-kind="extra"] .nx-back { fill: var(--surface-well); }
+.nx-marker[data-kind="extra"] .nx-back-open { fill: var(--surface-bg); }
+.nx-marker[data-kind="extra"] .nx-label { fill: var(--text-3); font-size: var(--fs-label); font-weight: 400; }
+.nx-marker[data-kind="extra"] .nx-dot { fill: none; stroke: var(--border-strong); stroke-width: 1; }
+.nx-key-extra { color: var(--text-3); font-weight: 400; }

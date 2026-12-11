@@ -88,10 +88,20 @@
       labels: LABEL_MODES.indexOf(r.labels) >= 0 ? r.labels : BOARD_DEFAULTS.labels,
       from, to,
       lefty: r.lefty === true, ghosts: r.ghosts === true, sound: r.sound === true,
-      saved: cleanSaved(r.saved)
+      // Extra notes on the neck: on unless the player turned them off.
+      extras: r.extras !== false,
+      saved: cleanSaved(r.saved),
+      // The scale picker's chosen lens and recent scales (js/scale-picker.js).
+      lens: picker(r).lens, recent: picker(r).recent
     };
   }
   const defaults = () => cleanPrefs(null);
+  function picker(r) {
+    const SP = typeof window !== "undefined" ? window.ScalePicker : null;
+    if (SP && typeof SP.cleanPrefs === "function") return SP.cleanPrefs({ lens: r.lens, recent: r.recent });
+    const recent = Array.isArray(r.recent) ? r.recent.filter((id) => typeof id === "string" && /^(my:)?[\w-]{1,40}$/.test(id)).slice(0, 5) : [];
+    return { lens: typeof r.lens === "string" && /^[a-z]{1,12}$/.test(r.lens) ? r.lens : "family", recent };
+  }
 
   // ---- the pitch-class set ------------------------------------------------
   function pcsOf(st) { return st.offsets.map((o) => mod12(o + st.root)); }
@@ -229,7 +239,8 @@
 
   // The markers for the neck. With a chord selected, its tones take role
   // colours against the chord root and the other scale tones are dimmed.
-  function markers(st, tuning, chord) {
+  // extras: the extra notes to draw (extrasFor), only with no chord selected.
+  function markers(st, tuning, chord, extras) {
     const NX = window.NeckExplorer;
     const tones = toneTable(st);
     const chordAt = new Map();
@@ -243,8 +254,12 @@
     const mode = st.labels;
     const pick = (info) => (mode === "notes" ? info.name : mode === "degrees" ? info.degree : mode === "intervals" ? info.interval : "");
     const out = [];
+    const extra = new Map();
+    if (!chord) (extras || []).forEach((x) => { if (!tones.has(x.pc)) extra.set(x.pc, x); });
     NX.cells(tuning.open, st.from, st.to).forEach((cell) => {
       const tone = tones.get(cell.pc);
+      const x = extra.get(cell.pc);
+      if (x) { out.push({ s: cell.s, f: cell.f, pc: cell.pc, role: null, label: pick(x), kind: "extra" }); return; }
       if (chord) {
         const hit = chordAt.get(cell.pc);
         if (hit) { out.push({ s: cell.s, f: cell.f, pc: cell.pc, role: hit.role, label: pick(hit), kind: "on" }); return; }
@@ -296,6 +311,56 @@
     if (!targetView) return Object.assign(all, { upright: true });
     const to = Math.min(st.to, st.from + 6);
     return { from: st.from, to, upright: !fits(st.from, to) };
+  }
+
+  // ---- extra notes ---------------------------------------------------------------
+  // The library scale the board shows, when its notes are that scale's own.
+  function shownEntry(st) {
+    const d = describe(st);
+    return d.entry && !d.entry.mine && sameSet(d.entry.offsets, st.offsets) ? d.entry : null;
+  }
+  // An extra note's names: the degree is the library's own (x.degree); the
+  // interval follows from it, and the note name is spelled on the letter that
+  // degree counts to from the key ("♭5" of D is A♭, "♯4" is G♯).
+  const LETTERS = ["C", "D", "E", "F", "G", "A", "B"];
+  const NATURAL = [0, 2, 4, 5, 7, 9, 11];
+  const ACCS = { 0: "", 1: "♯", 2: "𝄪", 11: "♭", 10: "𝄫" };
+  function extraNames(x, rootPc, acc) {
+    const degree = String(x.degree || "");
+    const d = degreeInfo(degree);
+    const pc = mod12(rootPc + x.semis);
+    if (!d.num) return { degree, interval: "", name: rootName(pc, acc) };
+    const li = (LETTERS.indexOf(rootName(rootPc, acc).charAt(0)) + d.num - 1) % 7;
+    const shift = ACCS[mod12(pc - NATURAL[li])];
+    return { degree, interval: intervalName(d.num, d.dev), name: shift == null ? rootName(pc, acc) : LETTERS[li] + shift };
+  }
+  // The board's extra notes: [{ semis, pc, role, roleLabel, degree, interval,
+  // name, says, source, page }], lowest first; none for a custom or saved board.
+  function extrasFor(st) {
+    const entry = shownEntry(st);
+    const L = lib();
+    if (!entry || typeof L.extras !== "function") return [];
+    const roles = {};
+    Array.from(L.EXTRA_ROLES || []).forEach((r) => { roles[r.id] = r.label; });
+    return Array.from(L.extras(entry.id), (x) => Object.assign({
+      semis: x.semis, pc: mod12(st.root + x.semis), role: x.role, roleLabel: roles[x.role] || "",
+      says: x.says, source: x.source ? { url: x.source.url, type: x.source.type } : null, page: x.page || ""
+    }, extraNames(x, st.root, st.acc)));
+  }
+  // The formula line: "1 2 3 4 5 6 7 · also (♭7) coming down", the extra
+  // notes grouped by role in the library's order of roles.
+  function formulaLine(st) {
+    if (!st.offsets.length) return { formula: "", groups: [] };
+    const formula = lib().degreeLabels(st.offsets).join(" ");
+    const list = extrasFor(st);
+    const groups = Array.from(lib().EXTRA_ROLES || []).map((r) => ({
+      role: r.id, label: r.label.charAt(0).toLowerCase() + r.label.slice(1), items: list.filter((x) => x.role === r.id)
+    })).filter((g) => g.items.length);
+    return { formula, groups };
+  }
+  function formulaText(st) {
+    const f = formulaLine(st);
+    return f.formula + (f.groups.length ? " · also " + f.groups.map((g) => g.items.map((x) => "(" + x.degree + ")").join(" ") + " " + g.label).join(", ") : "");
   }
 
   // The roles on the board in words, so colour is never the only signal.
@@ -404,32 +469,14 @@
     return notes;
   }
 
-  // Case and accents fold away, so "μοιρολοι" finds "Μοιρολόι" and
-  // "nikriz" finds "Nikriz"; the Greek final sigma reads as sigma.
-  function fold(value) {
-    return String(value == null ? "" : value).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/ς/g, "σ");
-  }
-  // Search: name, Greek name, or degrees ("b2 3" finds Hijaz and kin,
-  // "1 2 4 5 6" finds the miroloi).
-  function searchScales(entries, query) {
-    const raw = String(query || "").trim().toLowerCase();
-    if (!raw) return entries;
-    const q = fold(raw);
-    const formula = /\d/.test(raw) ? raw.replace(/b/g, "♭").replace(/#/g, "♯").replace(/[\s,]+/g, " ").trim() : null;
-    return entries.filter((e) => {
-      if (fold(e.name).indexOf(q) >= 0 || fold(e.greek).indexOf(q) >= 0) return true;
-      if (!formula) return false;
-      return (" " + lib().degreeLabels(e.offsets).join(" ") + " ").indexOf(" " + formula + " ") >= 0;
-    });
-  }
-
   const Model = {
     SHARP, FLAT, LABEL_MODES, MAX_SAVED, BOARD_DEFAULTS,
     rootName, words, cleanOffsets, cleanSaved, cleanPrefs, defaults, sameSet,
     pcsOf, has, toggle, setRoot, setKey, autoSpell, chooseScale, entryFor, describe,
     degreeInfo, intervalName, scaleRoles, chordsFor, toneTable, markers, legend, targetMarkers, shownRange,
+    extraNames, extrasFor, formulaLine, formulaText,
     addSaved, renameSaved, removeSaved, encodeHash, decodeHash, applyShared,
-    tapNotes, playTap, searchScales, fold
+    tapNotes, playTap
   };
 
   // =========================== page controller ===============================
@@ -443,7 +490,7 @@
   let mounted = false;
   let visible = false;
   // ui.tile: the chord tile chosen while no progression is open ({ key, chord }).
-  const ui = { tile: null, arm: false, about: false, form: null, query: "" };
+  const ui = { tile: null, arm: false, about: false, form: null };
   let geom = null;
   let geomKey = "";
   let saveTimer = 0;
@@ -458,10 +505,21 @@
   let applying = false;  // a shared link is being applied
   let keysKey = "";
   let pairsKey = "";
+  let pickerUi = null;   // the scale picker (js/scale-picker.js)
+  let flowBox = null;    // the "Moves to" chips under the scale name
+  let formulaKey = "";
 
   const $ = (id) => document.getElementById(id);
   const tuning = () => host.tuning();
   const coarse = () => typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches;
+  const narrow = () => typeof window.matchMedia === "function" && window.matchMedia("(max-width: 600px)").matches;
+  // On a phone the note toggles are the first block of Settings; wider, they sit over the neck.
+  function placeNotes() {
+    const row = $("exploreNoteRow"), controls = $("exploreControls");
+    if (!row || !controls) return;
+    if (narrow()) { if (controls.firstChild !== row) controls.insertBefore(row, controls.firstChild); }
+    else if (row.previousElementSibling !== controls) controls.parentNode.insertBefore(row, controls.nextSibling);
+  }
 
   function status(message) {
     const node = $("exploreStatus");
@@ -548,13 +606,8 @@
             '<button type="button" data-nx-acc="sharp" aria-pressed="false" aria-label="Sharp names">♯</button>' +
             '<button type="button" data-nx-acc="flat" aria-pressed="false" aria-label="Flat names">♭</button>' +
           '</div></div></div>' +
-        '<div class="nx-field nx-scale"><span>Scale</span>' +
-          '<button type="button" id="exploreScaleBtn" class="nx-select" aria-haspopup="dialog" aria-expanded="false" aria-controls="exploreScalePop"><span class="nx-scale-name"></span></button>' +
-          '<div id="exploreScalePop" class="nx-pop" role="dialog" aria-label="Choose a scale" hidden>' +
-            '<label for="exploreScaleSearch" class="visually-hidden">Search scales by name or degrees</label>' +
-            '<input type="search" id="exploreScaleSearch" placeholder="Search by name or degrees, like ♭2 3" autocomplete="off" />' +
-            '<div id="exploreScaleList" class="nx-list"></div>' +
-          '</div></div>' +
+        // The scale picker (js/scale-picker.js) puts its button and list here.
+        '<div id="exploreScaleField" class="nx-field nx-scale"><span aria-hidden="true">Scale</span></div>' +
       '</div>' +
       '<div class="nx-row">' +
         '<div class="nx-field"><span id="exploreLabelsLabel">Labels</span><div class="nx-seg" role="group" aria-labelledby="exploreLabelsLabel">' +
@@ -573,6 +626,7 @@
           '<label><input type="checkbox" id="exploreLefty" /> Left-handed</label>' +
           '<label><input type="checkbox" id="exploreGhosts" /> Show other note names faintly</label>' +
           '<label><input type="checkbox" id="exploreSound" /> Play the note when I tap the neck</label>' +
+          '<label><input type="checkbox" id="exploreExtras" /> Extra notes</label>' +
         '</div></details>' +
       '</div>';
     // Under the neck, at the end of the legend: back to the plain scale.
@@ -600,23 +654,12 @@
       commit(Object.assign({}, st, { sound: event.target.checked }));
       if (event.target.checked && host.audio && host.audio.ensure) host.audio.ensure();
     });
+    $("exploreExtras").addEventListener("change", (event) => commit(Object.assign({}, st, { extras: event.target.checked })));
     $("exploreSaveForm").addEventListener("submit", onSaveSubmit);
-    $("exploreScaleSearch").addEventListener("input", (event) => { ui.query = event.target.value; renderPicker(); });
-    $("exploreScalePop").addEventListener("keydown", onPickerKey);
-    // A non-modal picker closes when focus leaves it and its button.
-    const leave = (event) => {
-      const next = event.relatedTarget;
-      if ($("exploreScalePop").hidden || !next || !next.closest) return;
-      if (!next.closest("#exploreScalePop, #exploreScaleBtn")) closePicker(false);
-    };
-    $("exploreScalePop").addEventListener("focusout", leave);
-    $("exploreScaleBtn").addEventListener("focusout", leave);
-    document.addEventListener("click", (event) => {
-      const pop = $("exploreScalePop");
-      if (!pop.hidden && !event.target.closest("#exploreScalePop, #exploreScaleBtn")) closePicker(false);
-    });
     panel.addEventListener("keydown", (event) => {
-      if (event.key === "Escape" && ui.arm) { event.stopPropagation(); ui.arm = false; status(""); renderChips(); }
+      if (event.key !== "Escape") return;
+      if (ui.arm) { event.stopPropagation(); ui.arm = false; status(""); renderChips(); return; }
+      if (flowBox && flowBox.clearExtra()) event.stopPropagation();
     });
     const svg = $("exploreNeck");
     svg.addEventListener("pointerdown", onPointerDown);
@@ -668,13 +711,8 @@
     if (tile) { chooseTile(tile.getAttribute("data-pg-tile"), tile); return; }
     const depth = t.closest("[data-pg-depth]");
     if (depth) { setDepth(depth.getAttribute("data-pg-depth")); return; }
-    const scale = t.closest("[data-nx-scale]");
-    if (scale) {
-      commit(autoSpell(chooseScale(st, scale.getAttribute("data-nx-scale"))));
-      closePicker(true);
-      status("");
-      return;
-    }
+    const extra = t.closest("[data-nx-extra]");
+    if (extra) { const x = extrasNow().find((e) => String(e.semis) === extra.getAttribute("data-nx-extra")); if (x) showExtra(x); return; }
     const id = t.closest("button") && t.closest("button").id;
     if (id === "exploreSettings") {
       const open = !panel.classList.contains("nx-show-controls");
@@ -682,7 +720,7 @@
       $("exploreSettings").setAttribute("aria-expanded", String(open));
       return;
     }
-    if (id === "exploreScaleBtn") { $("exploreScalePop").hidden ? openPicker() : closePicker(true); return; }
+    if (id === "exploreTitleBtn") { if (pickerUi) pickerUi.open(); return; }
     if (id === "exploreRootPick") {
       ui.arm = !ui.arm;
       status(ui.arm ? "Tap a note to make it the root." : "");
@@ -754,6 +792,11 @@
     const t = tuning();
     const pc = mod12(t.open[s] + f);
     if (st.sound) playTap(host.audio, t, s, f);
+    // Set root takes the tap whatever is drawn there.
+    if (ui.arm) { notePressed(pc); return; }
+    // An extra note shows its line; the note row still adds it to the scale.
+    const x = extraAt(s, f);
+    if (x) { showExtra(x); return; }
     notePressed(pc);
   }
   function rootAt(s, f) {
@@ -761,49 +804,18 @@
     makeRoot(mod12(t.open[s] + f));
   }
 
-  // ---- scale picker -----------------------------------------------------------------
-  function openPicker() {
-    ui.query = "";
-    $("exploreScaleSearch").value = "";
-    renderPicker();
-    $("exploreScalePop").hidden = false;
-    $("exploreScaleBtn").setAttribute("aria-expanded", "true");
-    $("exploreScaleSearch").focus();
+  // ---- extra notes on the neck --------------------------------------------------------
+  // Drawn with the plain scale only: never in target view, never when switched off.
+  function extrasNow() { return st && st.extras && !target() ? extrasFor(st) : []; }
+  function extraAt(s, f) {
+    const list = extrasNow();
+    if (!list.length) return null;
+    const pc = mod12(tuning().open[s] + f);
+    if (toneTable(st).has(pc)) return null;
+    return list.find((x) => x.pc === pc) || null;
   }
-  function closePicker(returnFocus) {
-    $("exploreScalePop").hidden = true;
-    $("exploreScaleBtn").setAttribute("aria-expanded", "false");
-    if (returnFocus) $("exploreScaleBtn").focus();
-  }
-  function onPickerKey(event) {
-    if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); closePicker(true); return; }
-    if (event.key === "Enter" && event.target === $("exploreScaleSearch")) {
-      const first = $("exploreScaleList").querySelector("[data-nx-scale]");
-      if (first) { event.preventDefault(); first.click(); }
-      return;
-    }
-    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
-    const items = [$("exploreScaleSearch")].concat(Array.from($("exploreScaleList").querySelectorAll("[data-nx-scale]")));
-    const at = items.indexOf(document.activeElement);
-    const next = items[Math.max(0, Math.min(items.length - 1, at + (event.key === "ArrowDown" ? 1 : -1)))];
-    if (next) { event.preventDefault(); next.focus(); }
-  }
-  function renderPicker() {
-    const groups = [];
-    if (st.saved.length) groups.push({ label: "My scales", items: st.saved.map((item) => ({ id: "my:" + item.id, name: item.name, greek: "", offsets: item.offsets, disputed: false })) });
-    lib().families().forEach((family) => groups.push({ label: family.label, items: lib().byFamily(family.id) }));
-    const current = describe(st);
-    const currentId = current.entry ? current.entry.id : null;
-    let shown = 0;
-    const html = groups.map((group) => {
-      const items = searchScales(group.items, ui.query);
-      if (!items.length) return "";
-      shown += items.length;
-      return `<div class="nx-group" role="group" aria-label="${esc(group.label)}"><p class="nx-group-label" aria-hidden="true">${esc(group.label)}</p>${items.map((item) =>
-        `<button type="button" class="nx-option" data-nx-scale="${esc(item.id)}" aria-pressed="${item.id === currentId}"><span class="nx-opt-name">${esc(item.name)}</span>${item.greek ? `<span class="nx-opt-greek" lang="el">${esc(item.greek)}</span>` : ""}${item.disputed ? '<span class="nx-tag">Sources differ</span>' : ""}<span class="nx-opt-degrees">${esc(lib().degreeLabels(item.offsets).join(" "))}</span></button>`).join("")}</div>`;
-    }).join("");
-    $("exploreScaleList").innerHTML = shown ? html : `<p class="nx-quiet">No scale matches “${esc(ui.query)}”.</p>`;
-  }
+  // Its line goes in the explanation slot under the chips (js/scale-picker.js).
+  function showExtra(x) { if (flowBox) flowBox.showExtra(x); }
 
   // ---- save, rename, delete, share ---------------------------------------------------
   function openForm(mode) {
@@ -872,7 +884,15 @@
   function renderHead() {
     const d = describe(st);
     const rn = rootName(st.root, st.acc);
-    $("exploreTitle").textContent = d.empty ? "No notes on" : rn + " " + d.name;
+    const title = d.empty ? "No notes on" : rn + " " + (window.ScalePicker ? window.ScalePicker.shortName(d.name) : d.name);
+    // On a phone the title opens the scale picker (the Scale field sits in Settings).
+    const titleNode = $("exploreTitle");
+    if (narrow() && pickerUi) {
+      const b = titleNode.querySelector("button");
+      if (b) { if (b.textContent !== title) b.textContent = title; }
+      else titleNode.innerHTML = `<button type="button" id="exploreTitleBtn" class="nx-title-btn" aria-haspopup="dialog">${esc(title)}</button>`;
+      titleNode.querySelector("button").setAttribute("aria-label", words(title) + ". Choose a scale");
+    } else if (titleNode.textContent !== title || titleNode.firstElementChild) titleNode.textContent = title;
     const greek = $("exploreTitleGreek");
     greek.textContent = d.greek;
     greek.hidden = !d.greek;
@@ -892,16 +912,49 @@
     }
     const t = tuning();
     $("exploreSummary").textContent = t.name + " · frets " + st.from + " to " + st.to;
-    $("exploreSame").textContent = d.same.length ? "Same notes as " + d.same.join(", ") + "." : "";
-    $("exploreSame").hidden = !d.same.length;
+    if (flowBox) flowBox.render();
+    renderFormula();
     $("exploreSave").hidden = !d.canSave;
     $("exploreRename").hidden = !(d.entry && d.entry.mine);
     $("exploreDelete").hidden = !(d.entry && d.entry.mine);
     if (!d.canSave && ui.form === "save") closeForm();
     if (!(d.entry && d.entry.mine) && ui.form === "rename") closeForm();
-    const btn = $("exploreScaleBtn");
-    btn.querySelector(".nx-scale-name").textContent = d.name;
-    btn.setAttribute("aria-label", "Scale: " + words(d.name) + ". Choose a scale");
+    if (pickerUi) pickerUi.render();
+  }
+
+  // The formula under the scale name, with the extra notes as buttons that
+  // say their line: "1 2 3 4 5 6 7 · also (♭7) coming down".
+  function renderFormula() {
+    const node = $("exploreFormula");
+    const f = formulaLine(st);
+    const key = f.formula + "|" + f.groups.map((g) => g.role + ":" + g.items.map((x) => x.semis + x.degree).join(",")).join(";");
+    if (key !== formulaKey) {
+      const had = document.activeElement && node.contains(document.activeElement) ? document.activeElement.getAttribute("data-nx-extra") : null;
+      formulaKey = key;
+      node.innerHTML = `<span class="nx-formula-degrees">${esc(f.formula)}</span>` + (f.groups.length ? '<span class="nx-formula-also"> · also ' +
+        f.groups.map((g) => g.items.map((x) => `<button type="button" class="nx-extra" data-nx-extra="${x.semis}" aria-pressed="false" aria-label="${esc("Extra note " + words(x.degree) + ", " + g.label)}">(${esc(x.degree)})</button>`).join(" ") + " " + esc(g.label)).join(", ") + "</span>" : "");
+      if (had != null) {
+        const again = node.querySelector(`[data-nx-extra="${had}"]`);
+        (again || $("exploreScaleBtn") || node).focus({ preventScroll: true });
+      }
+    }
+    dimAlso();
+    markExtras();
+  }
+  // In target view the extra notes are not drawn: the "also" part goes quiet.
+  function dimAlso() {
+    const also = document.querySelector("#exploreFormula .nx-formula-also");
+    if (also) also.classList.toggle("nx-formula-off", !!target());
+  }
+  // The extra note whose line the slot shows is pressed.
+  function markExtras() {
+    const node = $("exploreFormula");
+    if (!node) return;
+    const k = flowBox ? flowBox.extraKey() : "";
+    node.querySelectorAll("[data-nx-extra]").forEach((b) => {
+      const on = String("extra:" + b.getAttribute("data-nx-extra") === k);
+      if (b.getAttribute("aria-pressed") !== on) b.setAttribute("aria-pressed", on);
+    });
   }
 
   function renderControls() {
@@ -938,6 +991,7 @@
     $("exploreLefty").checked = st.lefty;
     $("exploreGhosts").checked = st.ghosts;
     $("exploreSound").checked = st.sound;
+    $("exploreExtras").checked = st.extras;
   }
 
   function renderChips() {
@@ -958,6 +1012,7 @@
   }
 
   function renderNeck(force) {
+    dimAlso();
     const wrap = $("exploreNeckWrap");
     const svg = $("exploreNeck");
     const width = Math.floor(wrap.clientWidth);
@@ -979,7 +1034,7 @@
     }
     const sc = on ? targetScale() : null;
     const targets = on && sc ? Array.from(window.ScaleProgressions.targets(sc, on.chord)) : null;
-    NX.drawMarkers(svg, geom, targets ? targetMarkers(st, t, targets, r) : markers(st, t, null));
+    NX.drawMarkers(svg, geom, targets ? targetMarkers(st, t, targets, r) : markers(st, t, null, extrasNow()));
     snapToPixels(svg);
     stick(!vertical);
     const d = describe(st);
@@ -1197,7 +1252,9 @@
         '<span class="nx-key-item pg-key-quiet" data-role="dim"><i aria-hidden="true"></i>Other scale notes</span>';
     } else if (st.offsets.length) {
       const items = legend(st, null);
-      html = items.map(key).join("") + (st.offsets.length > items.length ? '<span class="nx-key-item" data-role="other"><i aria-hidden="true"></i>Other scale notes</span>' : "");
+      const extras = extrasNow();
+      html = items.map(key).join("") + (st.offsets.length > items.length ? '<span class="nx-key-item" data-role="other"><i aria-hidden="true"></i>Other scale notes</span>' : "") +
+        (extras.length ? `<span class="nx-key-item" data-role="extra"><span class="nx-key-extra">${esc(extras.map((x) => "(" + x.degree + ")").join(" "))}</span> ${extras.length === 1 ? "extra note" : "extra notes"}</span>` : "");
     }
     $("exploreLegend").innerHTML = html;
     // The line of notes to aim for: a polite live region, said on every change.
@@ -1238,6 +1295,41 @@
         keepInView: (el) => keepInView(el)
       });
     }
+    if (window.ScalePicker) {
+      pickerUi = window.ScalePicker.create({
+        field: $("exploreScaleField"), id: "exploreScale", short: true,
+        current: () => {
+          if (!st) return null;
+          const d = describe(st);
+          if (d.empty) return null;
+          return { id: d.entry ? d.entry.id : "", rootPc: st.root, acc: st.acc, name: d.name, offsets: st.offsets, greek: d.greek, custom: d.custom };
+        },
+        saved: () => (st ? st.saved : []),
+        prefs: () => (st ? { lens: st.lens, recent: st.recent } : null),
+        setPrefs: (p) => { if (!st) return; st = Object.assign({}, st, { lens: p.lens, recent: p.recent }); persist(); },
+        choose: (id) => { commit(autoSpell(chooseScale(st, id))); status(""); }
+      });
+      flowBox = window.ScalePicker.flows({
+        root: $("exploreFlows"), id: "exploreFlow", extras: true, onChange: markExtras,
+        current: () => {
+          if (!st) return null;
+          const d = describe(st);
+          return { id: d.entry && !d.entry.mine ? d.entry.id : "", rootPc: st.root, acc: st.acc, name: d.name };
+        },
+        // A move: the key and the scale together; Back also puts the spelling back.
+        go: (to) => {
+          const next = chooseScale(setKey(st, to.rootPc), to.id);
+          commit(to.acc ? Object.assign({}, next, { acc: to.acc }) : autoSpell(next));
+          status("");
+        }
+      });
+    }
+    placeNotes();
+    if (typeof window.matchMedia === "function") {
+      const mq = window.matchMedia("(max-width: 600px)");
+      const onMq = () => { placeNotes(); if (visible && st) renderHead(); };
+      if (mq.addEventListener) mq.addEventListener("change", onMq); else if (mq.addListener) mq.addListener(onMq);
+    }
     mounted = true;
   }
 
@@ -1252,7 +1344,9 @@
     owner = host.profileId ? host.profileId() : null;
     // The open progression belongs to the player: another profile starts closed.
     if (window.ProgressionsView) window.ProgressionsView.setProfile(owner);
+    if (window.ScalePicker) window.ScalePicker.setProfile(owner);
     st = cleanPrefs(host.load());
+    formulaKey = "";
     if (host.lefty) st.lefty = !!host.lefty();
     keysKey = ""; pairsKey = "";
     const tonic = host.tonicPc();
@@ -1298,7 +1392,7 @@
   function hide() {
     visible = false;
     cancelPress();
-    if (mounted && !$("exploreScalePop").hidden) closePicker(false);
+    if (pickerUi) pickerUi.close(false);
     clearTimeout(saveTimer);
     saveNow();
     // The next show() reloads from whichever profile is active then.

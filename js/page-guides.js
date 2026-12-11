@@ -20,10 +20,13 @@
       purpose: "See a scale on the whole neck",
       answer: "Pick the instrument, a key and a scale, or tap notes to build your own.",
       result: "Every note you turn on shows on every string at once, and the chords those notes make sit under the neck.",
-      steps: ["Choose the instrument, the key and a scale, then set the frets you want to see.", "Tap a note on the neck or in the note row to add or remove it everywhere. Set root, then a note, moves the root.", "Tap a chord or open a progression under the neck to mark the notes to aim for; Scale only goes back to the scale."],
+      steps: ["Choose the instrument, the key and a scale, then set the frets you want to see.", "Tap a note on the neck or under Notes on the neck (in Settings on a phone) to add or remove it everywhere. Set root, then a note, moves the root.", "Tap a chord or open a progression under the neck to mark the notes to aim for; Scale only goes back to the scale."],
       done: "You can find the root, 3rd and 5th of the scale on every string without counting frets.",
       why: "Seeing one note on every string at once joins the positions up, so the neck stops being a set of separate boxes.",
-      terms: [["Root", "The home note of the scale, drawn with a double ring."], ["Custom", "A set of notes changed from a named scale. Save keeps it under My scales on this device."], ["Octave pair", "On the laouto the C, G and D courses pair a thick string with a thin one an octave higher."]],
+      terms: [["Root", "The home note of the scale, drawn with a double ring."], ["Custom", "A set of notes changed from a named scale. Save keeps it under My scales on this device."], ["Octave pair", "On the laouto the C, G and D courses pair a thick string with a thin one an octave higher."],
+        ["Extra notes", "Small notes in brackets, like (♭7), are notes a source says the scale also uses, for example coming down or in passing. Tap one in the line under the scale name, or on the neck, to read what the source says."],
+        ["Scale list", "Group the scales by family, by major or minor, or by where they are played; Mine holds your recent and saved scales. Typing searches every scale whatever the group."],
+        ["Moves to and Back", "Moves to lists the scales a source shows this dromos moving to; a tap changes the key and the scale together. Back goes back one move at a time."]],
       targetId: "exploreNeck"
     },
     chords: {
@@ -41,7 +44,9 @@
         ["Bass note", "The lowest sounding note of the grip. On the laouto the G course is the lowest string, so near the nut the bass is whatever the G course plays: open C is C with G in the bass; A (1-2-2-0) and G (2-0-0-2) have the root in the bass. From about fret 5 up the C course can be lower."],
         ["One finger per note", "Christos Zotos teaches one finger for each note of the chord."],
         ["Index barre", "Dimitris Mystakidis lays the index across two courses and the other fingers take the rest; his movable shapes come in two families, root on the C course and root on the G course (Skotis 2008, Machairiotis 2015)."],
-        ["Stretch", "A grip wider than a comfortable hand on this neck, measured in millimetres. On the 71 cm laouto two frets fit the hand anywhere, three from about fret 3 up, four from about fret 7 up."]
+        ["Stretch", "A grip wider than a comfortable hand on this neck, measured in millimetres. On the 71 cm laouto two frets fit the hand anywhere, three from about fret 3 up, four from about fret 7 up."],
+        ["Scale list", "Group the scales by family, by major or minor, or by where they are played; Mine holds your recent and saved scales. Typing searches every scale whatever the group."],
+        ["Moves to and Back", "Moves to lists the scales a source shows this dromos moving to; a tap changes the key and the scale together. Back goes back one move at a time."]
       ],
       notes: [
         "The laouto keeps the beat and holds the tonal centre with few chords: the main chords of the dromos, about one per bar (Zotos, reported in Sarakatsianos 2011).",
