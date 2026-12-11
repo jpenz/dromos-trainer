@@ -259,7 +259,7 @@ test("what sources say about each depth, and the tunes, are cited and short", ()
   assert.equal(CP.usage("toString").length, 0);
   for (const key of Object.keys(CP.TUNES)) {
     assert.ok(CP.SETS[key], key + " tunes belong to a set");
-    assert.ok(CP.TUNES[key].length >= 1 && CP.TUNES[key].length <= 6);
+    assert.ok(CP.TUNES[key].length >= 1 && CP.TUNES[key].length <= 8);
   }
   assert.equal(CP.tunes("ionian").length, 0);
 });

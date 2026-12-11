@@ -155,7 +155,7 @@
     // Skotis 37 "Matzore": Mystakidis C F G, Zotos C F G7.
     matzore: [
       set("zotos", "sarakatsianos2011", [c(0, "maj"), c(5, "maj"), c(7, "dom7")], [c(7, "dom7"), c(0, "maj")],
-        "Zotos calls this scale Tsargiah. The 7th on the chord of the 5th is what tells it from Rast."),
+        "Zotos calls this scale Tsargiah. The 7th on the chord of the 5th is one of two things that tell it from Rast. The other is Rast's stop on the 2nd."),
       set("mystakidis", "skotis2008", [c(0, "maj"), c(5, "maj"), c(7, "maj")], null, "")
     ],
     // Natural minor from A. Skotis 37: Mystakidis Am C Dm G; Zotos Am C D G or Gm.
@@ -176,7 +176,7 @@
     // (Sar. 32-35). Main I and V; cadence V to I. Skotis 43 reports C F G.
     moustaar: [
       set("zotos", "sarakatsianos2011", [c(0, "maj"), c(7, "maj")], [c(7, "maj"), c(0, "maj")],
-        "Two main chords. When the melody rests on the 2nd or the 4th he plays a four-note diminished chord built on the tonic.")
+        "Two main chords. When the melody rests on the 2nd or the 4th he plays a four-note diminished chord, which he writes as the diminished chord of the tonic.")
     ],
     // Evic from C: C D flat E F sharp G A flat B (Sar. 41-44). The chords of
     // Hijazkar, with F natural kept in every chord: C, D flat, Fm, B dim7;
@@ -193,7 +193,7 @@
       set("ison", "papageorgiou2020", [c(0, "root")], null,
         "The laouto holds the tonic and nothing else while the klarino leans on the 2nd."),
       set("parakalamos", "papageorgiou2020", [c(0, "root"), c(10, "maj")], null,
-        "The tonic stays. A major chord a tone below it goes under the melody's turn from the flat 7th to the 2nd.")
+        "Today the melody's turn from the flat 7th to the 2nd is harmonised with a major chord a tone below the tonic.")
     ],
     // Pogonisio major, C D F G A. Sar. 69-70 (C, F, G; G to C).
     epirus_penta_major: [
@@ -237,26 +237,29 @@
 
   // Zotos's printed chord row: the chord he writes over every degree of the
   // dromos (Sarakatsianos 2011, read from the notation images; page numbers
-  // are PDF pages). Semitones above the tonic, rising form. A degree is left
-  // out where the printed chord is none of the grip engine's types, or where
-  // the printed name and the printed notes disagree and neither can be
-  // preferred. Keys are set keys, as in SETS.
+  // are PDF pages). Semitones above the tonic, rising form. The notes on
+  // the staff decide: where a label only lacks an accidental that the staff and
+  // the scale both carry ("B" over B flat D F in Kiourdi, "Aaug" over A flat C E
+  // in Houzam, "Gm" over G sharp B D sharp in Neveser) the chord is entered as
+  // the notes read. A degree is left out where the printed chord is none of
+  // the grip engine's types, or where the label names another kind of chord
+  // than the notes. Keys are set keys, as in SETS.
   const r = (chords) => Object.freeze({ teacher: "zotos", source: "sarakatsianos2011", chords: Object.freeze(chords) });
   const ROWS = Object.freeze({
     matzore: r([c(0, "maj"), c(2, "min"), c(4, "min"), c(5, "maj"), c(7, "dom7"), c(9, "min"), c(11, "dim")]),        // Sar. 22
     rast: r([c(0, "maj"), c(2, "min"), c(4, "min"), c(5, "maj"), c(7, "maj"), c(9, "min"), c(11, "dim")]),            // Sar. 24
     segiah_natural6: r([c(0, "maj"), c(4, "min"), c(5, "maj"), c(7, "maj"), c(9, "min")]),                            // Sar. 27
-    segiah_flat6: r([c(0, "maj"), c(4, "min"), c(5, "min"), c(7, "aug")]),                                            // Sar. 30
+    segiah_flat6: r([c(0, "maj"), c(4, "min"), c(5, "min"), c(7, "aug"), c(8, "aug")]),                               // Sar. 30
     moustaar: r([c(0, "maj"), c(3, "dim7"), c(4, "min"), c(6, "dim7"), c(7, "maj"), c(9, "min")]),                    // Sar. 34
     hijaz: r([c(0, "maj"), c(1, "dim7"), c(4, "dim"), c(5, "min"), c(7, "dim"), c(8, "aug"), c(10, "min")]),          // Sar. 37
     hijazkar: r([c(0, "maj"), c(1, "maj"), c(4, "min"), c(5, "min"), c(8, "aug"), c(11, "dim7")]),                    // Sar. 39
-    evic: r([c(0, "maj"), c(1, "maj"), c(4, "min"), c(8, "aug"), c(11, "dim7")]),                                     // Sar. 43
+    evic: r([c(0, "maj"), c(1, "maj"), c(4, "min"), c(8, "aug"), c(11, "dim7")]),                                     // Sar. 42
     ousak_zotos: r([c(0, "min"), c(2, "min"), c(3, "maj"), c(5, "maj"), c(7, "min"), c(9, "dim7"), c(10, "maj")]),    // Sar. 47
     ousak: r([c(0, "min"), c(1, "maj"), c(3, "maj"), c(5, "min"), c(7, "dim"), c(8, "maj"), c(10, "min")]),           // Sar. 50 (Kiourdi)
     karsigar: r([c(0, "min"), c(2, "min"), c(3, "min"), c(5, "maj"), c(6, "aug"), c(9, "dim7"), c(10, "maj")]),       // Sar. 53
     nikriz: r([c(0, "min"), c(2, "maj"), c(3, "dim7"), c(6, "dim7"), c(7, "maj"), c(9, "dim7")]),                     // Sar. 57
     harmonic_minor: r([c(0, "min"), c(2, "dim7"), c(3, "aug"), c(5, "min"), c(7, "maj"), c(8, "dim7"), c(11, "dim7")]), // Sar. 60
-    niavent_neveser: r([c(0, "min"), c(3, "aug"), c(7, "maj"), c(8, "dim7")]),                                        // Sar. 63
+    niavent_neveser: r([c(0, "min"), c(3, "aug"), c(7, "maj"), c(8, "dim7"), c(11, "min")]),                          // Sar. 63
     sabah: r([c(0, "min"), c(3, "maj"), c(4, "dim"), c(7, "min"), c(8, "min")]),                                      // Sar. 66
     epirus_penta_major: r([c(0, "maj"), c(2, "min"), c(5, "maj"), c(7, "maj"), c(9, "min")]),                         // Sar. 69
     epirus_penta_minor: r([c(0, "min7"), c(3, "maj"), c(5, "min"), c(7, "min"), c(10, "maj")])                        // Sar. 71
@@ -264,20 +267,21 @@
 
   // Tunes Zotos names for each dromos (Sarakatsianos 2011, the same pages).
   const TUNES = Object.freeze({
-    rast: ["Τα αστέρια βασιλεύουνε", "Κλαίνε θρηνούνε τα βουνά", "Μαργιόλικο", "Ω πω πω Μαρία", "Ωραία που 'ναι η νύφη μας"],
+    matzore: ["Μπεράτι Θεσσαλίας", "Νταϊλιάνα"],
+    rast: ["Τα αστέρια βασιλεύουνε", "Κλαίνε θρηνούνε τα βουνά", "Μαργιόλικο", "Ω πω πω Μαρία", "Ωραία που 'ναι η νύφη μας", "Έφταιξα συμπάθησέ με"],
     segiah_natural6: ["Πρεβεζιάνικο", "Αγκινάρα με τα αγκάθια", "Καρβασαράς", "Κακιά γειτόνισσα"],
     moustaar: ["Μαντζουράνα", "Ήλιος", "Τζουμέρκα μου περήφανα", "Μάτια σαν και τα δικά σου"],
-    hijaz: ["Δροσούλα", "Παπάκι", "Αυτά τα μάτια τα γλυκά", "Σαράντα πέντε Κυριακές", "Πουλάκι ξένο", "Γιούργια"],
+    hijaz: ["Δροσούλα", "Παπάκι", "Αυτά τα μάτια τα γλυκά", "Σαράντα πέντε Κυριακές", "Πουλάκι ξένο", "Γιούργια", "Λαλούδι της Μονεμβασιάς"],
     hijazkar: ["Το πονεμένο στήθος μου", "Γλυκά λαλούνε τα πουλιά"],
     evic: ["Μεμέτης"],
-    ousak_zotos: ["Για μια φορά είναι η λεβεντιά", "Εμένα να με κλάψετε", "Στ' Αναπλιού το Παλαμήδι", "Μου παρήγγειλε τ' αηδόνι", "Πανώρια"],
-    karsigar: ["Βελούχι", "Με μάρανε η ποδιά σου", "Σουλιμιώτισσα", "Τρεις βλαχοπούλες λυγερές", "Σου παραγγέλνω μαύρη γη"],
-    nikriz: ["Μαυριδερούλα", "Πέρα εκεί στην αετοράχη", "Τρικαλινή μου πέρδικα", "Ταχυδρόμος", "Τρία παιδιά βολιώτικα"],
+    ousak_zotos: ["Για μια φορά είναι η λεβεντιά", "Εμένα να με κλάψετε", "Στ' Αναπλιού το Παλαμήδι", "Μου παρήγγειλε τ' αηδόνι", "Πανώρια", "Έχω τώρα πέντε χρόνους", "Το πανηγύρι"],
+    karsigar: ["Βελούχι", "Με μάρανε η ποδιά σου", "Σουλιμιώτισσα", "Τρεις βλαχοπούλες λυγερές", "Σου παραγγέλνω μαύρη γη", "Στην Λειβαδιά στην ρεματιά", "Μαύρα μάτια στο ποτήρι"],
+    nikriz: ["Μαυριδερούλα", "Πέρα εκεί στην αετοράχη", "Τρικαλινή μου πέρδικα", "Ταχυδρόμος", "Τρία παιδιά βολιώτικα", "Αγγέλω κραίν' η μάνα σου", "Σαν πήρα έναν κατήφορο"],
     harmonic_minor: ["Αγάπα με Ανθούλα μου", "Ιτιά", "Από ξένο τόπο", "Σ' αγαπώ γιατί είσαι ωραία"],
     niavent_neveser: ["Αυγερινός"],
-    sabah: ["Τριτσιμπίδας", "Μαραίνομαι ο καημένος", "Δάφνες", "Μια γαλάζια περιστέρα", "Βλάχα πλένει στο ποτάμι"],
+    sabah: ["Τριτσιμπίδας", "Μαραίνομαι ο καημένος", "Δάφνες", "Μια γαλάζια περιστέρα", "Βλάχα πλένει στο ποτάμι", "Doctor"],
     epirus_penta_major: ["Χαλασιά μου", "Μάγια μου 'χεις καμωμένα", "Αυτά τα μαύρα μάτια", "Γιατρός"],
-    epirus_penta_minor: ["Γιάννη μου το μαντήλι σου", "Ζαλίζομαι", "Δεροπολίτισσα", "Ένα βράδυ βγήκε ο Χάρος", "Δέλβινο και Τσαπουρνιά"]
+    epirus_penta_minor: ["Γιάννη μου το μαντήλι σου", "Ζαλίζομαι", "Δεροπολίτισσα", "Ένα βράδυ βγήκε ο Χάρος", "Δέλβινο και Τσαπουρνιά", "Στης πικροδάφνης τον ανθό"]
   });
   Object.keys(TUNES).forEach((k) => Object.freeze(TUNES[k]));
 
@@ -286,19 +290,21 @@
   const USAGE = Object.freeze({
     root: Object.freeze([
       u("Older players", "The laouto once held only the drone: the tonic of the tune, and nothing over it.", "machairiotis2015"),
-      u("Christos Zotos", "Even he, who teaches whole chords, at moments plays only the root of the chord: twice, after a rest, in Papadia.", "sarakatsianos2011"),
+      u("Christos Zotos", "In Papadia, after a rest, he plays only the root, twice, with a passing note between, and does the same where the phrase returns.", "sarakatsianos2011"),
       u("Chianis, record notes", "On the mainland the laouto keeps the beat and holds the tonic, or the note a tone below or above it.", "chianis")
     ]),
     five: Object.freeze([
       u("Dimitris Mystakidis", "Teaches root-and-5th chords. Under klarino, violin or oud a tempered 3rd sounds out of tune.", "skotis2008"),
-      u("Dimitris Grigoriadis", "A drone or a root-and-5th chord first. A major or minor chord only when the tune needs it.", "machairiotis2015")
+      u("Dimitris Grigoriadis", "A drone, or a root-and-5th chord where the intervals are soft. A major or minor chord only when the tune needs it.", "machairiotis2015")
     ]),
     chord: Object.freeze([
       u("Christos Zotos", "Always the whole chord with its 3rd. Every tune is major or minor, so the chord says which.", "sarakatsianos2011"),
       u("Christos Zotos", "Few chords: the main chords of the dromos. The others bend the style.", "sarakatsianos2011")
     ]),
     seventh: Object.freeze([
-      u("Christos Zotos", "A 7th only where the dromos asks for it: on the 5th in Tsargiah and on the tonic of the Pogoni minor pentatonic. Not on the 5th in Rast or Nikriz.", "sarakatsianos2011")
+      u("Christos Zotos", "A 7th on the 5th in Tsargiah, by his own taste, and on the tonic of the Pogoni minor pentatonic. No 7th on the 5th in Rast. Nikriz tunes, he says, want a plain chord on the 5th.", "sarakatsianos2011"),
+      u("Christos Zotos", "Skotis also reports him playing a 7th on the 5th in Niavent.", "skotis2008"),
+      u("Christos Zotos", "He ends his own Nikriz taximi on a 7th chord on the 5th.", "sarakatsianos2011")
     ])
   });
 
@@ -320,8 +326,8 @@
     Object.freeze({
       id: "when", title: "When the chord changes",
       points: Object.freeze([
-        v("Christos Zotos", "In five tunes written out from his playing: tsamiko in 3, a chord on beats 1 and 3. Kalamatiano in 7, on beat 1 and the last quarter. In 5, on beats 1, 3 and 4.", "sarakatsianos2011"),
-        v("Christos Zotos", "In the same tunes: fast syrto in 2, one chord to a bar and two at the cadence. Slow 4, on beats 1 and 3.", "sarakatsianos2011"),
+        v("Christos Zotos", "His most frequent patterns in five written-out tunes, mostly at cadences: tsamiko in 3, a chord on beats 1 and 3. Kalamatiano in 7, beat 1 and the last quarter. In 5, beats 1, 3 and 4.", "sarakatsianos2011"),
+        v("Christos Zotos", "In the same tunes: fast syrto in 2, one chord to a bar and two at the cadence. Slow 4, on beats 1 and 3. These are habits, not rules.", "sarakatsianos2011"),
         v("Christos Zotos", "Between chords he walks single bass notes, and at times he puts the 3rd of the chord in the bass.", "sarakatsianos2011")
       ])
     }),
@@ -329,7 +335,7 @@
       id: "third", title: "With or without the 3rd",
       points: Object.freeze([
         v("Dimitris Mystakidis", "Teaches root-and-5th chords. Under klarino, violin or oud a tempered 3rd sounds out of tune.", "skotis2008"),
-        v("Dimitris Grigoriadis", "A drone or a root-and-5th chord first. A major or minor chord only when the tune needs it.", "machairiotis2015"),
+        v("Dimitris Grigoriadis", "A drone, or a root-and-5th chord where the intervals are soft. A major or minor chord only when the tune needs it.", "machairiotis2015"),
         v("Christos Zotos", "Against chords without a 3rd in folk music. Every tune is major or minor, so the chord says which.", "sarakatsianos2011")
       ])
     }),
