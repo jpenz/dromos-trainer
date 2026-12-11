@@ -59,7 +59,7 @@ test("every catalogue entry is well formed and ids are unique", () => {
   }
   assert.equal(L.get("nope"), null);
   assert.deepEqual(L.byFamily("epirus").map((s) => s.id),
-    ["miroloi", "epirus_penta_major", "epirus_penta_minor", "epirus_penta_minor_sharp4"]);
+    ["epirus_penta_major", "miroloi", "epirus_penta_minor", "epirus_penta_minor_sharp4"]);
   // The research JSON plus the app's natural and harmonic minor.
   for (const id of ["rast", "ousak", "hijaz", "hijazkar", "piraeotikos", "tabahaniotikos", "sabah", "nikriz",
     "neveser", "karsigar", "matzore", "ionian", "dorian", "phrygian", "lydian", "mixolydian", "aeolian", "locrian",
@@ -355,4 +355,10 @@ test("extra notes: outside the rising form, with a role and where it was read", 
   assert.deepEqual(of("ionian"), []);
   assert.deepEqual(of("nope"), []);
   assert.deepEqual(of("__proto__"), []);
+});
+
+test("1 2 4 5 6 toggled by hand is named as the dance scale, not as the miroloi", () => {
+  const hits = Array.from(L.match([2, 4, 7, 9, 11], 2), (s) => s.id);
+  assert.deepEqual(hits, ["epirus_penta_major", "miroloi"]);
+  assert.deepEqual([...L.get("miroloi").offsets], [...L.get("epirus_penta_major").offsets]);
 });

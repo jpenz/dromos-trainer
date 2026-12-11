@@ -25,19 +25,57 @@ self.addEventListener("activate", (event) => {
   self.clients.claim();
 });
 
+// Two rules.
+// 1. The page itself always comes from the network, so an online session
+//    sees the current deployment. The cached copy is the fallback when the
+//    network fails, or has not answered in a few seconds on a weak signal.
+// 2. A file whose address carries its version (js/app.js?v=119), and the
+//    fonts and samples under assets/, is served from the cache at once: the
+//    page names the versions, so a new deployment asks for new addresses.
+//    Every release opens a new cache and fills it from the network.
+const NAVIGATION_TIMEOUT_MS = 3000;
+
+function store(request, response) {
+  if (!response || !response.ok) return Promise.resolve();
+  const copy = response.clone();
+  return caches.open(CACHE).then((cache) => cache.put(request, copy));
+}
+
+function cacheFirst(event) {
+  return caches.open(CACHE).then((cache) => cache.match(event.request)).then((cached) => {
+    if (cached) return cached;
+    return fetch(event.request).then((response) => {
+      event.waitUntil(store(event.request, response));
+      return response;
+    });
+  });
+}
+
+function networkFirst(event) {
+  const fallback = () => caches.match(event.request).then((cached) =>
+    cached || (event.request.mode === "navigate" ? caches.match("./index.html") : undefined));
+  const fromNetwork = fetch(event.request).then((response) => {
+    event.waitUntil(store(event.request, response));
+    return response;
+  });
+  if (event.request.mode !== "navigate") {
+    return fromNetwork.catch(() => fallback().then((cached) => cached || Response.error()));
+  }
+  // A page load on a weak signal: after the timeout the cached page answers,
+  // if there is one. The network answer, when it comes, still refreshes the cache.
+  let timer;
+  const slow = new Promise((resolve) => { timer = setTimeout(resolve, NAVIGATION_TIMEOUT_MS); })
+    .then(fallback).then((cached) => cached || fromNetwork);
+  return Promise.race([
+    fromNetwork.then((response) => { clearTimeout(timer); return response; }),
+    slow
+  ]).catch(() => fallback().then((cached) => cached || Response.error()));
+}
+
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin || url.pathname.startsWith("/api/")) return;
-  // Online sessions must see the current curriculum and interface. The cache
-  // is an offline fallback, not a reason to keep serving an old deployment.
-  event.respondWith(fetch(event.request).then((response) => {
-    if (response && response.ok) {
-      const copy = response.clone();
-      event.waitUntil(caches.open(CACHE).then((cache) => cache.put(event.request, copy)));
-    }
-    return response;
-  }).catch(() => caches.match(event.request).then((cached) =>
-    cached || (event.request.mode === "navigate" ? caches.match("./index.html") : Response.error())
-  )));
+  const versioned = url.searchParams.has("v") || url.pathname.indexOf("/assets/") >= 0;
+  event.respondWith(versioned && event.request.mode !== "navigate" ? cacheFirst(event) : networkFirst(event));
 });

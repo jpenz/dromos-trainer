@@ -50,10 +50,10 @@
   const FAMILIES = Object.freeze([
     fam("rast", "Rast family", ["tsargiah", "rast"],
       "On a fretted laouto the two have the same notes. He sets Rast apart with slides and unpicked notes.",
-      "His Rast taximi keeps the rule.", "76-78, 84"),
+      "Whether his Rast taximi passes into Tsargiah cannot be heard. He plays no Tsargiah taximi.", "76-78, 84"),
     fam("segiah", "Segiah family", ["segiah", "houzam", "moustaar"],
       "All three raise the 2nd. Segiah and Houzam differ on the 6th, Segiah and Moustaar on the 4th.",
-      "His Segiah and Moustaar taximia visit no other member. The thesis reads this family as likeness of notes.", "76-77, 87, 91"),
+      "His Segiah taximi only hints at Houzam, his Houzam taximi visits only Segiah, and his Moustaar taximi visits neither. The thesis reads this family as likeness of notes.", "76-77, 86-89, 91"),
     fam("hijaz", "Hijaz family", ["hijaz", "hijazkar", "evic"],
       "All three have the wide step from the 2nd to the 3rd. Hijaz and Hijazkar differ on the 7th, Hijazkar and Evic on the 4th.",
       "His Hijaz taximi keeps the rule.", "76-77, 92"),
@@ -76,23 +76,26 @@
   // (0 = same tonic). `part` says how much of the new dromos is heard: the
   // whole of it, or only its lower four or five notes. `seen` is where it was
   // read: one of his taximia, a rule he states, or a written-out tune.
-  const f = (from, to, at, part, seen, where, page) => Object.freeze({ from, to, at, part, seen, where, who: "zotos", src: SRC, page });
+  // `altered` marks a move whose new tonic is not a note of the old dromos:
+  // he changes a note to make room for it (Sabah's 4th raised for Segiah).
+  const f = (from, to, at, part, seen, where, page, altered) =>
+    Object.freeze({ from, to, at, part, seen, where, who: "zotos", src: SRC, page, altered: !!altered });
   const FLOWS = Object.freeze([
     // Rast family and the Rast-type taximia
-    f("rast", "ousak", 2, "whole", "rule", "A stop on the 2nd of Rast gives Ousak", "25, 82, 84"),
+    f("rast", "ousak", 2, "tetrachord", "rule", "A stop on the 2nd of Rast gives Ousak", "25, 82-83, 133"),
     f("rast", "hijaz", 7, "tetrachord", "taximi", "Rast taximi", "83"),
-    f("rast", "nikriz", 7, "pentachord", "taximi", "Rast taximi, from the upper octave", "83, 90"),
+    f("rast", "nikriz", 7, "pentachord", "taximi", "Rast and Moustaar taximia, from the upper octave", "83, 90"),
     f("rast", "sabah", 9, "whole", "taximi", "Rast taximi, from the upper octave", "83, 90"),
-    f("rast", "hijazkar", 0, "whole", "taximi", "Rast taximi", "84"),
+    f("rast", "hijazkar", 0, "whole", "taximi", "Rast taximi", "83"),
+    f("rast", "houzam", 0, "whole", "taximi", "Houzam taximi, on the way home", "88"),
     f("sabah", "rast", 3, "whole", "taximi", "Rast taximi, on the way home", "84"),
     // Segiah family
-    f("segiah", "rast", 0, "whole", "taximi", "Segiah taximi", "86"),
-    f("segiah", "nikriz", 7, "whole", "taximi", "Segiah taximi", "86"),
-    f("segiah", "houzam", 0, "whole", "taximi", "Segiah taximi", "86"),
+    f("segiah", "rast", 0, "whole", "taximi", "Segiah taximi", "85"),
+    f("segiah", "nikriz", 7, "whole", "taximi", "Segiah taximi", "85"),
+    f("segiah", "houzam", 0, "tetrachord", "taximi", "Segiah taximi: a brief hint, the 6th lowered", "86-87"),
+    f("segiah", "sabah", 7, "whole", "taximi", "Sabah taximi, on the way back to Sabah", "114"),
     f("houzam", "segiah", 0, "whole", "taximi", "Houzam taximi", "88"),
-    f("houzam", "rast", 0, "whole", "taximi", "Houzam taximi", "88"),
     f("moustaar", "rast", 0, "whole", "taximi", "Moustaar taximi", "90"),
-    f("moustaar", "sabah", 9, "whole", "taximi", "Moustaar taximi", "90"),
     f("moustaar", "katsigiar", 9, "whole", "taximi", "Moustaar taximi", "90"),
     // Hijaz family
     f("hijaz", "hijazkar", 0, "whole", "rule", "The 7th of Hijaz is often raised", "41, 92"),
@@ -100,21 +103,27 @@
     f("evic", "hijaz", 0, "whole", "taximi", "Hijaz taximi", "92"),
     f("hijaz", "ousak", 7, "tetrachord", "taximi", "Hijaz taximi", "91-92"),
     f("hijaz", "segiah", 5, "whole", "taximi", "Hijaz taximi", "92"),
-    f("hijazkar", "evic", 0, "whole", "taximi", "Hijazkar taximi", "84, 95"),
-    f("evic", "hijazkar", 0, "whole", "taximi", "Evic taximi", "92, 97"),
-    f("hijazkar", "nikriz", 5, "pentachord", "rule", "A Nikriz pentachord forms on the 4th of Hijazkar", "39, 95"),
+    f("hijazkar", "evic", 0, "whole", "taximi", "Hijazkar taximi", "83, 92, 94-95"),
+    f("hijazkar", "sabah", 9, "whole", "taximi", "Hijazkar taximi: the tonic becomes the 3rd of Sabah, a minor 3rd below", "94", true),
+    f("sabah", "hijazkar", 3, "whole", "taximi", "Hijazkar taximi, on the way home", "94"),
+    f("evic", "sabah", 9, "whole", "taximi", "Rast taximi: the tonic becomes the 3rd of Sabah, a minor 3rd below", "83", true),
+    f("evic", "hijazkar", 0, "whole", "taximi", "Evic taximi", "92, 96"),
+    f("hijazkar", "nikriz", 5, "pentachord", "rule", "A Nikriz pentachord forms on the 4th of Hijazkar", "39, 94"),
     // Ousak family
-    f("ousak", "kiourdi", 0, "whole", "taximi", "Ousak taximi", "99"),
+    f("ousak", "kiourdi", 0, "whole", "taximi", "Ousak taximi", "98"),
     f("ousak", "katsigiar", 0, "whole", "taximi", "Ousak taximi, with the 5th lowered", "99"),
     f("ousak", "nikriz", 3, "whole", "taximi", "Ousak taximi, with the 5th lowered", "99"),
-    f("ousak", "segiah", 5, "whole", "taximi", "Ousak taximi", "99"),
+    f("ousak", "segiah", 5, "whole", "taximi", "Ousak taximi", "98"),
     f("ousak", "rast", 10, "whole", "rule", "A rest on the 7th of Ousak: Rast is heard there", "47-48"),
     f("katsigiar", "ousak", 0, "whole", "rule", "Katsigiar closes on the tonic with an Ousak move", "54, 103"),
     f("katsigiar", "sabah", 0, "whole", "taximi", "Ousak taximi", "99"),
     f("katsigiar", "hijaz", 5, "pentachord", "taximi", "Katsigiar taximi", "102-103"),
     f("katsigiar", "nikriz", 3, "whole", "taximi", "Katsigiar taximi", "103"),
+    f("katsigiar", "moustaar", 3, "whole", "taximi", "Moustaar taximi, on the way home", "90"),
     f("katsigiar", "rast", 10, "whole", "rule", "A stop on the 7th of Katsigiar: Rast is heard there", "54"),
-    f("sabah", "ousak", 0, "whole", "rule", "Sabah closes on the tonic with an Ousak move", "65, 99, 115"),
+    f("sabah", "ousak", 0, "whole", "rule", "Sabah closes on the tonic with an Ousak move", "65, 99, 114"),
+    f("sabah", "segiah", 5, "whole", "taximi", "Sabah taximi: Segiah on the 4th, raised a semitone. He calls it Pestegiar", "113-114", true),
+    f("sabah", "niavent", 5, "whole", "taximi", "Niavent taximi, on the way home", "108", true),
     // Nikriz family
     f("nikriz", "niavent", 0, "whole", "taximi", "Nikriz taximi", "105-106, 108"),
     f("nikriz", "neveser", 0, "whole", "taximi", "Nikriz taximi", "105"),
@@ -122,16 +131,17 @@
     f("neveser", "niavent", 0, "whole", "taximi", "Neveser taximi", "110-111"),
     f("niavent", "nikriz", 0, "whole", "taximi", "Niavent taximi", "108"),
     f("niavent", "nikriz", 5, "pentachord", "taximi", "Niavent taximi", "108, 110"),
-    f("niavent", "hijaz", 7, "tetrachord", "rule", "A Hijaz tetrachord sits on the 5th of Niavent", "61, 107-108"),
-    f("niavent", "ousak", 7, "tetrachord", "taximi", "Niavent taximi", "106-107, 110"),
+    f("niavent", "hijaz", 7, "tetrachord", "rule", "A Hijaz tetrachord sits on the 5th of Niavent", "60-61, 107-108"),
+    f("niavent", "neveser", 0, "whole", "taximi", "Neveser taximi, on the way home", "110-111"),
+    f("niavent", "ousak", 7, "tetrachord", "taximi", "Niavent and Neveser taximia, on the low 5th", "106-107, 110-111"),
     f("niavent", "sabah", 7, "whole", "taximi", "Niavent taximi", "108"),
     f("neveser", "hijaz", 7, "tetrachord", "taximi", "Neveser taximi", "110"),
-    f("neveser", "ousak", 7, "whole", "taximi", "Neveser taximi", "110"),
     // Inside written-out tunes
     f("ousak", "hijaz", 5, "whole", "tune", "Trygona, bar 1: G Ousak to C Hijaz", "123, 131"),
     f("hijaz", "nikriz", 5, "whole", "tune", "Trygona, bars 13 to 14: G Hijaz to C Nikriz", "126-128"),
     f("ousak", "hijaz", 0, "whole", "tune", "Mantili, bar 15, and Papigko, bar 18", "132-141, 147-155"),
     f("hijaz", "ousak", 0, "whole", "tune", "Mantili, bar 29: D Hijaz back to D Ousak", "132-141"),
+    f("hijaz", "ousak", 7, "whole", "tune", "Trygona, bar 4: C Hijaz back to G Ousak", "124"),
     f("rast", "ousak", 7, "whole", "tune", "Mantili, bar 49: G Rast to D Ousak", "132-141")
   ]);
 
@@ -208,7 +218,7 @@
         to: toId, toName: ZOTOS[x.to].name, zotos: x.to, at: x.at,
         relation: RELATION[x.at], part: x.part, partLabel: PART[x.part],
         seen: x.seen, seenLabel: SEEN[x.seen], where: x.where,
-        inFamily: !!(family && family.members.indexOf(x.to) >= 0),
+        inFamily: !!(family && family.members.indexOf(x.to) >= 0), altered: x.altered,
         changes: x.at === 0 && x.part === "whole" ? changes(here, there) : [],
         who: x.who, src: x.src, page: x.page
       };

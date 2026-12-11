@@ -290,7 +290,18 @@
       });
     });
 
-    return { steps, extras, teacher: who, sets, row, depths: DEPTHS };
+    // Any chord in this key, named the way the ladder names it: a chord of a
+    // progression that the steps and extras may or may not show.
+    const chordAt = (semis, typeId) => {
+      const s = mod12(Number(semis) || 0);
+      if (!shapes.type(typeId)) return null;
+      const i = set.indexOf(s);
+      const label = i >= 0 ? labels[i] : OUTSIDE_LABEL[s];
+      return chordOn(ctx, s, label, typeId, "plain", "", { semis: s, degree: label });
+    };
+    const degreeOf = (semis) => { const i = set.indexOf(mod12(semis)); return i >= 0 ? labels[i] : ""; };
+
+    return { steps, extras, teacher: who, sets, row, depths: DEPTHS, chordAt, degreeOf, noteName: plainName };
   }
 
   // The chord a step gives at a depth. When the step has nothing at that

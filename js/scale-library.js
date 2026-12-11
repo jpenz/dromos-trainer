@@ -169,13 +169,17 @@
     }),
 
     // ---- Epirus -------------------------------------------------------------
-    S("miroloi", "Miroloi (Epirus lament)", "Μοιρολόι", "epirus", [0, 2, 5, 7, 9], {
-      note: "Degrees 1 2 4 5 6, with no 3rd. Free metre over a held tonic, and the melody leans on the 2nd. Players slide in notes of the minor type, and the band then goes into a pogonisio on the same tonic. One source writes the common Epirus major type as 1 2 3 5 6.",
-      src: ["papageorgiou", "chianis", "sarakatsianos"]
-    }),
+    // Order matters here: the dance scale is listed before the miroloi, which
+    // has the same notes, so that five notes toggled by hand (1 2 4 5 6) are
+    // named as the scale and get its chords. The miroloi is a way of playing
+    // those notes over a held tonic, and is reached by choosing it.
     S("epirus_penta_major", "Pogonisio major pentatonic", "Πωγωνίσιο ματζόρε (πεντατονική)", "epirus", [0, 2, 5, 7, 9], {
       note: "Degrees 1 2 4 5 6, not the Western major pentatonic. The same notes as the miroloi, in dance tunes. A neutral 3rd passes in the slide from 4 down to 2, and ♭7 turns up as a foreign note.",
       src: ["papageorgiou", "sarakatsianos", "katsanevaki"]
+    }),
+    S("miroloi", "Miroloi (Epirus lament)", "Μοιρολόι", "epirus", [0, 2, 5, 7, 9], {
+      note: "Degrees 1 2 4 5 6, with no 3rd. Free metre over a held tonic, and the melody leans on the 2nd. Players slide in notes of the minor type, and the band then goes into a pogonisio on the same tonic. One source writes the common Epirus major type as 1 2 3 5 6.",
+      src: ["papageorgiou", "chianis", "sarakatsianos"]
     }),
     S("epirus_penta_minor", "Pogonisio minor pentatonic", "Πωγωνίσιο μινόρε (πεντατονική)", "epirus", [0, 3, 5, 7, 10], {
       note: "Degrees 1 ♭3 4 5 ♭7. The same five notes as the major type, centred on another note. Players mix the two.",
@@ -260,7 +264,7 @@
   const EXTRA = {
     rast: [X(10, "down", "Mystakidis and Grigoriadis lower the 7th coming down. Zotos keeps it natural on the laouto.", SAR, "23-24")],
     segiah_forum: SEGIAH_X, houzam_list: SEGIAH_X,
-    hijaz: [X(11, "pull", "The 7th is often raised, which turns Hijaz toward Hijazkar.", SAR, "41")],
+    hijaz: [X(11, "passing", "The 7th is often raised, which turns Hijaz toward Hijazkar.", SAR, "41")],
     hijazkar: [X(6, "pull", "At the opening of his taximi the 4th is raised, pulled toward the 5th.", SAR, "93-94")],
     evic: EVIC_X, piraeotikos: EVIC_X,
     ousak_zotos: [X(6, "passing", "In his taximi the 5th is lowered: Nikriz on the 3rd, Katsigiar on the tonic.", SAR, "99")],
@@ -277,8 +281,8 @@
       X(11, "pull", "The 7th is raised as a pull to the tonic. Zotos also puts the top of Sabah a semitone under the octave.", SAR, "64, 114")
     ],
     miroloi: [
-      X(10, "passing", "Players today turn from the flat 7th to the 2nd.", PAP, "38"),
-      X(3, "passing", "Notes of the minor type are mixed into the same phrase.", PAP, "")
+      X(10, "passing", "The flat 7th, foreign to the scale, ornaments the 2nd: a figure of the Parakalamos school.", PAP, "38"),
+      X(3, "passing", "The flat 3rd ornaments the 2nd as a foreign note, and the lament turns for a while to the minor pentatonic.", PAP, "37, 40")
     ],
     epirus_penta_minor: PENTA_MINOR_X, minor_pentatonic: PENTA_MINOR_X,
     epirus_penta_major: [

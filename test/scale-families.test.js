@@ -112,7 +112,8 @@ test("every flow joins two of his dromoi, lands on a note of the first, and name
     key.add(k);
     // The new tonic is a note the first dromos plays, going up or coming down.
     const here = SL.get(SF.ZOTOS[x.from].ids[0]);
-    assert.ok(SF.tones(here).has(x.at), `${x.from} has a note ${x.at} semitones up for ${x.to}`);
+    // A move marked `altered` is the other case: he changes a note to make room for it.
+    assert.equal(SF.tones(here).has(x.at), !x.altered, `${x.from} has a note ${x.at} semitones up for ${x.to}`);
   }
 });
 
@@ -120,8 +121,17 @@ test("Nikriz, Neveser and Niavent: the moves his taximia make, and the one they 
   const same = (id) => flows(id).filter((x) => x.at === 0).map((x) => x.zotos).sort();
   assert.deepEqual(same("nikriz"), ["neveser", "niavent"]);
   assert.deepEqual(same("neveser"), ["niavent", "nikriz"]);
-  // His Niavent taximi reaches Nikriz and never Neveser.
-  assert.deepEqual(same("niavent_minor"), ["nikriz"]);
+  // His Niavent taximi reaches Nikriz and never Neveser. Niavent to Neveser
+  // is heard only inside the Neveser taximi, on the way home.
+  assert.deepEqual(same("niavent_minor"), ["neveser", "nikriz"]);
+  const home = flows("niavent_minor").find((x) => x.zotos === "neveser");
+  assert.match(home.where, /^Neveser taximi/);
+  assert.match(SF.FAMILIES.find((x) => x.id === "nikriz").kept, /Niavent taximi never reaches Neveser/);
+  // Pestegiar: Segiah on the raised 4th of Sabah, and back.
+  const pest = flows("sabah").find((x) => x.zotos === "segiah");
+  assert.equal(pest.at, 5);
+  assert.equal(pest.altered, true);
+  assert.equal(Array.from(SF.flowsBack("sabah", pest.to, 5)).length, 1);
   const toNeveser = flows("nikriz").find((x) => x.zotos === "neveser");
   assert.equal(toNeveser.to, "neveser");
   assert.equal(toNeveser.relation, "on the same tonic");
@@ -199,7 +209,7 @@ test("colour follows Zotos for his dromoi and the notes for the rest", () => {
 
 test("where it is played: Epirus, the tunes Zotos names, and Tsitsanis's dromoi", () => {
   const use = Object.fromEntries(Array.from(SF.lens("use"), (g) => [g.id, Array.from(g.scales)]));
-  assert.deepEqual(use["use-epirus"], ["miroloi", "epirus_penta_major", "epirus_penta_minor", "epirus_penta_minor_sharp4"]);
+  assert.deepEqual(use["use-epirus"], ["epirus_penta_major", "miroloi", "epirus_penta_minor", "epirus_penta_minor_sharp4"]);
   // Mainland folk song is exactly the scales he names tunes for.
   for (const id of use["use-folk"]) assert.ok(CP.tunes(id).length > 0, id);
   assert.ok(use["use-folk"].includes("neveser") && use["use-folk"].includes("epirus_penta_minor"));

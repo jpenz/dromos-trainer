@@ -1,4 +1,4 @@
-# Build brief: extra notes, one grouped scale picker, flows, the scale sheet (v120)
+# Build brief: under the scale board (chords, progressions, target notes), extra notes, one grouped scale picker, flows, the scale sheet (v120)
 
 11 Dec 2026. Second of three steps. The plan is `SCALE_STRUCTURE_AND_NOTES_PLAN_2026-12-11.md`; the page it extends is described in `CHORDS_BY_NUMBER_2026-12-11.md`. The player's own notes and the AI research button are v121 and are not part of this brief.
 
@@ -6,15 +6,21 @@
 
 > if there are notes or accidentals to use in a scale somehow show those as a smaller shape or color or something transparent a bit ... theory notes or guides or comments, anything from zotos or other epirus laouto, add those ... everything needs a better structure or grouping, for example even the dropdown of scales: group scales by region or family or how they are used together, different types of minor or major, or how they flow in order and back, like nikriz to neveser to nihavent and back
 
+And, after seeing the Chords page:
+
+> there should be chord charts and then common patterns or progressions to play and the target notes to hit on each chord through the progression, below the scale board, and it's easy to see everything
+
+That last request is item 0 below and it leads the release. If time runs short, items 0, 1 and 2 ship first.
+
 ## What the sources settled
 
 - Zotos groups his dromoi in five families: Rast (Tsargiah, Rast), Segiah (Segiah, Houzam, Moustaar), Hijaz (Hijaz, Hijazkar, Evic), Ousak (Ousak, Kiourdi, Katsigiar), Nikriz (Nikriz, Niavent, Neveser). Sabah stands alone. The pentatonics sit outside the families.
 - Nikriz, Neveser and Niavent are a family, and his taximia move between them on the same tonic. His Niavent taximi never reaches Neveser, so the page shows the moves that were seen and says where.
-- 49 moves between dromoi are entered, each with the taximi, rule or tune it was read in and the page.
+- 57 moves between dromoi are entered, each with the taximi, rule or tune it was read in and the page.
 - 21 scales have extra notes: notes that come in on the way down or up, notes pulled toward a neighbour, notes touched in passing, notes the teacher's chords add.
-- 70 one-line notes from Zotos, Mystakidis, Grigoriadis and Hatzopoulos, by dromos and by topic.
+- 71 one-line notes from Zotos, Mystakidis, Grigoriadis and Hatzopoulos, by dromos and by topic.
 
-An independent reader is checking every one of these against the thesis pages. The coordinator applies its corrections to the data; build against the API, not against today's values.
+An independent reader checked all 156 entries against the thesis pages and its 33 corrections are in. Zotos's chord phrases from five written-out tunes are being read bar by bar now; they arrive through `ScaleProgressions.forScale` as entries of kind `phrase`. Build against the API, not against today's values.
 
 ## The data you build on (do not edit these files)
 
@@ -23,11 +29,40 @@ An independent reader is checking every one of these against the thesis pages. T
 | `js/scale-library.js` | `ScaleLibrary` | `extras(id)`: `[{ semis, role, says, source: { url, type } or null, page }]`, lowest first. `EXTRA_ROLES`: `[{ id, label }]` for down, up, pull, passing, chord. |
 | `js/scale-families.js` | `ScaleFamilies` | `LENSES` (`family`, `colour`, `use`: `{ id, label, hint }`). `lens(id)`: `[{ id, label, hint, scales: [ids], src, page }]`; in `use` a scale can sit in several groups. `familyOf(id)` (label, says, kept, who, src, page) or null. `alone(id)` for Sabah and the pentatonics. `siblings(id)`. `flowsFrom(id)`: `[{ to, toName, at, relation, part, partLabel, seen, seenLabel, where, inFamily, changes: [{ from, to }], who, src, page }]`. `flowsBack(id, toId, at)`. `sameNotes(id)`: other entries with the same notes. `zotosName(id)`. |
 | `js/teaching-notes.js` | `TeachingNotes` | `forScale(id)`, `forTopic(topic)`, `search(text)`; `TOPICS`, `WHO`. A note: `{ id, dromos, topic, who, says, src, page }`. |
+| `js/scale-chords.js` | `ScaleChords` | `ladder(scale)` and `pick(step, depth)`, as the Chords page uses them. A chord: `{ rootPc, type, symbol, name, roman, from, who, fits, outside, twin?, writtenFrom? }`. `ladder.chordAt(semis, type)` names any chord in the key. |
+| `js/scale-progressions.js` | `ScaleProgressions` | `forScale(scale)`: `[{ id, kind, label, who, src, page, ours, says, tier?, steps: [chord + bars], romans }]`, sourced orders first. Kinds: `phrase` (a tune as Zotos plays it), `cadence` (a teacher's cadence), `loop` (a teacher's main chords in a practice order; `ours` is true and `says` states it), `bank` (the Harmony matrix: bouzouki and guitar practice), `scale` (a scale with nothing on file: its own chords, `ours`). `targets(scale, chord)`: `[{ pc, name, role, long, group, inScale, degree, lead }]`, the chord's notes; `lead` marks the note that names the chord (the 3rd, or the root when there is none). `moves(scale, from, to)`: `{ held, steps: [{ from, to, by }], leaps }`. `movesText(scale, from, to)`: one sentence, for example "Hold D. F♯ up to G. A up to B♭." `scale` is `{ id, rootPc, acc, offsets }`. |
 | `js/chord-practice.js` | `ChordPractice` | `SOURCES[src]` gives `cite`, `type`, `url` for every `src` above. `tunes(id)`. |
 
 `at` is where the new tonic sits in semitones above the current one. Moving along a flow sets the key to `(key + at) mod 12` and the scale to `to`. `changes` lists, for a same-tonic move, the note that goes and the note that comes (semitones); name them as degrees with `ScaleLibrary.degreeLabels` or the page's own degree helper.
 
 ## What to build
+
+### 0. Under the scale board: chord charts, progressions, target notes
+
+The Fretboard page today ends with two rows of stacked triads and sevenths ("Chords in D Rast"). Those rows contradict the teachers (a major 7th on the tonic of Rast) and show no shapes. Replace them with three blocks, in this order, directly under the neck and its legend. One shared component (`js/progressions-view.js`, `window.ProgressionsView`, classes `.pg-`) so that the Chords page shows the same progressions.
+
+**a. Chord charts.** Heading "Chords in D Rast". One row of tiles by number from `ScaleChords.ladder`, with the same depth control as the Chords page (Root, Root + 5th, Chord, 7th; default Chord; one stored setting shared by both pages). A tile shows the numeral, the chord name, the Main mark, and a small chord chart: the grip the Chords page would select first for this chord on the current instrument, drawn with the Chords page's own small grip renderer. Teacher extras follow the row as they do on the Chords page. A link on the current tile, "Grips and inversions", opens the Chords page on that scale, key and chord. Phones: the row scrolls sideways with the current tile kept in view; tiles are at least 44 px tall targets.
+
+**b. Progressions.** Heading "Progressions". The list from `ScaleProgressions.forScale`. A row: the label and who it comes from ("Cadence · Christos Zotos"), then the chords in order as boxes: numeral above, chord name under, and under that the target notes in small text with the lead note in weight 600 ("G **B♭** D"). Bars show as a small count on the box ("2 bars") only when a box has more than one. Where `ours` is true the row carries the text tag "Practice order" and `says` is shown under the row when it is open. Sourced rows show the source short name linked to the source, with the page when there is one. Bank rows show `tier` as their tag. Show the first four rows and a "More" control when there are more.
+Choosing a row opens it: its boxes become the stepper. One box is current. Previous and Next buttons, and the left and right arrow keys when the stepper has focus, move along it and wrap at the end. Choosing a chord tile in block a while no row is open also sets a current chord.
+
+**c. Target notes on the scale board.** When a chord is current the neck changes to target view:
+- The chord's notes are drawn as full-size filled dots in the note role colours (root, 3rd, 5th, 7th), with roles counted from the chord, not from the key. The lead note carries the selection ring.
+- Every other scale note stays, drawn in the quiet "other scale note" style, so the player sees the path between targets.
+- A chord note that is not in the scale (`inScale` false) is still drawn as a target; the line under the neck names it: "B is not in the scale."
+- Labels follow the page's Labels option: note names, or the role in the chord (R, 3, 5, 7), or none.
+- One line under the neck, where the legend sits: "On Gm aim for B♭ (the 3rd), then G and D." and, from the second chord on, the sentence from `movesText` with the chord before: "From D: hold D. F♯ up to G. A up to B♭." The legend switches to the chord's roles while target view is on.
+- A "Scale only" button clears the current chord and returns the neck to the plain scale. Changing key, scale or instrument keeps the open progression by id when it still exists, else clears it.
+
+**Easy to see everything.** This is the test of the layout:
+- At 1440 by 900 and at 1366 by 768, with a progression open, the whole neck, the open progression's boxes and the target line are in the viewport together with no scrolling. Make the neck (with its string labels and fret numbers) stick under the page header while the blocks below scroll, or lay the blocks out so they fit; measure it.
+- At 834 by 1194 and 1194 by 834 the same holds.
+- At 390 by 844 the neck sticks to the top of the viewport while the chord charts and progressions scroll under it, and stepping never scrolls the page. The open progression's current box is in view after every step.
+- No block hides behind the sticky neck: scroll margins account for it, and focus is never under it.
+
+**Chords page.** In scale mode add the same Progressions block under the number row (same component, same open row and current step, kept in sync with the selected tile). Stepping selects the chord, so its grips show as they do now. The target-note text sits under each box as on the Fretboard.
+
+**Sound.** No new playback in this release, and no control that implies it. Existing Strum and Arpeggiate on the Chords page act on the current chord as before.
 
 ### 1. Extra notes on every neck
 
@@ -79,7 +114,7 @@ A new section on the Concepts page, "From the laouto teachers": the seven `TOPIC
 
 ### 6. Wiring
 
-Register `js/scale-families.js`, `js/teaching-notes.js` and `js/scale-picker.js` in `index.html` (after `chord-practice.js`; use the version number the other scripts carry), in the `sw.js` cache list and in `package.json`'s `check`. Page guides, Coach context (current family and flows, briefly), share links (the trail is not shared; scale and key are).
+Register `js/scale-families.js`, `js/teaching-notes.js`, `js/scale-progressions.js`, `js/progressions-view.js` and `js/scale-picker.js` in `index.html` (`scale-progressions.js` after `modes.js`, `scale-chords.js` and `scale-families.js`) (after `chord-practice.js`; use the version number the other scripts carry), in the `sw.js` cache list and in `package.json`'s `check`. Page guides, Coach context (current family and flows, briefly), share links (the trail is not shared; scale and key are).
 
 ## Rules
 
@@ -93,6 +128,12 @@ Register `js/scale-families.js`, `js/teaching-notes.js` and `js/scale-picker.js`
 
 ## Done means
 
+- Laouto, D Hijaz, Fretboard: under the neck, seven chord tiles with small chord charts (D, E♭°7, F♯°, Gm, A°, B♭+, Cm), then Progressions led by "Cadence · Christos Zotos: D, Cm, D". Opening it and stepping to Cm lights C, E♭ and G on the neck with E♭ ringed, keeps the other Hijaz notes visible in the quiet style, and the line reads "From D: D down to C. D up to E♭. F♯ up to G." "Scale only" restores the plain scale. Zotos's rows never show a major chord on the flat 2nd; the row with E♭ major names Mystakidis.
+- C Pogonisio minor pentatonic: the cadence Cm, G, Cm; on G the neck shows B and D as targets and the line says they are not in the scale.
+- C miroloi: one progression, C (root only), B♭, C, tagged "Practice order", with the Parakalamos source.
+- C Ionian on guitar: Harmony matrix progressions (Dm7, G7, Cmaj7 among them) with their tier tag; C Lydian: one row, "The scale's own chords, home and away", tagged "Practice order".
+- The measured layout checks in item 0 pass at every size listed, in Graphite, with one check each in Marble and Stage.
+- The Chords page shows the same progression rows for the same scale and key, and stepping there changes the selected tile and the grips.
 - Laouto, D Nikriz, Fretboard: the neck shows the scale and three smaller hollow notes, (♭2), (4) and (7); the formula line names them by role; the picker finds Nikriz under "Nikriz family", under "Minor kinds" and under "Mainland folk song" and "Rebetiko and laiko"; "Moves to" offers Niavent and Neveser on the same tonic; tapping Neveser moves there and "Back to D Nikriz" returns; the sheet shows the family text, the tunes, at least three teacher notes and their sources.
 - C Rast: (♭7) shows on the neck as coming down. "Moves to" offers Ousak on the 2nd; after the move the key is D and the scale is Ousak (Zotos); Back returns to C Rast.
 - C miroloi: (♭3) and (♭7) show as extra notes with their lines; no flows; the sheet says the pentatonics sit outside the families.
