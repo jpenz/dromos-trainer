@@ -23,8 +23,11 @@
   function progressionChords(tonic, modeId, progression, depth) {
     if (depth === "seventh") return M.buildProgression(tonic, modeId, progression.id).chords;
     let previous = null;
+    // A route reported from a teacher keeps the chord at the size he plays
+    // it: Zotos's chord on the flat 2nd of Hijaz has four notes at any depth.
+    const size = (quality) => progression.teacher ? quality : TRIAD_FAMILY[quality] || quality;
     return progression.chords.map(([offset, quality]) => {
-      const chord = M.buildChord(tonic, modeId, offset, TRIAD_FAMILY[quality] || quality, previous);
+      const chord = M.buildChord(tonic, modeId, offset, size(quality), previous);
       previous = chord.bottomMidi;
       return chord;
     });

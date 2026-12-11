@@ -564,9 +564,9 @@ test("Chord Map derives all 60 harmonic maps and a playable triad on every tunin
 test("Chord Map labels prominence as trainer evidence, not a genre claim", () => {
   const { ChordMap } = loadCore();
   const hijaz = ChordMap.harmonize("D", "hijaz");
-  assert.equal(hijaz[0].prominence.mapsUsed, 4);
-  assert.equal(hijaz[0].prominence.totalMaps, 4);
-  assert.deepEqual(Array.from(hijaz[0].prominence.mapIds), ["I-bII-I", "I-iv-I", "I-iv-bVII-I", "bII-I"]);
+  assert.equal(hijaz[0].prominence.mapsUsed, 5);
+  assert.equal(hijaz[0].prominence.totalMaps, 5);
+  assert.deepEqual(Array.from(hijaz[0].prominence.mapIds), ["I-bII-I", "I-biidim7-I", "I-iv-I", "I-iv-bVII-I", "bII-I"]);
   assert.equal(hijaz[2].prominence.mapsUsed, 0, "derived iii° is shown honestly even though the trainer maps do not prescribe it");
   const ousakSecond = ChordMap.harmonize("D", "ousak")[1];
   assert.equal(ousakSecond.symbol, "E♭");
@@ -768,8 +768,8 @@ test("Recall separates natural minor, harmonic minor, and the strict Ousak map",
 
 test("every displayed progression chord name and interval agrees with its sounding pitch", () => {
   const { Modes } = loadCore();
-  const intervalByRole = { R: 0, b3: 3, 3: 4, b5: 6, 5: 7, "#5": 8, b7: 10, 7: 11 };
-  const labelByRole = { R: "R", b3: "♭3", 3: "3", b5: "♭5", 5: "5", "#5": "♯5", b7: "♭7", 7: "7" };
+  const intervalByRole = { R: 0, b3: 3, 3: 4, b5: 6, 5: 7, "#5": 8, bb7: 9, b7: 10, 7: 11 };
+  const labelByRole = { R: "R", b3: "♭3", 3: "3", b5: "♭5", 5: "5", "#5": "♯5", bb7: "♭♭7", b7: "♭7", 7: "7" };
   let checked = 0;
   Modes.TONICS.forEach((tonic) => Modes.MODE_ORDER.forEach((modeId) => {
     Modes.PROGRESSIONS[modeId].forEach((progression) => {

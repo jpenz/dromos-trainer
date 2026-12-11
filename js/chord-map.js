@@ -27,6 +27,10 @@
 
   const mod12 = (value) => ((value % 12) + 12) % 12;
 
+  // Stacking thirds on the flat 2nd of Hijaz gives a major chord, and the
+  // teachers split on it (js/chord-practice.js, SETS.hijaz): the cell says so.
+  const HIJAZ_FLAT2_NOTE = "Dimitris Mystakidis lists this major chord, and it is bouzouki practice. Christos Zotos calls a major chord on the flat 2nd of Hijaz wrong and plays a four-note diminished chord there.";
+
   function qualityAt(scale, degreeIndex, depth) {
     const root = scale[degreeIndex].pc;
     const offsets = depth === "seventh" ? [0, 2, 4, 6] : [0, 2, 4];
@@ -103,7 +107,7 @@
         workingRole: workingRole(modeId, scaleNote.off, prominence),
         practiceNote: modeId === "ousak" && degreeIndex === 1
           ? "Equal-tempered practice compromise: useful for fixed-fret harmony, not a claim that Ousak's mobile melodic 2nd behaves like an ordinary Western scale degree."
-          : ""
+          : modeId === "hijaz" && degreeIndex === 1 ? HIJAZ_FLAT2_NOTE : ""
       });
     });
   }
@@ -242,8 +246,12 @@
     const ousakSecond = harmonize("D", "ousak")[1];
     add("Ousak degree 2 states the practice compromise", /equal-tempered practice compromise/i.test(ousakSecond.practiceNote), ousakSecond.practiceNote, "explicit compromise");
     const hijazHome = harmonize("D", "hijaz")[0].prominence;
-    add("prominence is derived from map counts", hijazHome.mapsUsed === 4 && hijazHome.totalMaps === 4 && hijazHome.occurrences === 7,
-      `${hijazHome.mapsUsed}/${hijazHome.totalMaps}; ${hijazHome.occurrences}`, "4/4; 7");
+    add("prominence is derived from map counts", hijazHome.mapsUsed === 5 && hijazHome.totalMaps === 5 && hijazHome.occurrences === 9,
+      `${hijazHome.mapsUsed}/${hijazHome.totalMaps}; ${hijazHome.occurrences}`, "5/5; 9");
+    const hijazSecond = harmonize("D", "hijaz")[1];
+    add("Hijaz degree 2 names both teachers", /Mystakidis/.test(hijazSecond.practiceNote) && /Zotos/.test(hijazSecond.practiceNote), hijazSecond.practiceNote, "both teachers named");
+    add("Hijaz degree 2 shows both map versions", hijazSecond.prominence.variants.map((variant) => variant.symbol).join(" ") === "E♭ E♭°7",
+      hijazSecond.prominence.variants.map((variant) => variant.symbol).join(" "), "E♭ E♭°7");
     return { ok: results.every((result) => result.pass), results };
   }
 

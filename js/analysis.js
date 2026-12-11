@@ -21,8 +21,12 @@
     ousak: [
       [0, "i"], [1, "♭II"], [3, "♭III"], [5, "iv"], [7, "v"], [8, "♭VI"], [10, "♭VII"]
     ],
+    // Degree names match the Chords page ladder (js/scale-chords.js) for
+    // Hijaz: I ♭ii°7 iii° iv v° ♭VI+ ♭vii. The flat 2nd carries Christos
+    // Zotos's four-note diminished chord; a major chord played there is
+    // labelled ♭II in labelsFor, as Dimitris Mystakidis lists it.
     hijaz: [
-      [0, "I"], [1, "♭II"], [4, "III"], [5, "iv"], [7, "V"], [8, "♭VI"], [10, "♭VII"]
+      [0, "I"], [1, "♭ii°7"], [4, "iii°"], [5, "iv"], [7, "v°"], [8, "♭VI+"], [10, "♭vii"]
     ]
   };
   const MODE_OFFSETS = {
@@ -40,6 +44,7 @@
     min7: [[0, "R", 0], [3, "♭3", 2], [7, "5", 4], [10, "♭7", 6]],
     halfdim: [[0, "R", 0], [3, "♭3", 2], [6, "♭5", 4], [10, "♭7", 6]],
     dim: [[0, "R", 0], [3, "♭3", 2], [6, "♭5", 4]],
+    dim7: [[0, "R", 0], [3, "♭3", 2], [6, "♭5", 4], [9, "♭♭7", 6]],
     aug: [[0, "R", 0], [4, "3", 2], [8, "♯5", 4]]
   };
   const PYRAMID = [
@@ -92,6 +97,7 @@
     const lower = suffix.toLowerCase();
     let quality = "major";
     if (/m7[♭b]5|ø/.test(lower)) quality = "halfdim";
+    else if (/dim7|°7/.test(lower)) quality = "dim7";
     else if (/dim|°/.test(lower)) quality = "dim";
     else if (/aug|\+/.test(lower)) quality = "aug";
     else if (/^(?:maj|M)(?:7|9|11|13)?/.test(suffix) || /maj7|m7\+/.test(lower)) quality = "maj7";
@@ -145,7 +151,11 @@
       notes.push({ type: "modal-mixture", title: "Major IV in minor", detail: "This raises the 6th relative to natural minor, often giving a Dorian/modal colour. If it then resolves up a fourth, hear it also as a possible dominant function toward the next chord." });
     }
     if (context.modeId === "hijaz" && degree.offset === 1) {
-      notes.push({ type: "hijaz-bII", title: "Hijaz ♭II tension", detail: "The ♭II is a defining colour against the tonic. Let its friction resolve by ear; do not treat it as a generic major-key passing chord." });
+      // The teachers split on this chord (js/chord-practice.js, SETS.hijaz;
+      // Skotis 2008 for Mystakidis, Sarakatsianos 2011 for Zotos).
+      if (chord.quality === "major" || chord.quality === "dominant") label = chord.quality === "dominant" ? "♭II7" : "♭II";
+      else if (chord.quality === "dim") label = "♭ii°";
+      notes.push({ type: "hijaz-bII", title: "Flat 2nd of Hijaz: the teachers differ", detail: "Dimitris Mystakidis lists a major chord on the flat 2nd of Hijaz. Christos Zotos calls the major chord wrong there and plays a four-note diminished chord." });
     }
     if (isDominantMove) {
       const destination = nextDegree && nextDegree.label ? nextDegree.label : next.raw;
@@ -155,8 +165,8 @@
         notes.push({ type: "secondary", title: "Possible secondary dominant", detail: "It resolves up a fourth to " + destination + ". Hear it as a temporary pull toward that next chord, not automatically as a permanent key change." });
       }
     }
-    if (next && degree.label === "♭VII" && next.pc === context.tonicPc) {
-      notes.push({ type: "modal-return", title: "Modal ♭VII → home", detail: "This is a modal return rather than a leading-tone dominant cadence. The melody, bass, and dromos decide how strongly it feels resolved." });
+    if (next && /^♭vii$/i.test(degree.label || "") && next.pc === context.tonicPc) {
+      notes.push({ type: "modal-return", title: "Modal " + degree.label + " → home", detail: "This is a modal return rather than a leading-tone dominant cadence. The melody, bass, and dromos decide how strongly it feels resolved." });
     }
     return { degree, label, notes };
   }
@@ -235,7 +245,12 @@
     const secondary = analyzeProgression("Am D G", { tonic: "A", modeId: "minor" });
     check("secondary function remains explicitly conditional", secondary.records[1].notes.some((note) => note.title === "Possible secondary dominant"));
     const hijaz = analyzeProgression("D E♭ Gm Cm D", { tonic: "D", modeId: "hijaz" });
-    check("Hijaz ♭II is labelled as colour", hijaz.records[1].notes.some((note) => note.type === "hijaz-bII"));
+    check("Hijaz major ♭II names both teachers", hijaz.records[1].label === "♭II" && hijaz.records[1].notes.some((note) =>
+      note.type === "hijaz-bII" && /Mystakidis/.test(note.detail) && /Zotos/.test(note.detail)));
+    check("Hijaz numerals follow the Chords page ladder", MODE_DEGREES.hijaz.map((item) => item[1]).join(" ") === "I ♭ii°7 iii° iv v° ♭VI+ ♭vii");
+    check("Hijaz minor ♭vii is lowercase and still a modal return", hijaz.records[3].label === "♭vii" && hijaz.records[3].notes.some((note) => note.type === "modal-return"));
+    const zotosHijaz = analyzeProgression("D E♭°7 D", { tonic: "D", modeId: "hijaz" });
+    check("Hijaz ♭ii°7 is a four-note chord", zotosHijaz.records[1].label === "♭ii°7" && zotosHijaz.records[1].tones.length === 4, zotosHijaz.summary);
     const line = analyzeLine("Dm: A C D | A7: C♯ E G", { tonic: "D", modeId: "minor" });
     check("line analysis identifies chord-tone landings", line.segments[1].landing.role === "♭7");
     const harmonic = analyzeProgression("Dm Gm A7 Dm", { tonic: "D", modeId: "harmonicMinor" });

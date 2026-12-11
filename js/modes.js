@@ -192,19 +192,30 @@
         chords: [[1, "maj"], [10, "min"], [0, "min"]],
         why: "A strict Ousak colour route: ♭II and minor ♭VII both stay inside this practice collection." }
     ],
+    // The chord on the flat 2nd is where the published laouto teaching splits
+    // (js/chord-practice.js, SETS.hijaz). Dimitris Mystakidis lists a major
+    // chord there (Skotis 2008, PDF p. 39); Christos Zotos calls the major
+    // chord wrong and plays a four-note diminished chord (Sarakatsianos 2011,
+    // PDF p. 37). Both stay, side by side, each under its teacher. `teacher`
+    // and `source` are keys of ChordPractice.TEACHERS and ChordPractice.SOURCES
+    // and say whose chord on the flat 2nd the route uses; test/core.test.js
+    // holds every such route to that teacher's printed chord.
     hijaz: [
-      { id: "I-bII-I", label: "I – ♭II – I", tag: "core", tier: "Equal-tempered Hijaz practice", group: "Home loops", earSafe: true,
-        chords: [[0, "maj"], [1, "maj"], [0, "maj"]],
-        why: "The signature. If you play one Hijaz move, play this." },
+      { id: "I-bII-I", label: "I – ♭II – I", tag: "Mystakidis", tier: "Equal-tempered Hijaz practice", group: "Home loops", earSafe: true,
+        chords: [[0, "maj"], [1, "maj"], [0, "maj"]], teacher: "mystakidis", source: "skotis2008",
+        why: "Dimitris Mystakidis and bouzouki practice: a major chord on the flat 2nd. Christos Zotos calls a major chord there wrong." },
+      { id: "I-biidim7-I", label: "I – ♭ii°7 – I", tag: "Zotos", tier: "Equal-tempered Hijaz practice", group: "Home loops", earSafe: true,
+        chords: [[0, "maj"], [1, "dim7"], [0, "maj"]], teacher: "zotos", source: "sarakatsianos2011",
+        why: "Christos Zotos's chord on the flat 2nd: a four-note diminished chord, where Dimitris Mystakidis lists a major one." },
       { id: "I-iv-I", label: "I – iv – I", tag: "core", tier: "Equal-tempered Hijaz practice", group: "Home loops", earSafe: true,
         chords: [[0, "maj"], [5, "min"], [0, "maj"]],
         why: "Major tonic pulling against a minor subdominant." },
-      { id: "I-iv-bVII-I", label: "I – iv – ♭VII – I", tag: "core", tier: "Equal-tempered Hijaz practice", group: "Long routes", earSafe: true,
+      { id: "I-iv-bVII-I", label: "I – iv – ♭vii – I", tag: "core", tier: "Equal-tempered Hijaz practice", group: "Long routes", earSafe: true,
         chords: [[0, "maj"], [5, "min"], [10, "min"], [0, "maj"]],
-        why: "The 1–4–7–1. Note the ♭VII is MINOR, that is Hijaz, not minor." },
+        why: "The 1–4–7–1. Note the ♭vii is MINOR, that is Hijaz, not minor." },
       { id: "bII-I", label: "♭II – I", tag: "cadence", tier: "Equal-tempered Hijaz practice", group: "Cadences", earSafe: true,
-        chords: [[1, "maj"], [0, "maj"]],
-        why: "The cadence on its own. Drill it until it is reflex." }
+        chords: [[1, "maj"], [0, "maj"]], teacher: "mystakidis", source: "skotis2008",
+        why: "The major chord on the flat 2nd, as Dimitris Mystakidis lists it, falling straight home. Christos Zotos calls that chord wrong: his cadence is ♭vii to I." }
     ]
   };
 
@@ -328,6 +339,7 @@
     if (bottom < 43) bottom += 12;      // keep grips on the neck
     if (bottom > 60) bottom -= 12;
 
+    const scaleNames = new Map(qualityId === "dim7" ? scaleOf(tonicName, modeId).map((note) => [note.pc, note.name]) : []);
     const notes = q.offsets.map((off, i) => {
       const midi = bottom + off;
       const pc = (((midi % 12) + 12) % 12);
@@ -336,7 +348,10 @@
         midi, pc, role,
         roleLabel: ROLE_LABEL[role],
         colorGroup: ROLE_GROUP[role],
-        name: simplify(nameFor(chordRootLetter + q.steps[i], pc)),
+        // A diminished 7th has four possible names, so its letter stack can
+        // land on doubled flats (E♭°7 in D Hijaz: G♭ B♭♭ D♭♭). Its notes take
+        // the names the scale already gives them, as the Chords page does.
+        name: (qualityId === "dim7" && scaleNames.get(pc)) || simplify(nameFor(chordRootLetter + q.steps[i], pc)),
         freq: 440 * Math.pow(2, (midi - 69) / 12)
       };
     });
@@ -426,6 +441,7 @@
     "D|harmonicMinor|iv-V-i": "Gm A7 Dm",
     "D|ousak|i-bVII-i": "Dm Cm Dm",
     "D|hijaz|I-bII-I": "D E♭ D",
+    "D|hijaz|I-biidim7-I": "D E♭°7 D",
     "D|hijaz|I-iv-bVII-I": "D Gm Cm D",
     "A|hijaz|I-iv-bVII-I": "A Dm Gm A"
   };
