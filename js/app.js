@@ -2184,7 +2184,8 @@
       studyId: state.analysis.studyId,
       bpm: state.bpm,
       analysisChords: $("analysisChords") ? $("analysisChords").value : "",
-      analysisLine: $("analysisLine") ? $("analysisLine").value : ""
+      analysisLine: $("analysisLine") ? $("analysisLine").value : "",
+      chords: state.view === "chords" && CX && CX.context ? CX.context() : null
     };
   }
 
@@ -8971,7 +8972,7 @@
     chords: {
       transport: false, journey: false, readout: false, split: false,
       space: false, arrows: false,
-      hint: "← → step through the grips up the neck · ↑ ↓ change the bass note · Enter or Space strums"
+      hint: "1 to 7 pick a degree · ← → step through the grips up the neck · ↑ ↓ change the bass note · Enter or Space strums"
     }
   };
 
@@ -9162,7 +9163,42 @@
         const described = XM.describe(board);
         if (described.empty) return null;
         const entry = described.entry && !described.entry.mine ? described.entry : null;
-        return { rootPc: board.root, acc: board.acc, offsets: board.offsets.slice(), name: described.name, base: entry ? entry.id : "" };
+        return {
+          rootPc: board.root, acc: board.acc, offsets: board.offsets.slice(), name: described.name, base: entry ? entry.id : "",
+          id: described.entry ? described.entry.id : "", greek: described.greek || ""
+        };
+      },
+      // One key and one scale across the app: the Chords page writes the
+      // app's key and the Fretboard page's scale, never a copy of its own.
+      setKey: (pc) => {
+        const XM = window.ExplorerModel;
+        const p = ((pc % 12) + 12) % 12;
+        if (XM && PP) {
+          const board = XM.cleanPrefs(PP.active().preferences.explore);
+          if (board.offsets.length) PP.updatePreferences({ explore: XM.autoSpell(XM.setKey(board, p)) });
+        }
+        base.setTonicPc(p);
+      },
+      setScale: (id) => {
+        const XM = window.ExplorerModel;
+        if (!XM || !PP || typeof id !== "string") return false;
+        const board = XM.cleanPrefs(PP.active().preferences.explore);
+        const tonic = base.tonicPc();
+        if (Number.isInteger(tonic)) board.root = tonic;
+        const next = XM.chooseScale(board, id);
+        if (next === board) return false;
+        PP.updatePreferences({ explore: XM.autoSpell(next) });
+        return true;
+      },
+      setScaleAcc: (acc) => {
+        const XM = window.ExplorerModel;
+        if (!XM || !PP) return;
+        const board = XM.cleanPrefs(PP.active().preferences.explore);
+        PP.updatePreferences({ explore: Object.assign(board, { acc: acc === "sharp" ? "sharp" : "flat" }) });
+      },
+      savedScales: () => {
+        const XM = window.ExplorerModel;
+        return XM && PP ? XM.cleanPrefs(PP.active().preferences.explore).saved : [];
       },
       openFretboard: () => setView("explore")
     };

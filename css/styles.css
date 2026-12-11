@@ -210,6 +210,28 @@
   --marker-scale: 1.25;
 }
 
+/* ---- Wide-gamut (Display P3) screens: same lightness, more chroma ----
+   Each value keeps its sRGB token's OKLCH lightness, so every contrast pair
+   moves by less than 0.1 (measured with palette_check.py, 11 Dec 2026; table
+   in DESIGN.md). Root stays neutral; Marble's 7th already fits in sRGB. */
+@media (color-gamut: p3) {
+  :root:not([data-theme="marble"]) {
+    --accent: oklch(0.799 0.205 172);
+    --accent-hover: oklch(0.850 0.200 172);
+    --accent-pressed: oklch(0.741 0.190 172);
+    --role-third: oklch(0.660 0.195 48);
+    --role-fifth: oklch(0.620 0.180 240);
+    --role-seventh: oklch(0.860 0.145 328);
+  }
+  [data-theme="marble"] {
+    --accent: oklch(0.500 0.185 252);
+    --accent-hover: oklch(0.450 0.165 252);
+    --accent-pressed: oklch(0.411 0.150 252);
+    --role-third: oklch(0.540 0.185 40);
+    --role-fifth: oklch(0.541 0.135 232);
+  }
+}
+
 /* ==== THEME TOKENS: END ==== */
 
 * { box-sizing: border-box; }
@@ -3573,13 +3595,18 @@ button:active:not(:disabled), .chip:active, summary:active { translate: 0 1px; f
 .nx-shapes:hover { background: var(--surface-hover); color: var(--text); }
 
 /* ======================= Chords page (view "chords") =======================
-   Head, root row, chord row, the neck and its sentence fit one iPad landscape
-   screen; the inversion-by-position matrix starts under them. The page has no
-   fill; the Options block is the one panel surface. Tokens only. */
-#panelChords { gap: var(--sp-3); padding: 0; background: transparent; min-width: 0; }
+   Head, the way in (In a scale or Any chord), the key, the scale, the depth
+   and the number row, then the neck and its sentence; the table starts under
+   them. The page has no fill; tiles and the Options block sit on the panel
+   surface. Layout follows the width of the page (a container), not the
+   window, so iPad split view and the Coach drawer do not break it. Tokens only. */
+#panelChords { container: cxpage / inline-size; gap: var(--sp-3); padding: 0; background: transparent; min-width: 0; }
 #panelChords [hidden] { display: none; }
 #panelChords p { margin: 0; }
 .cx-head .nx-heading { align-items: baseline; }
+.cx-head .nx-title { text-wrap: balance; }
+.cx-head-num { color: var(--text-2); font-weight: 400; font-variant-numeric: tabular-nums; }
+.cx-head-sep { color: var(--text-3); font-weight: 400; }
 .cx-notes { flex: 0 1 auto; min-width: 0; overflow: hidden; color: var(--text-2); font-size: var(--fs-body); font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
 .cx-formula { flex: 0 1 auto; min-width: 0; overflow: hidden; color: var(--text-3); font-size: var(--fs-sec); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .cx-primary {
@@ -3593,27 +3620,81 @@ button:active:not(:disabled), .chip:active, summary:active { translate: 0 1px; f
 .cx-pickers { display: grid; gap: var(--sp-2); min-width: 0; }
 .cx-pickrow { min-width: 0; }
 .cx-pickrow .nx-keyrow { flex-wrap: nowrap; }
+.cx-label { color: var(--text-2); font-size: var(--fs-label); font-weight: 600; line-height: var(--lh-title); }
+
+/* The way in, the scale button and Options on one row. */
+.cx-moderow { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); min-width: 0; }
+.cx-mode { flex: none; }
+.cx-scalefield { flex: 1 1 320px; min-width: 0; max-width: 560px; }
+.cx-scalebtn .nx-scale-name { font-variant-numeric: tabular-nums; }
+.cx-moderow .cx-options-btn { margin-left: auto; }
 .cx-typerow { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+.cx-pills { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
 .cx-pill {
   height: var(--h-chip); padding: 0 var(--sp-3); border: var(--bw) solid var(--border-strong); border-radius: var(--r-pill);
   background: transparent; color: var(--text-2); font-size: var(--fs-label); font-weight: 600;
   transition: background-color var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
 }
 .cx-pill:hover { background: var(--surface-hover); color: var(--text); }
-.cx-pill[aria-pressed="true"] { border-color: transparent; background: var(--surface-selected); color: var(--text); font-weight: 700; }
+.cx-pill[aria-pressed="true"] { border-color: transparent; background: var(--surface-selected); color: var(--text); font-weight: 600; }
 .cx-more {
   height: var(--h-chip); padding: 0 var(--sp-2); border: var(--bw) solid var(--border-strong); border-radius: var(--r-control);
   background: var(--surface-control); color: var(--text-2); font-size: var(--fs-label); font-weight: 600;
 }
 .cx-more.cx-more-on { border-color: transparent; background: var(--surface-selected); color: var(--text); }
-.cx-options-btn { margin-left: auto; height: var(--h-chip); }
+.cx-options-btn { height: var(--h-chip); }
 .cx-options { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--sp-3) var(--sp-6); padding: var(--sp-4); border-radius: var(--r-panel); background: var(--surface-panel); }
 .cx-checks { padding-top: 0; }
+
+/* The scale list: group headers stay in view while their rows scroll. */
+#chordsScalePop { max-width: min(560px, calc(100vw - 32px)); }
+#chordsScaleList { gap: var(--sp-2); }
+.cx-group { gap: 0; }
+.cx-group-head { position: sticky; top: 0; z-index: 1; display: grid; gap: 0; padding: var(--sp-1) var(--sp-3); background: var(--surface-panel); }
+.cx-group-hint { color: var(--text-3); font-size: var(--fs-label); line-height: var(--lh-text); }
+
+/* Depth: how much of the chord, and which of numeral or name is large. */
+.cx-scalework { display: grid; gap: var(--sp-2); min-width: 0; }
+.cx-depthrow { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); }
+.cx-depthrow .cx-big { margin-left: auto; }
+.cx-usage { color: var(--text-2); font-size: var(--fs-sec); line-height: var(--lh-text); max-width: 90ch; text-wrap: pretty; }
+.cx-usage b { color: var(--text); font-weight: 600; }
+.cx-cite { color: var(--text-3); white-space: nowrap; }
+.cx-usage .cx-link { margin-left: var(--sp-1); }
+
+/* The number row: one tile per degree, numeral large, the chord name under
+   it, one small line for what it is. The whole tile is the target. */
+.cx-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: var(--sp-2); min-width: 0; }
+.cx-tile {
+  display: grid; align-content: start; justify-items: start; gap: var(--sp-1); min-width: 0; min-height: var(--h-primary); padding: var(--sp-2) var(--sp-3);
+  border: 0; border-radius: var(--r-panel); background: var(--surface-panel); color: var(--text); text-align: left; touch-action: manipulation;
+  transition: background-color var(--dur-1) var(--ease);
+}
+.cx-tile:hover { background: var(--surface-hover); }
+.cx-tile[aria-pressed="true"] { background: var(--accent-subtle); }
+.cx-tile-extra { background: transparent; box-shadow: inset 0 0 0 var(--bw) var(--border); }
+.cx-tile-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--sp-1); width: 100%; min-width: 0; }
+.cx-tile-big { min-width: 0; color: var(--text); font-size: var(--fs-title); font-weight: 700; line-height: var(--lh-title); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.cx-tile-sub { max-width: 100%; overflow: hidden; color: var(--text); font-size: var(--fs-body); font-weight: 600; line-height: var(--lh-title); white-space: nowrap; text-overflow: ellipsis; }
+.cx-tile-line { color: var(--text-2); font-size: var(--fs-label); line-height: var(--lh-title); }
+.cx-tile-fell .cx-tile-big { color: var(--text-2); }
+.cx-main { flex: none; padding: 0 var(--sp-1); border-radius: var(--r-pill); background: var(--surface-selected); color: var(--text-2); font-size: var(--fs-label); font-weight: 600; line-height: var(--lh-text); }
+.cx-tile[aria-pressed="true"] .cx-main { background: var(--surface-control); color: var(--text); }
+.cx-cadence-line { color: var(--text); font-size: var(--fs-sec); font-weight: 600; font-variant-numeric: tabular-nums; }
+.cx-lead { color: var(--text-2); font-weight: 400; }
+.cx-usagewrap { display: flex; align-items: baseline; gap: var(--sp-2); min-width: 0; }
+.cx-usagewrap .cx-usage { flex: 1 1 auto; min-width: 0; }
+.cx-usage-more { flex: none; }
+.cx-tunes { color: var(--text-2); font-size: var(--fs-sec); line-height: var(--lh-text); text-wrap: pretty; }
+.cx-related { display: grid; gap: var(--sp-2); }
+.cx-related-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
 
 /* The neck: the grip in role colours, the rest of the chord faint, × on a
    course that is not played, an open course as a ring in its role colour. */
 .cx-neck-wrap .nx-hit { cursor: default; }
 .cx-neck-wrap .nx-hit:hover { fill: transparent; }
+.cx-neck-wrap :is(.nx-fret, .nx-nut, .nx-string, .nx-well) { shape-rendering: crispEdges; }
+.cx-neck-wrap .nx-fretnum { font-variant-numeric: tabular-nums; }
 .nx-marker[data-kind="open"] .nx-body { fill: var(--surface-well); stroke-width: 3; }
 .nx-marker[data-kind="open"][data-role="root"] .nx-body { stroke: var(--role-root); }
 .nx-marker[data-kind="open"][data-role="third"] .nx-body { stroke: var(--role-third); }
@@ -3621,11 +3702,21 @@ button:active:not(:disabled), .chip:active, summary:active { translate: 0 1px; f
 .nx-marker[data-kind="open"][data-role="seventh"] .nx-body { stroke: var(--role-seventh); }
 .nx-marker[data-kind="open"] .nx-label { fill: var(--text); }
 .nx-marker[data-kind="open"] .nx-ring { display: none; }
+/* The root alone: every other place the note lives, a hollow root ring with R. */
+.nx-marker[data-kind="place"] .nx-body { fill: var(--surface-well); stroke: var(--role-root); stroke-width: 2; }
+.nx-marker[data-kind="place"] .nx-label { fill: var(--text-2); }
+.nx-marker[data-kind="place"] .nx-ring { display: none; }
 .cx-mute { fill: var(--text-2); font-size: var(--fs-title); font-weight: 600; pointer-events: none; }
-.cx-sentence { min-height: 42px; color: var(--text); font-size: var(--fs-body); line-height: var(--lh-text); max-width: 80ch; }
+.cx-sentence { min-height: 42px; color: var(--text); font-size: var(--fs-body); line-height: var(--lh-text); max-width: 80ch; text-wrap: pretty; }
 #panelChords .nx-status:empty { display: none; }
 
-/* Matrix: rows are the bass note, columns the part of the neck. */
+/* Above the table: This chord or The family, the bass, and on a narrow page
+   the part of the neck. */
+.cx-gridbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-4); padding-top: var(--sp-2); }
+.cx-bassfield { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+.cx-zonefield { display: none; }
+
+/* Matrix: rows are the bass note (or the degree), columns the part of the neck. */
 .cx-work { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-4); align-items: start; min-width: 0; }
 .cx-matrix { display: grid; gap: var(--sp-2); min-width: 0; }
 .cx-mhead, .cx-mrow { display: grid; grid-template-columns: 112px repeat(4, minmax(0, 1fr)); gap: var(--sp-2); align-items: start; min-width: 0; }
@@ -3634,6 +3725,12 @@ button:active:not(:disabled), .chip:active, summary:active { translate: 0 1px; f
 .cx-mrow { padding-top: var(--sp-2); border-top: var(--bw) solid var(--border-subtle); }
 .cx-cells { display: contents; }
 .cx-rowlabel { align-self: center; color: var(--text-2); font-size: var(--fs-sec); font-weight: 600; line-height: var(--lh-title); }
+.cx-rowhead { align-self: center; display: grid; justify-items: start; gap: var(--sp-1); min-width: 0; }
+.cx-rowhead b { color: var(--text); font-size: var(--fs-title); font-weight: 700; line-height: var(--lh-title); font-variant-numeric: tabular-nums; }
+.cx-rowhead span { color: var(--text-2); font-size: var(--fs-sec); font-weight: 600; }
+.cx-rowhead .cx-main { font-size: var(--fs-label); }
+.cx-rowwho { font-size: var(--fs-label); }
+.cx-frow-on .cx-rowhead b { color: var(--text); }
 .cx-cell { display: grid; justify-items: center; align-content: start; gap: var(--sp-1); min-width: 0; padding: var(--sp-2) var(--sp-1); border-radius: var(--r-panel); }
 .cx-cell-on { background: var(--accent-subtle); }
 .cx-zone { display: none; color: var(--text-3); font-size: var(--fs-label); font-weight: 600; white-space: nowrap; }
@@ -3642,19 +3739,25 @@ button:active:not(:disabled), .chip:active, summary:active { translate: 0 1px; f
 .cx-none { color: var(--text-3); font-size: var(--fs-label); text-align: center; }
 .cx-boxbtn {
   display: grid; justify-items: center; gap: var(--sp-1); padding: var(--sp-1); border: 0; border-radius: var(--r-control);
-  background: transparent; color: var(--text);
+  background: transparent; color: var(--text); touch-action: manipulation;
   transition: background-color var(--dur-1) var(--ease);
 }
 .cx-boxbtn:hover { background: var(--surface-hover); }
 .cx-cell-on .cx-boxbtn:hover { background: transparent; }
-.cx-box { display: block; max-width: 100%; height: auto; overflow: visible; }
-.cx-box-fret { fill: var(--neck-fret); }
-.cx-box-string { fill: var(--neck-string); }
-.cx-box-nut { fill: var(--neck-nut); }
+/* Chord boxes: 1 px lines at any size, crisp straight lines, soft dots. */
+/* No pixel size in the markup: width = viewBox width x a scale that grows
+   with the page (1 px per unit on a laptop, up to 1.6 on a 4K screen). */
+.cx-box { display: block; width: calc(var(--cx-vb) * clamp(1px, 0.11cqi, 1.6px)); max-width: 100%; height: auto; overflow: visible; }
+.cx-fam .cx-box { width: calc(var(--cx-vb) * clamp(1px, 0.09cqi, 1.35px)); }
+.cx-box-fret, .cx-box-string { fill: none; stroke-width: 1; stroke-linecap: butt; vector-effect: non-scaling-stroke; shape-rendering: crispEdges; }
+.cx-box-fret { stroke: var(--neck-fret); }
+.cx-box-string { stroke: var(--neck-string); }
+.cx-box-nut { fill: var(--neck-nut); shape-rendering: crispEdges; }
 .cx-box-num { fill: var(--text-2); font-size: var(--fs-label); font-weight: 600; font-variant-numeric: tabular-nums; }
 .cx-box-mute { fill: none; stroke: var(--text-2); stroke-width: 1.5; stroke-linecap: round; }
 .cx-box-open { fill: none; stroke: var(--text-2); stroke-width: 1.5; }
 .cx-box-barre { fill: var(--text-3); }
+.cx-dot { transform-box: fill-box; transform-origin: center; transform: scale(var(--marker-scale, 1)); }
 .cx-dot circle { fill: var(--surface-well); stroke: var(--role-other); stroke-width: 2; }
 .cx-dot text { fill: var(--text-2); font-size: var(--fs-sec); font-weight: 700; font-variant-numeric: tabular-nums; }
 .cx-dot[data-role="root"] circle { fill: var(--role-root); stroke: none; }
@@ -3667,7 +3770,7 @@ button:active:not(:disabled), .chip:active, summary:active { translate: 0 1px; f
 .cx-stepper { display: flex; align-items: center; gap: var(--sp-1); }
 .cx-step {
   width: var(--h-chip); height: var(--h-chip); padding: 0; border: 0; border-radius: var(--r-control);
-  background: transparent; color: var(--text-2); font-size: var(--fs-body); font-weight: 600;
+  background: transparent; color: var(--text-2); font-size: var(--fs-body); font-weight: 600; touch-action: manipulation;
   transition: background-color var(--dur-1) var(--ease);
 }
 .cx-step:hover { background: var(--surface-hover); color: var(--text); }
@@ -3675,7 +3778,7 @@ button:active:not(:disabled), .chip:active, summary:active { translate: 0 1px; f
 
 /* The selected grip, one row per played course. */
 .cx-spelled { display: grid; align-content: start; gap: var(--sp-2); min-width: 0; }
-.cx-h { margin: 0; color: var(--text); font-size: var(--fs-body); font-weight: 600; line-height: var(--lh-title); }
+.cx-h { margin: 0; color: var(--text); font-size: var(--fs-body); font-weight: 600; line-height: var(--lh-title); text-wrap: balance; }
 .cx-inv { color: var(--text-2); font-size: var(--fs-sec); }
 .cx-spell { display: grid; gap: var(--sp-1); margin: 0; padding: 0; list-style: none; }
 .cx-spell li { display: flex; align-items: center; gap: var(--sp-2); min-height: var(--h-chip); color: var(--text-2); font-size: var(--fs-sec); font-variant-numeric: tabular-nums; }
@@ -3694,7 +3797,7 @@ button:active:not(:disabled), .chip:active, summary:active { translate: 0 1px; f
 .cx-chips { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); min-width: 0; }
 .cx-chip {
   height: var(--h-control); padding: 0 var(--sp-3); border: var(--bw) solid var(--border-strong); border-radius: var(--r-pill);
-  background: transparent; color: var(--text); font-weight: 600; white-space: nowrap;
+  background: transparent; color: var(--text); font-weight: 600; white-space: nowrap; touch-action: manipulation;
   transition: background-color var(--dur-1) var(--ease);
 }
 .cx-chip:hover { background: var(--surface-hover); }
@@ -3702,6 +3805,7 @@ button:active:not(:disabled), .chip:active, summary:active { translate: 0 1px; f
 .cx-or, .cx-cadence { color: var(--text-2); font-size: var(--fs-sec); }
 .cx-teacher { display: grid; gap: var(--sp-1); }
 .cx-teacher > b { color: var(--text); font-size: var(--fs-sec); font-weight: 600; }
+.cx-teacher .cx-cite { font-weight: 400; }
 .cx-foot { padding-top: var(--sp-2); }
 .cx-sources { display: grid; gap: var(--sp-2); margin: 0; padding: 0; list-style: none; }
 .cx-sources li { color: var(--text-2); font-size: var(--fs-label); line-height: var(--lh-text); }
@@ -3709,40 +3813,94 @@ button:active:not(:disabled), .chip:active, summary:active { translate: 0 1px; f
 .cx-sources a { color: var(--text-2); }
 .page-more.cx-more-sources > summary { font-size: var(--fs-sec); }
 
-@media (min-width: 1280px) {
+#panelChords :is(.nx-seg button, .nx-key) { touch-action: manipulation; }
+@container cxpage (min-width: 1100px) {
   .cx-work { grid-template-columns: minmax(0, 1fr) 260px; }
+  .cx-tile-big { font-size: var(--fs-display); }
 }
 @media (pointer: coarse) {
-  #panelChords :is(.nx-btn, .cx-step, .cx-more, .cx-pill, .cx-link, .cx-options-btn) { height: var(--h-primary); min-width: var(--h-primary); }
+  #panelChords :is(.nx-btn, .cx-step, .cx-more, .cx-pill, .cx-link, .cx-options-btn, .nx-select) { height: var(--h-primary); min-width: var(--h-primary); }
   .cx-chip { height: var(--h-primary); min-width: var(--h-primary); }
   .cx-sources a { display: inline-block; padding: var(--sp-3) var(--sp-2); }
   .nx-shapes { height: var(--h-primary); }
 }
-@media (max-width: 900px) {
+/* More contrast: box lines, row rules and unselected pill edges step up. */
+@media (prefers-contrast: more) {
+  .cx-box-fret { stroke: var(--neck-string); }
+  .cx-box-string { stroke: var(--text-2); }
+  .cx-mrow { border-top-color: var(--border); }
+  .cx-tile-extra { box-shadow: inset 0 0 0 var(--bw) var(--border-strong); }
+  #panelChords :is(.cx-pill, .cx-chip, .cx-more):not([aria-pressed="true"]) { border-color: var(--text-3); }
+}
+/* Compact (set by the page: a page 600 px wide or less, or a screen 480 px
+   tall or less). The number row and the neck share the first screen. */
+#chordsScalePop .cx-keyrow { padding: var(--sp-2) var(--sp-2) 0; }
+#chordsScalePop .cx-keyrow .nx-keyrow { flex-wrap: nowrap; }
+.cx-compact #chordsDepthLabel { display: none; }
+.cx-compact .cx-usage:not(.cx-usage-open) { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+.cx-compact .cx-tiles {
+  grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(84px, max-content);
+  overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none; padding-bottom: var(--sp-1);
+}
+.cx-compact .cx-tile { scroll-snap-align: start; }
+.cx-compact .cx-tunes { overflow-x: auto; white-space: nowrap; scrollbar-width: none; }
+.cx-compact .cx-options { align-items: center; }
+.cx-short#panelChords { gap: var(--sp-2); }
+.cx-short .cx-tile { gap: 0; min-height: 0; padding: var(--sp-1) var(--sp-2); }
+.cx-short .cx-scalework { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--sp-1) var(--sp-3); }
+.cx-short .cx-scalework > :not(.cx-depthrow):not(.cx-usagewrap) { grid-column: 1 / -1; }
+.cx-short .cx-depth { flex: 0 1 auto; }
+.cx-brief { display: none; }
+@container cxpage (max-width: 360px) {
+  .cx-bass .cx-long { display: none; }
+  .cx-bass .cx-brief { display: inline; }
+}
+@container cxpage (max-width: 860px) {
   .cx-pickrow .nx-keyrow { flex-wrap: wrap; }
 }
-@media (max-width: 700px) {
-  /* Each bass row becomes a sideways strip of boxes with its label above. */
+@container cxpage (max-width: 660px) {
+  /* Each bass row becomes a sideways strip of boxes with its label above;
+     the strip snaps to its cells. */
   .cx-mhead { display: none; }
   .cx-mrow { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-1); }
   .cx-rowlabel { align-self: start; }
-  .cx-cells { display: flex; align-items: flex-start; gap: var(--sp-2); overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; padding-bottom: var(--sp-1); }
-  .cx-cell { flex: 0 0 auto; min-width: 116px; }
+  .cx-cells { display: flex; align-items: flex-start; gap: var(--sp-2); overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; padding-bottom: var(--sp-1); scroll-snap-type: x mandatory; }
+  .cx-cell { flex: 0 0 auto; min-width: 116px; scroll-snap-align: start; }
   /* A strip shows the parts of the neck that have a grip; a row with none says so once. */
   .cx-mrow:not(.cx-mrow-empty) .cx-empty, .cx-mrow-empty .cx-empty ~ .cx-empty, .cx-mrow-empty .cx-zone { display: none; }
   .cx-mrow-empty .cx-empty { align-self: start; min-width: 0; padding: 0; justify-items: start; }
   .cx-zone { display: block; }
   .cx-boxbtn:focus-visible, .cx-step:focus-visible { outline-offset: -2px; }
+  /* The family: one part of the neck at a time, picked with the pills. */
+  .cx-zonefield { display: block; flex: 1 1 100%; }
+  .cx-zones { display: flex; width: 100%; }
+  .cx-zones button { flex: 1; padding: 0 var(--sp-1); }
+  .cx-fam .cx-frow { grid-template-columns: 96px minmax(0, 1fr); align-items: center; }
+  .cx-fam .cx-cells { display: block; overflow: visible; padding: 0; scroll-snap-type: none; }
+  .cx-fam .cx-cell { min-width: 0; }
+  .cx-fam .cx-frow:not(.cx-mrow-empty) .cx-empty { display: grid; justify-items: start; }
+  .cx-fam[data-zone="open"] .cx-cell:not([data-zone="open"]),
+  .cx-fam[data-zone="low"] .cx-cell:not([data-zone="low"]),
+  .cx-fam[data-zone="mid"] .cx-cell:not([data-zone="mid"]),
+  .cx-fam[data-zone="upper"] .cx-cell:not([data-zone="upper"]) { display: none; }
+  .cx-depthrow .cx-big { margin-left: 0; }
 }
-@media (max-width: 620px) {
+@container cxpage (max-width: 600px) {
   .cx-head { display: grid; gap: var(--sp-2); }
   .cx-head .nx-actions { justify-content: flex-start; }
-  .cx-pickrow .nx-keyrow { align-items: stretch; }
+  .cx-pickrow .nx-keyrow { align-items: stretch; flex-wrap: nowrap; }
   .cx-pickrow .nx-keys.nx-seg { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-  .cx-pickrow .nx-keyrow { flex-wrap: nowrap; }
   .cx-pickrow .nx-acc { display: flex; flex-direction: column; }
   .cx-options .nx-seg { display: flex; flex-wrap: wrap; }
   .cx-options .nx-field { flex: 1 1 100%; }
+  .cx-mode { flex: 1 1 100%; }
+  .cx-scalefield { flex: 1 1 100%; max-width: none; }
+  .cx-moderow .cx-options-btn { margin-left: 0; }
+  .cx-depth { flex: 1 1 100%; }
+  .cx-depth button { flex: 1; padding: 0 var(--sp-1); white-space: nowrap; }
+  .cx-tile { padding: var(--sp-2); }
+  .cx-gridseg, .cx-bassfield, .cx-bass { flex: 1 1 100%; }
+  .cx-bass button { flex: 1; padding: 0 var(--sp-1); }
 }
 
 /* ======================= Quieter pages (package D) =======================
