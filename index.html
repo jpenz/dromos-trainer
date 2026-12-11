@@ -28,7 +28,7 @@
     })();
   </script>
   <link rel="stylesheet" href="css/fonts.css?v=116" />
-  <link rel="stylesheet" href="css/styles.css?v=119" />
+  <link rel="stylesheet" href="css/styles.css?v=121" />
 </head>
 <body>
   <div class="app">
@@ -290,13 +290,23 @@
               <div id="exploreControls" class="nx-controls" role="group" aria-label="Fretboard settings"></div>
               <div id="exploreNoteRow" class="nx-noterow"></div>
               <p id="exploreStatus" class="nx-status" role="status" aria-live="polite"></p>
-              <div id="exploreNeckWrap" class="nx-neck-wrap">
-                <svg id="exploreNeck" class="nx-neck" role="img" aria-label="Fretboard"></svg>
+              <!-- The neck, its legend and the line of notes to aim for stay in view while the blocks under them scroll. -->
+              <div id="exploreStick" class="pg-stick">
+                <div id="exploreNeckWrap" class="nx-neck-wrap">
+                  <svg id="exploreNeck" class="nx-neck" role="img" aria-label="Fretboard"></svg>
+                </div>
+                <div id="exploreLegendRow" class="pg-legendrow">
+                  <p id="exploreLegend" class="nx-legend"></p>
+                </div>
+                <p id="exploreTargetLine" class="pg-line" aria-live="polite"></p>
               </div>
-              <p id="exploreLegend" class="nx-legend"></p>
+              <!-- Under the scale board: chord charts by number, then progressions (js/progressions-view.js). -->
+              <div id="exploreBlocks" class="pg-blocks">
+                <section id="exploreChords" class="pg-block" aria-labelledby="exploreChordsTitle"><h3 id="exploreChordsTitle" class="pg-h">Chords</h3></section>
+                <section id="exploreProg" class="pg-block" hidden></section>
+              </div>
               <p id="exploreSame" class="nx-quiet" hidden></p>
               <p id="explorePairs" class="nx-quiet" hidden></p>
-              <section id="exploreChords" class="nx-chords" aria-labelledby="exploreChordsTitle"><h3 id="exploreChordsTitle" class="nx-chords-title">Chords</h3></section>
             </div>
 
             <!-- Chords: the chords of a scale by number, and every way to hold one, by bass note and part of the neck. -->
@@ -321,6 +331,8 @@
                 <section id="chordsMatrix" class="cx-matrix" aria-label="Inversions by position"></section>
                 <aside id="chordsSpelled" class="cx-spelled" aria-label="Selected grip"></aside>
               </div>
+              <!-- In a scale: the progressions (js/progressions-view.js), after the grips, before the teachers and sources. -->
+              <section id="chordsProg" class="pg-block" hidden></section>
               <section id="chordsScale" class="cx-strip" hidden></section>
               <section id="chordsTeachers" class="cx-strip" hidden></section>
               <div id="chordsSources" class="cx-foot" hidden></div>
@@ -928,14 +940,17 @@
   <script src="js/fretboard.js?v=116"></script>
   <script src="js/guitar-voicings.js?v=14"></script>
   <script src="js/audio.js?v=116"></script>
-  <script src="js/page-guides.js?v=119"></script>
-  <script src="js/neck-explorer.js?v=116"></script>
-  <script src="js/explorer.js?v=119"></script>
+  <script src="js/page-guides.js?v=121"></script>
+  <script src="js/neck-explorer.js?v=121"></script>
+  <script src="js/explorer.js?v=121"></script>
   <script src="js/chord-shapes.js?v=119"></script>
   <script src="js/chord-practice.js?v=119"></script>
   <script src="js/scale-chords.js?v=119"></script>
-  <script src="js/chords-page.js?v=120"></script>
-  <script src="js/app.js?v=119"></script>
+  <script src="js/chords-page.js?v=121"></script>
+  <script src="js/scale-families.js?v=121"></script>
+  <script src="js/scale-progressions.js?v=121"></script>
+  <script src="js/progressions-view.js?v=121"></script>
+  <script src="js/app.js?v=121"></script>
   <script>
     if ("serviceWorker" in navigator && location.protocol !== "file:") {
       navigator.serviceWorker.register("sw.js");

@@ -1,6 +1,6 @@
-# Build brief: under the scale board (chords, progressions, target notes), extra notes, one grouped scale picker, flows, the scale sheet (v120)
+# Build brief: under the scale board (chords, progressions, target notes), extra notes, one grouped scale picker, flows, the scale sheet (v121 and v122)
 
-11 Dec 2026. Second of three steps. The plan is `SCALE_STRUCTURE_AND_NOTES_PLAN_2026-12-11.md`; the page it extends is described in `CHORDS_BY_NUMBER_2026-12-11.md`. The player's own notes and the AI research button are v121 and are not part of this brief.
+11 Dec 2026. Second of three steps. The plan is `SCALE_STRUCTURE_AND_NOTES_PLAN_2026-12-11.md`; the page it extends is described in `CHORDS_BY_NUMBER_2026-12-11.md`. The player's own notes and the AI research button come after and are not part of this brief. Item 0 ships first as v121; items 1 to 5 follow as v122.
 
 ## What the player asked for
 

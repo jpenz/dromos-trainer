@@ -20,7 +20,7 @@
       purpose: "See a scale on the whole neck",
       answer: "Pick the instrument, a key and a scale, or tap notes to build your own.",
       result: "Every note you turn on shows on every string at once, and the chords those notes make sit under the neck.",
-      steps: ["Choose the instrument, the key and a scale, then set the frets you want to see.", "Tap a note on the neck or in the note row to add or remove it everywhere. Set root, then a note, moves the root.", "Tap a chord under the neck to light its tones; tap it again to go back to the scale."],
+      steps: ["Choose the instrument, the key and a scale, then set the frets you want to see.", "Tap a note on the neck or in the note row to add or remove it everywhere. Set root, then a note, moves the root.", "Tap a chord or open a progression under the neck to mark the notes to aim for; Scale only goes back to the scale."],
       done: "You can find the root, 3rd and 5th of the scale on every string without counting frets.",
       why: "Seeing one note on every string at once joins the positions up, so the neck stops being a set of separate boxes.",
       terms: [["Root", "The home note of the scale, drawn with a double ring."], ["Custom", "A set of notes changed from a named scale. Save keeps it under My scales on this device."], ["Octave pair", "On the laouto the C, G and D courses pair a thick string with a thin one an octave higher."]],

@@ -228,9 +228,10 @@
     return markers;
   }
 
-  // items: [{ s, f, role, label, kind }] where kind is "on" (a scale or chord
+  // items: [{ s, f, role, label, kind, ring }] where kind is "on" (a scale or chord
   // tone, filled by role or a hollow ring), "dim" (a scale tone outside the
-  // selected chord) or "ghost" (a faint name on a note outside the set).
+  // selected chord) or "ghost" (a faint name on a note outside the set), and
+  // ring marks the selected note.
   function drawMarkers(svg, geom, items) {
     let layer = svg.querySelector(".nx-markers");
     if (!layer) return;
@@ -244,6 +245,9 @@
       }
       const group = el("g", { class: "nx-marker", "data-role": item.role || "other", "data-kind": item.kind || "on" });
       if (item.role === "root" && item.kind !== "dim") group.appendChild(el("circle", { cx: box.cx, cy: box.cy, r: r + 3, class: "nx-ring" }));
+      // ring: the note to aim for first. A second ring outside any root ring,
+      // in the text colour: told by its shape, not its hue, in every theme.
+      if (item.ring) group.appendChild(el("circle", { cx: box.cx, cy: box.cy, r: r + 6, class: "nx-sel" }));
       group.appendChild(el("circle", { cx: box.cx, cy: box.cy, r, class: "nx-body" }));
       if (item.label) group.appendChild(el("text", { x: box.cx, y: box.cy, class: "nx-label", "text-anchor": "middle", "dominant-baseline": "central" }, item.label));
       fresh.appendChild(group);

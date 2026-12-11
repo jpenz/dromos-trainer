@@ -3535,25 +3535,6 @@ button:active:not(:disabled), .chip:active, summary:active { translate: 0 1px; f
 .nx-key-item[data-role="seventh"] i { background: var(--role-seventh); box-shadow: none; }
 .nx-key-item[data-role="dim"] i { opacity: 0.42; }
 
-/* Chords of the set. */
-.nx-chords { display: grid; gap: var(--sp-3); padding-top: var(--sp-2); }
-.nx-chords-title { margin: 0; color: var(--text); font-size: var(--fs-body); font-weight: 600; line-height: var(--lh-title); }
-.nx-chord-row { display: grid; gap: var(--sp-2); }
-.nx-row-label { color: var(--text-2); font-size: var(--fs-label); font-weight: 600; }
-.nx-chord-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--sp-2); }
-.nx-chord {
-  display: grid; justify-items: start; align-content: start; gap: var(--sp-1); min-height: var(--h-primary); padding: var(--sp-3);
-  border: 0; border-radius: var(--r-panel); background: var(--surface-panel); color: var(--text); text-align: left;
-  transition: background-color var(--dur-1) var(--ease);
-}
-.nx-chord:hover { background: var(--surface-hover); }
-.nx-chord[aria-pressed="true"] { background: var(--accent-subtle); }
-.nx-roman { font-size: var(--fs-title); font-weight: 700; line-height: var(--lh-title); font-variant-numeric: tabular-nums; }
-.nx-chord-name { font-weight: 600; line-height: var(--lh-title); }
-.nx-chord-meta, .nx-chord-notes { color: var(--text-2); font-size: var(--fs-label); line-height: var(--lh-title); }
-.nx-chord-notes { color: var(--text-3); }
-.nx-chord[aria-pressed="true"] .nx-chord-notes { color: var(--text-2); }
-
 @media (pointer: coarse) {
   #panelExplore :is(.nx-btn, .nx-step, .nx-select, .nx-instrument select, .nx-range input, .nx-save input, .nx-pop input),
   .nx-more > summary { height: var(--h-primary); }
@@ -3584,15 +3565,138 @@ button:active:not(:disabled), .chip:active, summary:active { translate: 0 1px; f
   .nx-seg button { flex: 1; padding: 0 var(--sp-1); }
 }
 
-/* Fretboard chord cards: a quiet Shapes action under each card. */
-.nx-chord-cell { display: grid; grid-template-rows: 1fr auto; gap: var(--sp-1); min-width: 0; }
-.nx-chord-cell .nx-chord { width: 100%; }
-.nx-shapes {
-  justify-self: start; height: var(--h-chip); padding: 0 var(--sp-2); border: 0; border-radius: var(--r-control);
-  background: transparent; color: var(--text-2); font-size: var(--fs-label); font-weight: 600;
-  transition: background-color var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
+.nx-row-label { color: var(--text-2); font-size: var(--fs-label); font-weight: 600; }
+
+/* ================= Under the scale board (v121): chords, progressions =================
+   One component (js/progressions-view.js) on the Fretboard page and the
+   Chords page. The neck, its legend and the line of notes to aim for stay
+   under the top bar while the blocks scroll; the blocks keep clear of them. */
+.pg-stick { display: grid; gap: var(--sp-2); min-width: 0; }
+.pg-stick.pg-sticky {
+  position: sticky; top: 52px; z-index: 5; padding-bottom: var(--sp-2);
+  border-bottom: var(--bw) solid var(--border-subtle); background: var(--surface-bg);
 }
-.nx-shapes:hover { background: var(--surface-hover); color: var(--text); }
+/* Focus or a scroll never leaves a heading, a row or a tile under the neck. */
+#panelExplore .pg-blocks, #panelExplore .pg-blocks * { scroll-margin-top: calc(52px + var(--pg-stick-h, 0px) + var(--sp-4)); scroll-margin-bottom: 72px; }
+/* Stepping never moves the page: the Fretboard does not re-anchor its
+   scroll when the line under the neck changes. */
+#panelExplore .pg-stick, #panelExplore .pg-blocks { overflow-anchor: none; }
+.pg-legendrow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-2) var(--sp-3); min-width: 0; }
+.pg-legendrow .nx-legend { flex: 1 1 auto; min-width: 0; }
+.pg-line { min-width: 0; max-width: 100ch; color: var(--text); font-size: var(--fs-sec); line-height: var(--lh-text); text-wrap: pretty; }
+.pg-line:empty { display: none; }
+.pg-from { color: var(--text-2); }
+.pg-scaleonly { flex: none; order: 2; margin-left: auto; }
+.pg-blocks { display: grid; gap: var(--sp-6); min-width: 0; }
+.pg-block { display: grid; gap: var(--sp-3); min-width: 0; }
+.pg-block[hidden] { display: none; }
+.pg-h { margin: 0; color: var(--text); font-size: var(--fs-body); font-weight: 600; line-height: var(--lh-title); }
+#panelChords > .pg-block { margin-top: var(--sp-6); }
+
+/* The marks of the target view, in the legend: the ring to aim for (a second
+   ring in the text colour, solid: a dashed line means "coming next" and
+   nothing else) and a chord note the scale does not have (hollow). */
+.nx-key-item[data-role="lead"] i { background: transparent; box-shadow: none; border: 2px solid var(--text); }
+.nx-key-item[data-role="hollow"] i { background: transparent; box-shadow: inset 0 0 0 2.5px var(--text-2); }
+.nx-marker .nx-sel { fill: none; stroke: var(--text); stroke-width: 2; }
+
+/* a. The chords by number, each tile with the grip the Chords page opens on. */
+.pg-chartsbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-2) var(--sp-4); min-width: 0; }
+.pg-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: var(--sp-2); min-width: 0; }
+.pg-cell { display: grid; align-content: start; justify-items: start; gap: var(--sp-1); min-width: 0; }
+.pg-tile { width: 100%; height: 100%; }
+/* The numeral and Main stay on one line, however long the numeral. */
+.pg-tile .cx-tile-top { flex-wrap: nowrap; white-space: nowrap; }
+.pg-grips.pg-off { visibility: hidden; }
+.pg-tile .cx-box { width: calc(var(--cx-vb) * 0.72px); margin: var(--sp-1) 0 0; }
+.pg-none { color: var(--text-3); font-size: var(--fs-label); line-height: var(--lh-text); }
+.pg-tile[aria-pressed="true"] .pg-none { color: var(--text-2); }
+
+/* b. Progressions: a row per order, its chords as boxes. The open row's
+   boxes are the stepper; the current box is the one selection in accent. */
+.pg-rows { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); gap: var(--sp-2); min-width: 0; }
+.pg-row { display: grid; align-content: start; gap: var(--sp-2); min-width: 0; padding: var(--sp-2) var(--sp-3) var(--sp-3); border-radius: var(--r-panel); background: var(--surface-panel); }
+.pg-row:not(.pg-on) { cursor: pointer; }
+.pg-row:not(.pg-on):hover { background: var(--surface-hover); }
+.pg-rowhead { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); min-width: 0; }
+.pg-open {
+  flex: 0 1 auto; min-width: 0; min-height: var(--h-chip); padding: 0; border: 0; border-radius: var(--r-control);
+  background: transparent; color: var(--text); font-size: var(--fs-sec); font-weight: 600; line-height: var(--lh-title); text-align: left;
+}
+.pg-meta { color: var(--text-2); font-weight: 400; }
+.pg-tag { flex: none; padding: 0 var(--sp-2); border-radius: var(--r-pill); background: var(--surface-control); color: var(--text-2); font-size: var(--fs-label); font-weight: 600; line-height: var(--lh-text); }
+/* The source on its own line under the head, on every row. */
+.pg-src { position: relative; flex: 0 0 100%; width: fit-content; max-width: 100%; color: var(--text-2); font-size: var(--fs-label); line-height: var(--lh-text); }
+.pg-boxes { display: flex; gap: var(--sp-1); min-width: 0; margin: 0; padding: 0; list-style: none; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+/* More to scroll at a side: that side fades out. */
+.pg-boxes.pg-fade-r { mask-image: linear-gradient(to right, var(--surface-bg) calc(100% - 32px), transparent); }
+.pg-boxes.pg-fade-l { mask-image: linear-gradient(to left, var(--surface-bg) calc(100% - 32px), transparent); }
+.pg-boxes.pg-fade-l.pg-fade-r { mask-image: linear-gradient(to right, transparent, var(--surface-bg) 32px, var(--surface-bg) calc(100% - 32px), transparent); }
+.pg-boxes > li { display: flex; flex: none; }
+.pg-box {
+  display: grid; align-content: start; justify-items: start; gap: 0; min-width: 52px; min-height: var(--h-primary); padding: var(--sp-1) var(--sp-2);
+  border: 0; border-radius: var(--r-control); background: var(--surface-control); color: var(--text); text-align: left;
+  transition: background-color var(--dur-1) var(--ease);
+}
+button.pg-box:hover { background: var(--surface-hover); }
+.pg-box[aria-current="step"] { background: var(--accent-subtle); }
+.pg-num { color: var(--text-2); font-size: var(--fs-label); font-weight: 600; line-height: var(--lh-text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pg-name { font-size: var(--fs-body); font-weight: 700; line-height: var(--lh-title); white-space: nowrap; }
+.pg-notes { color: var(--text-2); font-size: var(--fs-sec); line-height: var(--lh-text); white-space: nowrap; }
+.pg-notes b { color: var(--text); font-weight: 600; }
+.pg-rootonly { color: var(--text-2); }
+.pg-len { color: var(--text-3); font-size: var(--fs-label); line-height: var(--lh-text); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pg-box[aria-current="step"] .pg-len { color: var(--text-2); }
+.pg-steps { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--sp-2); }
+/* The current chord's grip beside Previous and Next (the Chords page). */
+.pg-chart { display: flex; align-items: flex-start; min-height: var(--h-primary); }
+.pg-chart:empty { display: none; }
+.pg-chart .cx-box { width: calc(var(--cx-vb) * 0.72px); margin: 0; }
+.pg-says { color: var(--text-2); font-size: var(--fs-sec); line-height: var(--lh-text); max-width: 80ch; }
+.pg-more { justify-self: start; }
+.pg-move { flex: none; }
+.pg-title { font-weight: 600; }
+.pg-inline { max-width: 80ch; }
+.pg-boxes .pg-box:focus-visible { outline-offset: -2px; }
+
+@media (pointer: coarse) {
+  .pg-open, .pg-grips { min-height: var(--h-primary); }
+  .pg-grips { height: var(--h-primary); }
+  .pg-depth button { height: var(--h-primary); }
+  /* A 44 px hit area on the source link without changing how it looks. */
+  .pg-src::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: var(--h-primary); transform: translateY(-50%); }
+}
+@media (max-width: 899px) {
+  /* Below 900 px the tiles are one sideways row, teacher extras included;
+     the current one stays in view. */
+  .pg-tiles {
+    grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(104px, max-content);
+    overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none; padding-bottom: var(--sp-1);
+  }
+  .pg-cell { scroll-snap-align: start; }
+  .pg-tiles .cx-tile:focus-visible { outline-offset: -2px; }
+}
+@media (max-width: 620px) {
+  /* Phones: Scale only sits beside the legend, which wraps; the quiet
+     "Other scale notes" item gives way, so the neck keeps its room. */
+  /* One flow under the neck: Scale only floats at the right of the legend
+     and the line, which wrap round it, so it costs no row of its own. */
+  .pg-stick.pg-sticky { display: block; }
+  .pg-sticky .nx-neck-wrap { margin-bottom: var(--sp-1); }
+  .pg-sticky .pg-legendrow { display: block; }
+  .pg-sticky .pg-scaleonly { float: right; margin: 0 0 var(--sp-1) var(--sp-3); }
+  .pg-sticky .nx-legend { display: block; font-size: var(--fs-label); line-height: var(--lh-text); }
+  .pg-sticky .nx-legend > * { margin-right: var(--sp-3); }
+  .pg-sticky .nx-key-item { vertical-align: middle; }
+  .pg-sticky .pg-key-quiet { display: none; }
+  /* Three lines kept for the line under the neck, so the sticky block keeps
+     its height from chord to chord. */
+  .pg-sticky .pg-line:not(:empty) { clear: both; min-height: calc(var(--fs-sec) * var(--lh-text) * 3); }
+  .pg-chartsbar { display: grid; justify-content: stretch; }
+  .pg-depth { display: flex; }
+  .pg-depth button { flex: 1; padding: 0 var(--sp-1); white-space: nowrap; }
+  .pg-tiles { grid-auto-columns: minmax(96px, max-content); }
+}
 
 /* ======================= Chords page (view "chords") =======================
    Head, the way in (In a scale or Any chord), the key, the scale, the depth
@@ -3822,7 +3926,6 @@ button:active:not(:disabled), .chip:active, summary:active { translate: 0 1px; f
   #panelChords :is(.nx-btn, .cx-step, .cx-more, .cx-pill, .cx-link, .cx-options-btn, .nx-select) { height: var(--h-primary); min-width: var(--h-primary); }
   .cx-chip { height: var(--h-primary); min-width: var(--h-primary); }
   .cx-sources a { display: inline-block; padding: var(--sp-3) var(--sp-2); }
-  .nx-shapes { height: var(--h-primary); }
 }
 /* More contrast: box lines, row rules and unselected pill edges step up. */
 @media (prefers-contrast: more) {

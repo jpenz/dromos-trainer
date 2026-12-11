@@ -9133,8 +9133,16 @@
       save: (value) => { if (PP) PP.updatePreferences({ explore: value }); },
       audio: AU,
       // The Shapes action on a chord card opens the Chords page on that chord.
-      chordTypeFor: (quality) => (window.ChordsModel ? window.ChordsModel.typeForQuality(quality) : null),
-      openChords: (spec) => { if (CX) { CX.open(spec); setView("chords"); } }
+      openChords: (spec) => { if (CX) { CX.open(spec); setView("chords"); } },
+      // The chord charts under the neck read the Chords page's options (depth,
+      // fingering, reach); the depth is one setting for both pages.
+      chordPrefs: () => (window.ChordsModel && PP ? window.ChordsModel.cleanPrefs(PP.active().preferences.chords) : null),
+      setChordDepth: (depth) => {
+        const CM = window.ChordsModel;
+        if (!CM || !PP || CM.DEPTHS.indexOf(depth) < 0) return;
+        const prefs = CM.cleanPrefs(PP.active().preferences.chords);
+        if (prefs.depth !== depth) PP.updatePreferences({ chords: Object.assign(prefs, { depth }) });
+      }
     };
   }
 

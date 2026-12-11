@@ -341,9 +341,10 @@ test("the Chords view is registered everywhere a view is", () => {
     assert.match(read("package.json"), new RegExp(`node --check ${file}`));
   });
   assert.ok(html.indexOf('src="js/chords-page.js') > html.indexOf('src="js/explorer.js') && html.indexOf('src="js/chords-page.js') < html.indexOf('src="js/app.js'));
-  // The Fretboard cards open this page through the host.
-  assert.match(read("js/explorer.js"), /data-nx-shapes/);
-  assert.match(read("js/explorer.js"), /host\.openChords\(/);
+  // The current chord tile under the Fretboard neck opens this page, in the
+  // scale, on that degree, through the host ("Grips and inversions").
+  assert.match(read("js/explorer.js"), /data-pg-grips/);
+  assert.match(read("js/explorer.js"), /host\.openChords\(\{ mode: "scale", degree:/);
 });
 
 test("no colour literals and no em dashes in the new page", () => {
