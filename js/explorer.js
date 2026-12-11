@@ -258,6 +258,46 @@
     return out;
   }
 
+  // Target view: the current chord's notes (ScaleProgressions.targets) filled
+  // in their role colours, roles counted from the chord, the lead note ringed;
+  // a chord note outside the scale is still a target, drawn hollow ("open"). Every other scale note
+  // stays, quiet, so the path between targets shows. Labels follow the page:
+  // note names, the role in the chord, or none.
+  // range = { from, to } when the neck shows other frets than the board's own.
+  function targetMarkers(st, tuning, targets, range) {
+    const NX = window.NeckExplorer;
+    const tones = toneTable(st);
+    const hits = new Map();
+    (targets || []).forEach((t) => { if (!hits.has(mod12(t.pc))) hits.set(mod12(t.pc), t); });
+    const from = range ? range.from : st.from;
+    const to = range ? range.to : st.to;
+    const mode = st.labels;
+    const out = [];
+    NX.cells(tuning.open, from, to).forEach((cell) => {
+      const hit = hits.get(cell.pc);
+      if (hit) {
+        out.push({ s: cell.s, f: cell.f, pc: cell.pc, role: hit.group, label: mode === "notes" ? hit.name : mode === "none" ? "" : hit.role, kind: hit.inScale === false ? "open" : "on", ring: !!hit.lead });
+        return;
+      }
+      const tone = tones.get(cell.pc);
+      if (tone) { out.push({ s: cell.s, f: cell.f, pc: cell.pc, role: "other", label: mode === "notes" ? tone.name : "", kind: "dim" }); return; }
+      if (st.ghosts) out.push({ s: cell.s, f: cell.f, pc: cell.pc, role: null, label: rootName(cell.pc, st.acc), kind: "ghost" });
+    });
+    return out;
+  }
+  // The frets the neck shows. On a phone the whole range stands upright;
+  // in target view the neck lies down instead, seven frets from the board's
+  // first, so it can stay in view above the chords and progressions.
+  // fits(from, to) -> true when that range lies down with room for a finger.
+  function shownRange(st, targetView, narrow, fits) {
+    const all = { from: st.from, to: st.to, upright: false };
+    if (!narrow) return all;
+    if (fits(st.from, st.to)) return all;
+    if (!targetView) return Object.assign(all, { upright: true });
+    const to = Math.min(st.to, st.from + 6);
+    return { from: st.from, to, upright: !fits(st.from, to) };
+  }
+
   // The roles on the board in words, so colour is never the only signal.
   function legend(st, chord) {
     const order = ["root", "third", "fifth", "seventh"];
@@ -387,7 +427,7 @@
     SHARP, FLAT, LABEL_MODES, MAX_SAVED, BOARD_DEFAULTS,
     rootName, words, cleanOffsets, cleanSaved, cleanPrefs, defaults, sameSet,
     pcsOf, has, toggle, setRoot, setKey, autoSpell, chooseScale, entryFor, describe,
-    degreeInfo, intervalName, scaleRoles, chordsFor, toneTable, markers, legend,
+    degreeInfo, intervalName, scaleRoles, chordsFor, toneTable, markers, legend, targetMarkers, shownRange,
     addSaved, renameSaved, removeSaved, encodeHash, decodeHash, applyShared,
     tapNotes, playTap, searchScales, fold
   };
@@ -402,13 +442,18 @@
   let st = null;
   let mounted = false;
   let visible = false;
-  const ui = { chord: null, arm: false, about: false, form: null, query: "" };
+  // ui.tile: the chord tile chosen while no progression is open ({ key, chord }).
+  const ui = { tile: null, arm: false, about: false, form: null, query: "" };
   let geom = null;
   let geomKey = "";
   let saveTimer = 0;
   let frame = 0;
   let press = null;
-  let cachedChords = null;
+  let prog = null;        // the Progressions block (js/progressions-view.js)
+  let charts = [];        // the chord tiles with their first grips
+  let chartsKey = "";
+  let scaleKeyNow = "";
+  let upright = false;    // the neck stands up (phones, plain scale)
   let owner = null;      // the profile id the board was loaded from
   let applying = false;  // a shared link is being applied
   let keysKey = "";
@@ -446,22 +491,34 @@
     const o = opts || {};
     const rootMoved = next.root !== st.root;
     st = next;
-    if (!o.keepChord) ui.chord = null;
-    cachedChords = null;
     if (rootMoved) host.setTonicPc(st.root);
     persist();
     render(!!o.neck);
   }
 
-  function chords() {
-    if (cachedChords === null) cachedChords = chordsFor(st) || false;
-    return cachedChords || null;
+
+  // ---- under the scale board ---------------------------------------------------
+  const laouto = () => /^laouto/.test(String(tuning().id));
+  // The scale as the chord modules read it. The progressions and their
+  // targets read the library id on every instrument; the tiles show the
+  // teachers' chords only on the laouto (chartTiles is told so apart).
+  function scaleForChords() {
+    if (!st || st.offsets.length < 3) return null;
+    const d = describe(st);
+    const base = d.entry && !d.entry.mine ? d.entry.id : "";
+    return { id: base, base, rootPc: st.root, acc: st.acc, offsets: st.offsets.slice() };
   }
-  function selectedChord() {
-    const c = chords();
-    if (!c || !ui.chord) return null;
-    return (ui.chord.row === "t" ? c.triads : c.sevenths)[ui.chord.i] || null;
+  function chordPrefs() {
+    const p = host && host.chordPrefs ? host.chordPrefs() : null;
+    return { depth: p && p.depth ? p.depth : "chord", barre: !!(p && p.barre), reach: p && p.reach === "easy" ? "easy" : "all" };
   }
+  // The chord on the neck: the open progression's step, else a chosen tile.
+  function target() {
+    const cur = prog ? prog.current() : null;
+    if (cur) return { chord: cur.chord, prev: cur.prev, row: cur.row };
+    return ui.tile ? { chord: ui.tile.chord, prev: null, row: null } : null;
+  }
+  function targetScale() { return prog && prog.scale() ? prog.scale() : scaleForChords(); }
 
   // ---- static parts, built once ---------------------------------------------
   // index.html holds the page's skeleton; the controls are drawn here once.
@@ -518,6 +575,8 @@
           '<label><input type="checkbox" id="exploreSound" /> Play the note when I tap the neck</label>' +
         '</div></details>' +
       '</div>';
+    // Under the neck, at the end of the legend: back to the plain scale.
+    $("exploreLegendRow").insertAdjacentHTML("afterbegin", '<button type="button" id="exploreScaleOnly" class="nx-btn pg-scaleonly" hidden>Scale only</button>');
     $("exploreNoteRow").innerHTML =
       '<p id="exploreNotesLabel" class="nx-row-label nx-notes-label">Notes on the neck</p>' +
       '<div id="exploreNotes" class="nx-notes" role="group" aria-labelledby="exploreNotesLabel" aria-describedby="exploreNotesHelp">' +
@@ -534,11 +593,11 @@
     // Left-handed is the app-wide setting (Settings > Practice necks), shared with every neck.
     $("exploreLefty").addEventListener("change", (event) => {
       if (host.setLefty) host.setLefty(event.target.checked);
-      commit(Object.assign({}, st, { lefty: event.target.checked }), { keepChord: true, neck: true });
+      commit(Object.assign({}, st, { lefty: event.target.checked }), { neck: true });
     });
-    $("exploreGhosts").addEventListener("change", (event) => commit(Object.assign({}, st, { ghosts: event.target.checked }), { keepChord: true }));
+    $("exploreGhosts").addEventListener("change", (event) => commit(Object.assign({}, st, { ghosts: event.target.checked })));
     $("exploreSound").addEventListener("change", (event) => {
-      commit(Object.assign({}, st, { sound: event.target.checked }), { keepChord: true });
+      commit(Object.assign({}, st, { sound: event.target.checked }));
       if (event.target.checked && host.audio && host.audio.ensure) host.audio.ensure();
     });
     $("exploreSaveForm").addEventListener("submit", onSaveSubmit);
@@ -587,9 +646,9 @@
     const key = t.closest("[data-nx-key]");
     if (key) { commit(autoSpell(setKey(st, +key.getAttribute("data-nx-key")))); status(""); return; }
     const acc = t.closest("[data-nx-acc]");
-    if (acc) { commit(Object.assign({}, st, { acc: acc.getAttribute("data-nx-acc") === "sharp" ? "sharp" : "flat" }), { keepChord: true }); return; }
+    if (acc) { commit(Object.assign({}, st, { acc: acc.getAttribute("data-nx-acc") === "sharp" ? "sharp" : "flat" })); return; }
     const labels = t.closest("[data-nx-labels]");
-    if (labels) { commit(Object.assign({}, st, { labels: labels.getAttribute("data-nx-labels") }), { keepChord: true }); return; }
+    if (labels) { commit(Object.assign({}, st, { labels: labels.getAttribute("data-nx-labels") })); return; }
     const step = t.closest("[data-nx-step]");
     if (step) {
       const [which, delta] = step.getAttribute("data-nx-step").split(":");
@@ -599,27 +658,16 @@
     }
     const chip = t.closest("[data-nx-chip]");
     if (chip) { notePressed(+chip.getAttribute("data-nx-chip")); return; }
-    const shapes = t.closest("[data-nx-shapes]");
-    if (shapes) {
-      const [row, i] = shapes.getAttribute("data-nx-shapes").split(":");
-      const c = chords();
-      const picked = c && (row === "t" ? c.triads : c.sevenths)[+i];
-      const type = picked && host.chordTypeFor ? host.chordTypeFor(picked.quality) : null;
-      if (picked && type && host.openChords) {
-        const acc = /♭/.test(picked.rootName) ? "flat" : /♯/.test(picked.rootName) ? "sharp" : st.acc;
-        host.openChords({ rootPc: picked.pcs[0], acc, type });
-      }
+    // "Grips and inversions": the Chords page on this scale, key and chord.
+    const grips = t.closest("[data-pg-grips]");
+    if (grips) {
+      if (host.openChords) host.openChords({ mode: "scale", degree: grips.getAttribute("data-pg-grips") });
       return;
     }
-    const chord = t.closest("[data-nx-chord]");
-    if (chord) {
-      const [row, i] = chord.getAttribute("data-nx-chord").split(":");
-      ui.chord = ui.chord && ui.chord.row === row && ui.chord.i === +i ? null : { row, i: +i };
-      renderNeck(false); updateChordCards(); renderLegend();
-      const c = selectedChord();
-      status(c ? (c.name || c.notes.join(" ")) + " on the neck." : "Back to the scale.");
-      return;
-    }
+    const tile = t.closest("[data-pg-tile]");
+    if (tile) { chooseTile(tile.getAttribute("data-pg-tile"), tile); return; }
+    const depth = t.closest("[data-pg-depth]");
+    if (depth) { setDepth(depth.getAttribute("data-pg-depth")); return; }
     const scale = t.closest("[data-nx-scale]");
     if (scale) {
       commit(autoSpell(chooseScale(st, scale.getAttribute("data-nx-scale"))));
@@ -647,11 +695,12 @@
     if (id === "exploreSaveCancel") { closeForm(); return; }
     if (id === "exploreDelete") { deleteCurrent(); return; }
     if (id === "exploreShare") { share(); return; }
+    if (id === "exploreScaleOnly") { scaleOnly(); return; }
   }
 
   function setRange(from, to) {
     const r = window.NeckExplorer.clampRange(from, to, tuning().frets);
-    commit(Object.assign({}, st, r), { keepChord: true });
+    commit(Object.assign({}, st, r));
   }
 
   function notePressed(pc) {
@@ -777,7 +826,7 @@
       const result = renameSaved(st.saved, id, name);
       if (result.error) { status(result.error); return; }
       closeForm();
-      commit(Object.assign({}, st, { saved: result.list }), { keepChord: true });
+      commit(Object.assign({}, st, { saved: result.list }));
       status("Renamed.");
       $("exploreScaleBtn").focus();
       return;
@@ -785,7 +834,7 @@
     const result = addSaved(st.saved, name, st.offsets);
     if (result.error) { status(result.error); return; }
     closeForm();
-    commit(Object.assign({}, st, { saved: result.list, base: "my:" + result.item.id }), { keepChord: true });
+    commit(Object.assign({}, st, { saved: result.list, base: "my:" + result.item.id }));
     status("Saved under My scales on this device.");
     $("exploreScaleBtn").focus();
   }
@@ -795,7 +844,7 @@
     const ask = typeof window.confirm === "function" ? window.confirm("Delete “" + d.entry.name + "” from My scales? This cannot be undone.") : true;
     if (!ask) return;
     const id = d.entry.id.replace(/^my:/, "");
-    commit(Object.assign({}, st, { saved: removeSaved(st.saved, id), base: st.base === d.entry.id ? "" : st.base }), { keepChord: true });
+    commit(Object.assign({}, st, { saved: removeSaved(st.saved, id), base: st.base === d.entry.id ? "" : st.base }));
     status("Deleted. The notes stay on the neck.");
     $("exploreScaleBtn").focus();
   }
@@ -815,8 +864,8 @@
     renderHead();
     renderControls();
     renderChips();
+    renderBlocks();
     renderNeck(!!forceNeck);
-    renderChords();
     renderLegend();
   }
 
@@ -916,22 +965,37 @@
     const t = tuning();
     const NX = window.NeckExplorer;
     const isCoarse = coarse();
-    let vertical = false;
-    if (window.innerWidth < 600) {
-      const flat = NX.geometry({ strings: t.open.length, from: st.from, to: st.to, width, vertical: false, coarse: isCoarse });
-      vertical = flat.along < 44;
-    }
-    const key = [t.id, st.from, st.to, width, vertical, st.lefty, isCoarse].join("|");
+    const on = target();
+    const fits = (from, to) => NX.geometry({ strings: t.open.length, from, to, width, vertical: false, coarse: isCoarse }).along >= 44;
+    const r = shownRange(st, !!on, window.innerWidth < 600, fits);
+    const vertical = r.upright;
+    upright = vertical;
+    const key = [t.id, r.from, r.to, width, vertical, st.lefty, isCoarse].join("|");
     if (force || key !== geomKey || !geom) {
-      geom = NX.geometry({ strings: t.open.length, from: st.from, to: st.to, width, vertical, lefty: st.lefty, coarse: isCoarse });
+      geom = NX.geometry({ strings: t.open.length, from: r.from, to: r.to, width, vertical, lefty: st.lefty, coarse: isCoarse });
       NX.draw(svg, geom, t);
       geomKey = key;
       wrap.classList.toggle("nx-vertical", vertical);
     }
-    NX.drawMarkers(svg, geom, markers(st, t, selectedChord()));
+    const sc = on ? targetScale() : null;
+    const targets = on && sc ? Array.from(window.ScaleProgressions.targets(sc, on.chord)) : null;
+    NX.drawMarkers(svg, geom, targets ? targetMarkers(st, t, targets, r) : markers(st, t, null));
     snapToPixels(svg);
+    stick(!vertical);
     const d = describe(st);
-    svg.setAttribute("aria-label", words(rootName(st.root, st.acc) + " " + d.name) + " on " + t.name + ", frets " + st.from + " to " + st.to + ".");
+    svg.setAttribute("aria-label", words(rootName(st.root, st.acc) + " " + d.name) + (on ? ", the notes of " + words(on.chord.symbol) + " marked" : "") +
+      " on " + t.name + ", frets " + r.from + " to " + r.to + ".");
+  }
+
+  // The neck, its legend and the line stay under the top bar while the
+  // blocks scroll, and the blocks keep clear of them when focus or a scroll
+  // brings one into view. An upright neck (a phone) is too tall to stay.
+  function stick(on) {
+    const box = $("exploreStick");
+    if (!box) return;
+    if (box.classList.contains("pg-sticky") !== on) box.classList.toggle("pg-sticky", on);
+    const v = (on ? Math.ceil(box.getBoundingClientRect().height) : 0) + "px";
+    if (panel.style.getPropertyValue("--pg-stick-h") !== v) panel.style.setProperty("--pg-stick-h", v);
   }
 
   // The neck's lines are drawn on whole units; shift the SVG by the
@@ -945,58 +1009,204 @@
     if (Math.abs(dx) > 0.001 || Math.abs(dy) > 0.001) svg.style.transform = "translate(" + dx.toFixed(3) + "px, " + dy.toFixed(3) + "px)";
   }
 
-  function chordCard(chord, row, i) {
-    const on = !!ui.chord && ui.chord.row === row && ui.chord.i === i;
-    const name = chord.standard ? chord.name : "";
-    const label = chord.roman + ", " + (name ? words(name) : (chord.alias ? words(chord.alias) + ", " : "") + "no standard name") + ", " + words(chord.notes.join(" "));
-    // A chord the Chords page can draw gets a quiet Shapes action beside the card.
-    const type = chord.standard && host && host.chordTypeFor ? host.chordTypeFor(chord.quality) : null;
-    return `<div class="nx-chord-cell"><button type="button" class="nx-chord" data-nx-chord="${row}:${i}" aria-pressed="${on}" aria-label="${esc(label)}">` +
-      `<b class="nx-roman">${esc(chord.roman)}</b>` +
-      `<span class="nx-chord-name">${chord.standard ? esc(name) : (chord.alias ? esc(chord.alias) + " " : "") + '<span class="nx-tag">No standard name</span>'}</span>` +
-      `<span class="nx-chord-meta">${chord.standard ? esc(chord.symbol) + " · " : ""}${esc(chord.formula)}</span>` +
-      `<span class="nx-chord-notes">${esc(chord.notes.join(" "))}</span></button>` +
-      (type ? `<button type="button" class="nx-shapes" data-nx-shapes="${row}:${i}" aria-label="${esc("Shapes for " + words(name))}">Shapes</button>` : "") +
-      "</div>";
+  // ---- block a: the chords by number, each with a small chord chart ---------
+  function chartTile(tile, current, lefty) {
+    const CMd = window.ChordsModel;
+    const on = !!current && current.key === tile.key;
+    const chart = tile.grip ? CMd.boxSvg(tuning(), tile.grip, { lefty }) : '<span class="pg-none">None in reach</span>';
+    return `<div class="pg-cell" data-pg-cell="${tile.key}"><button type="button" class="cx-tile pg-tile${tile.extra ? " cx-tile-extra" : ""}${tile.fellBack ? " cx-tile-fell" : ""}" data-pg-tile="${tile.key}" aria-pressed="${on}" aria-label="${esc(CMd.tileSpoken(tile))}">` +
+      `<span class="cx-tile-top"><span class="cx-tile-big">${esc(tile.roman)}</span>${tile.main ? '<span class="cx-main">Main</span>' : ""}</span>` +
+      `<span class="cx-tile-sub">${esc(tile.symbol)}</span>${chart}` +
+      (tile.line ? `<span class="cx-tile-line">${esc(tile.line)}</span>` : "") + "</button>" +
+      gripsLink(tile, on) + "</div>";
+  }
+  // Every tile has the link; only the current tile's shows, so the row
+  // keeps its height from chord to chord.
+  function gripsLink(tile, on) {
+    return `<button type="button" class="cx-link pg-grips${on ? "" : " pg-off"}" data-pg-grips="${tile.key}" aria-label="${esc("Grips and inversions, " + words(tile.name))}">Grips and inversions</button>`;
+  }
+  // The tile of the chord on the neck, if the number row has it.
+  function currentTile() {
+    const on = target();
+    if (!on) return null;
+    if (ui.tile && !on.row) return charts.find((x) => x.key === ui.tile.key) || null;
+    return window.ProgressionsView.tileOf(charts, on.chord);
+  }
+  // The tiles' pressed state and the one "Grips and inversions" link, in place.
+  function markTiles() {
+    const box = $("exploreChords");
+    const cur = currentTile();
+    box.querySelectorAll("[data-pg-tile]").forEach((b) => b.setAttribute("aria-pressed", String(!!cur && b.getAttribute("data-pg-tile") === cur.key)));
+    box.querySelectorAll("[data-pg-grips]").forEach((link) => {
+      const on = !!cur && link.getAttribute("data-pg-grips") === cur.key;
+      if (link.classList.contains("pg-off") !== on) return;
+      // Focus on a link that goes away moves to its tile.
+      if (!on && document.activeElement === link) {
+        const b = box.querySelector(`[data-pg-tile="${link.getAttribute("data-pg-grips")}"]`);
+        if (b) b.focus({ preventScroll: true });
+      }
+      link.classList.toggle("pg-off", !on);
+    });
+    tilesIntoView();
+  }
+  // A sideways row (phones): the current tile stays in view; the page does not move.
+  function tilesIntoView() {
+    const row = $("exploreChords").querySelector(".pg-tiles");
+    const sel = row && row.querySelector('[aria-pressed="true"]');
+    if (!sel || row.scrollWidth <= row.clientWidth + 1) return;
+    const a = sel.getBoundingClientRect(), b = row.getBoundingClientRect();
+    if (a.left < b.left) row.scrollLeft -= b.left - a.left + 8;
+    else if (a.right > b.right) row.scrollLeft += a.right - b.right + 8;
   }
 
-  function renderChords() {
+  // The two blocks under the neck. Drawn again only when what they show
+  // changes (scale, key, instrument, depth, hand); a step or a tile tap
+  // changes their state in place.
+  function renderBlocks() {
     const box = $("exploreChords");
-    const c = chords();
+    const sc = scaleForChords();
+    const sk = sc ? window.ProgressionsView.scaleKey(sc) + "|" + tuning().id : "";
+    // A chosen tile goes with a new scale, key or instrument; a new
+    // spelling of the same notes keeps it.
+    const tileKey = sc ? window.ProgressionsView.scaleKey(Object.assign({}, sc, { acc: "flat" })) + "|" + tuning().id : "";
+    if (tileKey !== scaleKeyNow) { scaleKeyNow = tileKey; ui.tile = null; }
+    if (prog) prog.update(sc);
     const d = describe(st);
-    const title = `<h3 id="exploreChordsTitle" class="nx-chords-title">Chords${d.empty ? "" : " in " + esc(rootName(st.root, st.acc) + " " + d.name)}</h3>`;
-    if (!c) {
+    const prefs = chordPrefs();
+    const lefty = !!st.lefty;
+    const key = [sk, prefs.depth, prefs.barre, prefs.reach, lefty, d.name].join("|");
+    if (key === chartsKey) { markTiles(); return; }
+    chartsKey = key;
+    const had = focusIn(box);
+    const title = `<h3 id="exploreChordsTitle" class="pg-h">Chords${d.empty ? "" : " in " + esc(rootName(st.root, st.acc) + " " + d.name)}</h3>`;
+    if (!sc) {
+      charts = [];
       box.innerHTML = title + '<p class="nx-quiet">Turn on at least three notes to see the chords they make.</p>';
       return;
     }
-    const rows = [["t", "Triads", c.triads], ["s", "Sevenths", c.sevenths]];
-    let html = title;
-    if (c.mode === "subset") html += '<p class="nx-quiet">These are the standard chords you can build from the selected notes.</p>';
-    if (!c.triads.length && !c.sevenths.length) html += '<p class="nx-quiet">No standard triad or seventh chord fits these notes.</p>';
-    rows.forEach(([row, label, list]) => {
-      if (!list.length) return;
-      html += `<div class="nx-chord-row" role="group" aria-label="${label}"><p class="nx-row-label">${label}</p><div class="nx-chord-grid">${list.map((chord, i) => chordCard(chord, row, i)).join("")}</div></div>`;
-    });
-    box.innerHTML = html;
+    charts = window.ProgressionsView.chartTiles(tuning(), sc, laouto(), prefs.depth, prefs);
+    if (ui.tile) { const kept = charts.find((x) => x.key === ui.tile.key); ui.tile = kept ? { key: kept.key, chord: kept } : null; }
+    const CMd = window.ChordsModel;
+    const depthSeg = '<div class="nx-seg pg-depth" role="group" aria-label="How much of the chord">' +
+      CMd.DEPTHS.map((v) => `<button type="button" data-pg-depth="${v}" aria-pressed="${v === prefs.depth}">${esc(CMd.DEPTH_LABEL[v])}</button>`).join("") + "</div>";
+    const cur = currentTile();
+    box.innerHTML = `<div class="pg-chartsbar">${title}${depthSeg}</div>` +
+      (charts.length ? `<div class="pg-tiles" role="group" aria-label="Chords of the scale, one per degree">${charts.map((tile) => chartTile(tile, cur, lefty)).join("")}</div>`
+        : '<p class="nx-quiet">This scale has too few notes for chords.</p>');
+    if (had) restoreFocus(box, had);
+    tilesIntoView();
+  }
+  function focusIn(box) {
+    const a = document.activeElement;
+    if (!a || !box.contains(a)) return null;
+    for (const attr of ["data-pg-tile", "data-pg-depth", "data-pg-grips"]) if (a.hasAttribute(attr)) return [attr, a.getAttribute(attr)];
+    return ["data-pg-tile", ""];
+  }
+  function restoreFocus(box, k) {
+    const next = (k[1] ? box.querySelector(`[${k[0]}="${k[1]}"]`) : null) || box.querySelector('[data-pg-tile][aria-pressed="true"]') || box.querySelector("[data-pg-tile]");
+    if (next) next.focus({ preventScroll: true });
   }
 
-  // Selecting a chord changes only the pressed state; the cards (and the
-  // focused one) stay in place.
-  function updateChordCards() {
-    $("exploreChords").querySelectorAll("[data-nx-chord]").forEach((card) => {
-      const [row, i] = card.getAttribute("data-nx-chord").split(":");
-      card.setAttribute("aria-pressed", String(!!ui.chord && ui.chord.row === row && ui.chord.i === +i));
+  // A tile: its chord on the neck. With a progression open, the row moves to
+  // that chord when it plays it, else it closes.
+  function chooseTile(key, el) {
+    const tile = charts.find((x) => x.key === key);
+    if (!tile) return;
+    keepPlace(el, () => {
+      const kept = prog ? prog.follow(tile) : false;
+      ui.tile = kept ? null : { key: tile.key, chord: tile };
+      targetChanged();
     });
   }
+  function setDepth(depth) {
+    if (window.ChordsModel.DEPTHS.indexOf(depth) < 0) return;
+    if (host.setChordDepth) host.setChordDepth(depth);
+    const keep = ui.tile ? ui.tile.key : "";
+    render(false);
+    // The same degree stays on the neck at its new depth.
+    if (keep) {
+      const tile = charts.find((x) => x.key === keep);
+      ui.tile = tile ? { key: tile.key, chord: tile } : null;
+      targetChanged();
+    }
+  }
+  // Back to the plain scale. Focus goes to the tile row, never under the neck.
+  function scaleOnly() {
+    const box = $("exploreChords");
+    const back = box.querySelector('[data-pg-tile][aria-pressed="true"]') || box.querySelector("[data-pg-tile]");
+    keepPlace(back, () => {
+      ui.tile = null;
+      if (prog) prog.close({ silent: true });
+      targetChanged();
+    });
+    if (back) back.focus({ preventScroll: true });
+    status("Back to the scale.");
+  }
+  // The chord on the neck changed (a step, a tile, a row opened or closed):
+  // the neck, its legend and line, and the tiles' state. Nothing else is drawn again.
+  function targetChanged() {
+    renderNeck(false);
+    renderLegend();
+    markTiles();
+  }
+  // Switching between the upright neck and the neck lying down (phones)
+  // changes its height: the control the player touched stays where it was,
+  // and clear of the neck.
+  function keepPlace(el, fn) {
+    const before = el && el.isConnected ? el.getBoundingClientRect().top : null;
+    const tall = upright;
+    fn();
+    if (before == null || tall === upright || !el.isConnected) return;
+    const after = el.getBoundingClientRect().top;
+    const want = Math.max(before, 52 + stickHeight() + 8);
+    if (Math.abs(after - want) > 1) window.scrollBy(0, after - want);
+  }
+  function stickHeight() {
+    const box = $("exploreStick");
+    return box && box.classList.contains("pg-sticky") ? box.getBoundingClientRect().height : 0;
+  }
+  // Opening a row: it comes into view under the neck when it is not.
+  function keepInView(el) {
+    const r = el.getBoundingClientRect();
+    const top = 52 + stickHeight() + 8;
+    const bottom = window.innerHeight - bottomBar() - 8;
+    if (r.top < top) window.scrollBy(0, r.top - top);
+    else if (r.bottom > bottom) window.scrollBy(0, Math.min(r.bottom - bottom, r.top - top));
+  }
+  // The phone and iPad tab bar at the foot of the screen, if any.
+  function bottomBar() {
+    const nav = document.querySelector(".app-nav");
+    if (!nav) return 0;
+    const r = nav.getBoundingClientRect();
+    return r.top > window.innerHeight / 2 ? Math.max(0, window.innerHeight - r.top) : 0;
+  }
 
+  // ---- the legend and the line under the neck ---------------------------------------
   function renderLegend() {
-    const chord = selectedChord();
-    const items = legend(st, chord);
-    const keys = items.map((item) => `<span class="nx-key-item" data-role="${item.role}"><i aria-hidden="true"></i>${ROLE_TEXT[item.role]} ${esc(item.name)}</span>`).join("");
-    const lead = chord ? `<b>${esc(chord.standard ? chord.name : chord.notes.join(" "))}</b>` : "";
-    const tail = chord ? '<span class="nx-key-item" data-role="dim"><i aria-hidden="true"></i>Other scale notes</span>'
-      : (st.offsets.length > items.length ? '<span class="nx-key-item" data-role="other"><i aria-hidden="true"></i>Other scale notes</span>' : "");
-    $("exploreLegend").innerHTML = st.offsets.length ? lead + keys + tail : "";
+    const on = target();
+    const sc = on ? targetScale() : null;
+    const targets = on && sc ? Array.from(window.ScaleProgressions.targets(sc, on.chord)) : null;
+    const key = (item) => `<span class="nx-key-item" data-role="${item.role}"><i aria-hidden="true"></i>${ROLE_TEXT[item.role]} ${esc(item.name)}</span>`;
+    let html = "";
+    if (targets && targets.length) {
+      // How the marks read: the ring, a hollow note (only when the chord has
+      // one), the quiet rest of the scale (not on a phone, for room).
+      html = `<b>${esc(on.chord.symbol)}</b>` + window.ProgressionsView.targetLegend(targets).map(key).join("") +
+        '<span class="nx-key-item" data-role="lead"><i aria-hidden="true"></i>Ringed: aim here first</span>' +
+        (targets.some((t) => t.inScale === false) ? '<span class="nx-key-item" data-role="hollow"><i aria-hidden="true"></i>Hollow: not in the scale</span>' : "") +
+        '<span class="nx-key-item pg-key-quiet" data-role="dim"><i aria-hidden="true"></i>Other scale notes</span>';
+    } else if (st.offsets.length) {
+      const items = legend(st, null);
+      html = items.map(key).join("") + (st.offsets.length > items.length ? '<span class="nx-key-item" data-role="other"><i aria-hidden="true"></i>Other scale notes</span>' : "");
+    }
+    $("exploreLegend").innerHTML = html;
+    // The line of notes to aim for: a polite live region, said on every change.
+    const line = targets && targets.length ? window.ProgressionsView.targetLine(sc, on.chord, on.prev) : null;
+    const lineHtml = line ? esc(line.aim + (line.outside ? " " + line.outside : "")) + (line.from ? ` <span class="pg-from">${esc(line.from)}</span>` : "") : "";
+    const node = $("exploreTargetLine");
+    if (node.innerHTML !== lineHtml) node.innerHTML = lineHtml;
+    $("exploreScaleOnly").hidden = !on;
+    stick(!upright);
     const t = tuning();
     const pairs = $("explorePairs");
     if (pairsKey === t.id) return;
@@ -1018,6 +1228,16 @@
     if (!panel || mounted) return;
     build();
     wire();
+    if (window.ProgressionsView) {
+      prog = window.ProgressionsView.create({
+        root: $("exploreProg"), id: "explorePg",
+        onChange: () => {
+          const el = document.activeElement && panel.contains(document.activeElement) ? document.activeElement : null;
+          keepPlace(el, () => { ui.tile = null; targetChanged(); });
+        },
+        keepInView: (el) => keepInView(el)
+      });
+    }
     mounted = true;
   }
 
@@ -1030,13 +1250,15 @@
     if (!mounted) return;
     visible = true;
     owner = host.profileId ? host.profileId() : null;
+    // The open progression belongs to the player: another profile starts closed.
+    if (window.ProgressionsView) window.ProgressionsView.setProfile(owner);
     st = cleanPrefs(host.load());
     if (host.lefty) st.lefty = !!host.lefty();
     keysKey = ""; pairsKey = "";
     const tonic = host.tonicPc();
     if (Number.isInteger(tonic) && st.offsets.length) st.root = mod12(tonic);
-    ui.chord = null; ui.arm = false; ui.about = false;
-    cachedChords = null;
+    ui.tile = null; ui.arm = false; ui.about = false;
+    chartsKey = "";
     closeForm();
     const decoded = typeof location !== "undefined" ? decodeHash(location.hash, host.tunings().map((t) => t.id)) : null;
     if (decoded) {
@@ -1067,8 +1289,7 @@
     if (applying) return;
     if (host.lefty) st.lefty = !!host.lefty();
     const tonic = host.tonicPc();
-    if (Number.isInteger(tonic) && st.offsets.length && mod12(tonic) !== st.root) { st = setKey(st, tonic); ui.chord = null; }
-    cachedChords = null;
+    if (Number.isInteger(tonic) && st.offsets.length && mod12(tonic) !== st.root) st = setKey(st, tonic);
     syncRange();
     persist();
     render(true);

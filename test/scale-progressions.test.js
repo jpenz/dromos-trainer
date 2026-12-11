@@ -99,6 +99,7 @@ test("tune phrases: in the key of the score they read as the score prints them",
     assert.equal(p.src, "sarakatsianos2011");
     assert.match(p.page, /^\d+(-\d+)?(, \d+(-\d+)?)*$/);
     assert.match(p.says, /as the thesis writes them down from his playing/);
+    assert.match(p.says, /on the laouto/);
     assert.ok(p.metre.length > 0);
   }
   // A phrase that is the same chords as the cadence is listed once.
@@ -191,4 +192,64 @@ test("between two chords: what stays, what moves a step", () => {
       }
     }
   }
+});
+
+test("target notes take the scale's own note names; a leap is a full sentence", () => {
+  const hijaz = scaleOf("hijaz", 2);
+  const L = win.ScaleChords.ladder(hijaz);
+  const dim = L.chordAt(1, "dim");
+  assert.deepEqual(Array.from(SP.targets(hijaz, dim), (n) => n.name), ["E♭", "F♯", "A"]);
+  assert.equal(SP.movesText(hijaz, L.chordAt(10, "min"), dim), "Hold E♭. G down to F♯. G up to A.");
+  // Outside the scale the chord's own spelling stands.
+  const penta = scaleOf("epirus_penta_minor", 0);
+  const P = win.ScaleChords.ladder(penta);
+  assert.deepEqual(Array.from(SP.targets(penta, P.chordAt(7, "maj")), (n) => n.name), ["G", "B", "D"]);
+  for (const id of ["hijaz", "rast", "ionian", "nikriz", "epirus_penta_minor", "miroloi"]) {
+    const s = scaleOf(id, 0);
+    for (const p of SP.forScale(s)) {
+      for (let i = 1; i < p.steps.length; i++) {
+        const text = SP.movesText(s, p.steps[i - 1], p.steps[i]);
+        if (text) assert.match(text, /^[A-Z]/, id + " " + p.id);
+        assert.doesNotMatch(text, /\. [a-z]/, id + " " + p.id + ": " + text);
+      }
+    }
+  }
+});
+
+test("a Harmony matrix row that reports a teacher's chord carries his name", () => {
+  const bank = list("hijaz", 2).filter((p) => p.kind === "bank");
+  const who = (roman) => bank.find((p) => Array.from(p.romans).join(" ") === roman).who;
+  assert.equal(who("I ♭II I"), CP.TEACHERS.mystakidis);
+  assert.equal(who("I iv I"), "Harmony matrix");
+});
+
+test("a chord's notes agree with its name in every key, and ids name the row inside its scale", () => {
+  let checked = 0;
+  for (const s of SL.SCALES) {
+    for (let pc = 0; pc < 12; pc++) {
+      for (const acc of ["sharp", "flat"]) {
+        const scale = scaleOf(s.id, pc, acc);
+        for (const p of SP.forScale(scale)) {
+          assert.ok(p.id.startsWith(s.id + "/"), p.id);
+          for (const c of p.steps) {
+            const notes = SP.targets(scale, c);
+            const where = s.id + " " + pc + " " + acc + " " + c.symbol;
+            assert.ok(c.symbol.startsWith(notes[0].name), where + ": " + notes.map((n) => n.name).join(" "));
+            assert.equal(new Set(notes.map((n) => n.name)).size, notes.length, where);
+            checked++;
+          }
+        }
+      }
+    }
+  }
+  assert.ok(checked > 5000);
+  // The same row in another key keeps its id; another scale's row never has it.
+  const ids = (id, pc) => list(id, pc).map((p) => p.id);
+  assert.deepEqual(ids("hijaz", 2), ids("hijaz", 7));
+  assert.equal(ids("hijaz", 2).filter((x) => ids("ousak_zotos", 2).includes(x)).length, 0);
+  // E flat Hijaz: the chord on the flat 2nd is named E, and so are its notes.
+  const eb = scaleOf("hijaz", 3);
+  const flat2 = win.ScaleChords.ladder(eb).chordAt(1, "maj");
+  assert.equal(flat2.symbol, "E");
+  assert.deepEqual(Array.from(SP.targets(eb, flat2), (n) => n.name), ["E", "G♯", "B"]);
 });

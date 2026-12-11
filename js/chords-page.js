@@ -362,6 +362,25 @@
     }
     return null;
   }
+  // The grip a chord opens on, the one rule for this page and for the small
+  // chord charts under the Fretboard page's neck: the root alone on its
+  // lowest sounding place; on four courses or fewer the lowest good grip,
+  // any bass; else root in the bass in the lowest part of the neck.
+  // rows: the chord's matrix when the caller already has it.
+  function openingGrip(tuning, list, typeId, isPrinted, rows) {
+    if (!Array.isArray(list) || !list.length) return null;
+    if (typeId === "root") return lowestGrip(list);
+    return (tuning.open.length <= 4 ? bestGrip(list, isPrinted) : null) ||
+      defaultGrip(rows || matrix(list, typeId, isPrinted, ""), isPrinted);
+  }
+  // The first grip of one chord: prefs = { barre, reach } (this page's options).
+  function firstGrip(tuning, rootPc, typeId, prefs) {
+    if (!tuning || !isType(typeId)) return null;
+    const p = prefs || {};
+    const root = mod12(rootPc);
+    const list = gripsFor(tuning, { root, type: typeId, barre: !!p.barre, reach: p.reach === "easy" ? "easy" : "all" });
+    return openingGrip(tuning, list, typeId, (g) => !!printedSource(tuning.id, root, typeId, g.id));
+  }
   // Left and right walk the grips in neck order.
   function stepGrip(list, gripId, dir) {
     if (!list.length) return null;
@@ -850,7 +869,7 @@
     stepGrip, stepRow, unit, courseName, sentence, spelled, pattern, fretWindow, neckMarks, degreeName,
     boxGeometry, boxSvg, scaleChips, teacherLines, strumNotes, arpNotes, play,
     teacherShort, shortCite, ladderFor, tileLine, tiles, leadLine, taughtLine, tileFor, cadenceLine, depthLine, depthOffer, scaleLabel,
-    scaleGroups, relatedScales, bestGrip, clearGripCache, gripCacheSize: () => gripCache.size, GRIP_CACHE_MAX, numeralWords, tileSpoken, applyLinkScale, linkScale,
+    scaleGroups, relatedScales, bestGrip, openingGrip, firstGrip, clearGripCache, gripCacheSize: () => gripCache.size, GRIP_CACHE_MAX, numeralWords, tileSpoken, applyLinkScale, linkScale,
     familyOrder, bassFits, familyGrid, stepFamily
   };
 
@@ -867,10 +886,13 @@
   let frame = 0;
   let geom = null;
   let geomKey = "";
-  const ui = { sevenths: false, octaveSaid: false, octaveGrip: "", octaveTuning: "", shown: {}, status: "", query: "", zone: "", usageOpen: false };
+  // ui.stepChord: a progression's chord that the number row does not show at
+  // this depth (E♭° where the row has E♭°7); it is the chord on the page while set.
+  const ui = { sevenths: false, octaveSaid: false, octaveGrip: "", octaveTuning: "", shown: {}, status: "", query: "", zone: "", usageOpen: false, stepChord: null };
   let cache = null;   // { key, list, rows, grip, info }
   let sc = null;      // { key, scale, ladder, tiles }
   let fam = null;     // { key, rows }
+  let prog = null;    // the Progressions block under the number row (js/progressions-view.js)
 
   const $ = (id) => document.getElementById(id);
   const tuning = () => host.tuning();
@@ -920,16 +942,79 @@
     const tile = currentTile();
     if (!tile) return;
     if (st.degree !== tile.key) st.degree = tile.key;
-    if (st.root !== tile.rootPc || st.type !== tile.type || st.acc !== tile.acc) {
-      const same = st.root === tile.rootPc && st.type === tile.type;
-      st.root = tile.rootPc; st.type = tile.type; st.acc = tile.acc;
+    const src = ui.stepChord && isType(ui.stepChord.type) ? ui.stepChord : tile;
+    if (st.root !== src.rootPc || st.type !== src.type || st.acc !== src.acc) {
+      const same = st.root === src.rootPc && st.type === src.type;
+      st.root = src.rootPc; st.type = src.type; st.acc = src.acc;
       if (!same) { st.grip = ""; ui.shown = {}; }
       cache = null;
     }
   }
   function chordName() {
+    const ext = inScale() ? ui.stepChord : null;
+    if (ext && ext.rootPc === st.root && ext.type === st.type) return (/^[A-G][♯♭]*/.exec(ext.symbol || "") || [""])[0];
     const tile = currentTile();
     return tile && tile.rootPc === st.root && tile.type === st.type ? tile.rootName : "";
+  }
+  // The progression's chord on the page: its tile when the number row has
+  // it at this depth, else the chord itself. No sound: stepping is silent.
+  function fromProg(cur) {
+    const d = scaleData();
+    const chord = cur ? cur.chord : null;
+    const tile = chord ? d.tiles.find((x) => x.rootPc === chord.rootPc && x.type === chord.type) : null;
+    if (tile) { ui.stepChord = null; st.degree = tile.key; }
+    else ui.stepChord = chord ? { rootPc: chord.rootPc, type: chord.type, acc: chord.acc === "flat" ? "flat" : "sharp", symbol: chord.symbol, roman: chord.roman } : null;
+    syncScaleChord();
+  }
+  // While a progression is open, the sentence and the grips above it keep
+  // the height of the tallest chord in the row, so stepping never moves the
+  // page or Previous and Next under the finger. Measured once per row (and
+  // per grip options): each chord of the row is laid out in turn, then the
+  // current one is put back.
+  let reserveKey = "";
+  function reserveFor(cur) {
+    const sentence = $("chordsSentence");
+    const work = panel.querySelector(".cx-work");
+    if (!sentence || !work) return;
+    const key = cur && cur.row ? [cur.row.id, tuning().id, st.barre, st.reach, st.depth, st.labels, lefty(), panel.clientWidth].join("|") : "";
+    if (key === reserveKey) return;
+    reserveKey = key;
+    sentence.style.minHeight = ""; work.style.minHeight = "";
+    if (!key) return;
+    const saved = Object.assign({}, st);
+    const savedStep = ui.stepChord;
+    let hs = 0, hw = 0;
+    const seen = new Set();
+    for (const chord of cur.row.steps) {
+      const k = chord.rootPc + ":" + chord.type;
+      if (seen.has(k) || !isType(chord.type)) continue;
+      seen.add(k);
+      st.root = mod12(chord.rootPc); st.type = chord.type; st.acc = chord.acc === "sharp" ? "sharp" : "flat"; st.grip = "";
+      const d = data();
+      renderSentence(d);
+      if (!(familyOn() && markFamily())) renderMatrix(d);
+      renderSpelled(d);
+      hs = Math.max(hs, sentence.offsetHeight);
+      hw = Math.max(hw, work.offsetHeight);
+    }
+    Object.assign(st, saved);
+    ui.stepChord = savedStep;
+    sentence.style.minHeight = hs + "px";
+    work.style.minHeight = hw + "px";
+  }
+  function progScale() {
+    const scale = scaleNow();
+    if (!scale || !Array.isArray(scale.offsets) || scale.offsets.length < 3) return null;
+    // The library id on every instrument: the progressions and their targets
+    // are the teachers' on any neck; only the number row keeps the laouto's chords.
+    return { id: scale.base || "", base: scale.base || "", rootPc: scale.rootPc, acc: scale.acc, offsets: scale.offsets.slice() };
+  }
+  // The small chart beside Previous and Next: the grip this page opens on.
+  function progChart(chord) {
+    const t = tuning();
+    if (!chord || !t || !isType(chord.type)) return "";
+    const grip = firstGrip(t, chord.rootPc, chord.type, { barre: st.barre, reach: st.reach });
+    return grip ? boxSvg(t, grip, { lefty: lefty() }) : "";
   }
 
   // The grips, the matrix and the selected grip for the current state.
@@ -955,7 +1040,7 @@
       // The root alone opens on its lowest sounding place: the bass.
       // Laouto and bouzouki: the lowest good grip, any bass. Guitar keeps the
       // root-in-the-bass default (x32010 for C), which is already low.
-      grip = cache.lowest || (t.open.length <= 4 ? bestGrip(cache.list, cache.isPrinted) : null) || defaultGrip(cache.rows, cache.isPrinted);
+      grip = openingGrip(t, cache.list, st.type, cache.isPrinted, cache.rows);
       st.grip = grip ? grip.id : "";
       if (grip && !findCell(cache.rows, grip.id)) {
         cache.rows = matrix(cache.list, st.type, cache.isPrinted, grip.id);
@@ -1356,6 +1441,8 @@
   function selectTile(key, opts) {
     const o = opts || {};
     st.degree = TILE_RE.test(key) ? key : "s0";
+    ui.stepChord = null;
+    if (prog && !o.fromProg) { const tile = currentTile(); if (tile) prog.follow(tile); }
     syncScaleChord();
     persist();
     if (!markTiles()) render(false);
@@ -1552,11 +1639,12 @@
     const buttons = row ? row.querySelectorAll("[data-cx-tile]") : [];
     let found = false;
     buttons.forEach((b) => {
-      const on = b.getAttribute("data-cx-tile") === st.degree;
+      const on = !ui.stepChord && b.getAttribute("data-cx-tile") === st.degree;
       b.setAttribute("aria-pressed", String(on));
       b.tabIndex = on ? 0 : -1;
       if (on) found = true;
     });
+    if (ui.stepChord && buttons.length) { buttons[0].tabIndex = 0; return true; }
     return found;
   }
   // The selected cell in place, in either table; false when the table must be redrawn.
@@ -1622,7 +1710,8 @@
 
   function renderHead(d) {
     const tile = currentTile();
-    const num = tile && tile.rootPc === st.root && tile.type === st.type ? tile.roman : "";
+    const ext = inScale() ? ui.stepChord : null;
+    const num = ext ? ext.roman || "" : tile && tile.rootPc === st.root && tile.type === st.type ? tile.roman : "";
     $("chordsTitle").innerHTML = (num ? `<span class="cx-head-num">${esc(num)}</span><span class="cx-head-sep" aria-hidden="true"> · </span>` : "") + esc(d.info.title);
     $("chordsNotes").textContent = d.info.notes.join(" ");
     $("chordsFormula").textContent = d.info.formula;
@@ -1678,11 +1767,14 @@
   function renderScaleWork() {
     const box = $("chordsScaleWork");
     box.hidden = !inScale();
-    if (!inScale()) return;
+    const progBox = $("chordsProg");
+    if (!inScale()) { if (progBox) progBox.hidden = true; return; }
     const d = scaleData();
     const scale = d.scale;
     const lao = laouto();
     const scaleId = scale ? scale.base : "";
+    // The progressions first: an open row decides the chord on the page.
+    if (prog) { prog.update(progScale()); prog.redrawChart(); fromProg(prog.current()); reserveFor(prog.current()); if (progBox) progBox.hidden = !prog.rows().length; }
     panel.querySelectorAll(".cx-depth [data-cx-depth]").forEach((button) =>
       button.setAttribute("aria-pressed", String(button.getAttribute("data-cx-depth") === st.depth)));
     panel.querySelectorAll("[data-cx-big]").forEach((button) =>
@@ -1700,7 +1792,7 @@
       const names = st.big === "names";
       const sel = tileFor(d.tiles, st.degree);
       row.innerHTML = d.tiles.map((tile) => {
-        const on = tile === sel;
+        const on = tile === sel && !ui.stepChord;
         return `<button type="button" class="cx-tile${tile.extra ? " cx-tile-extra" : ""}${tile.fellBack ? " cx-tile-fell" : ""}" data-cx-tile="${tile.key}" aria-pressed="${on}" tabindex="${on ? 0 : -1}" aria-label="${esc(tileSpoken(tile))}">` +
           `<span class="cx-tile-top"><span class="cx-tile-big">${esc(names ? tile.symbol : tile.roman)}</span>${tile.main ? '<span class="cx-main">Main</span>' : ""}</span>` +
           `<span class="cx-tile-sub">${esc(names ? tile.roman : tile.symbol)}</span>` +
@@ -2056,6 +2148,19 @@
     if (!panel || mounted) return;
     build();
     wire();
+    if (window.ProgressionsView) {
+      prog = window.ProgressionsView.create({
+        root: $("chordsProg"), id: "chordsPg", inlineLine: true, chart: progChart,
+        onChange: (cur) => {
+          fromProg(cur);
+          reserveFor(cur);
+          persist();
+          markTiles();
+          updateChord();
+          tilesIntoView();
+        }
+      });
+    }
     mounted = true;
   }
 
@@ -2063,8 +2168,10 @@
     if (!mounted) return;
     visible = true;
     owner = host.profileId ? host.profileId() : null;
+    // The open progression belongs to the player: another profile starts closed.
+    if (window.ProgressionsView) window.ProgressionsView.setProfile(owner);
     st = cleanPrefs(host.load());
-    cache = null; sc = null; fam = null; geomKey = ""; ui.shown = {}; ui.octaveSaid = false; ui.octaveGrip = ""; ui.zone = "";
+    cache = null; sc = null; fam = null; geomKey = ""; ui.shown = {}; ui.octaveSaid = false; ui.octaveGrip = ""; ui.zone = ""; ui.stepChord = null;
     $("chordsOptions").hidden = true;
     $("chordsOptionsBtn").setAttribute("aria-expanded", "false");
     closePicker(false);
@@ -2091,12 +2198,17 @@
     const s = spec || {};
     const base = cleanPrefs(host ? host.load() : null);
     const patch = { grip: "", mode: "chord" };
+    // In a scale: the Fretboard page's scale and key, on one degree.
+    if (s.mode === "scale") {
+      patch.mode = "scale";
+      if (typeof s.degree === "string" && TILE_RE.test(s.degree)) patch.degree = s.degree;
+    }
     if (Number.isInteger(s.rootPc)) patch.root = mod12(s.rootPc);
     if (s.acc === "sharp" || s.acc === "flat") patch.acc = s.acc;
     if (isType(s.type)) patch.type = s.type;
     const next = cleanPrefs(Object.assign(base, patch));
     if (host) host.save(next);
-    if (visible) { st = next; cache = null; ui.shown = {}; render(false); }
+    if (visible) { st = next; cache = null; sc = null; ui.shown = {}; ui.stepChord = null; render(false); }
     return next;
   }
 

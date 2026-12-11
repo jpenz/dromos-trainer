@@ -99,7 +99,11 @@
     const out = [];
     const teacherName = (id) => (has(CP.TEACHERS, id) ? CP.TEACHERS[id] : "");
     const chords = (list) => (list || []).map((c) => L.chordAt(c.semis, c.type)).filter(Boolean);
+    // An id names the row inside this scale: the same row in another key keeps
+    // its id, and a row of another scale never has it.
+    const scaleKey = (typeof scale.id === "string" && scale.id) || (scale.offsets || []).map(mod12).join(".");
     const add = (p) => {
+      p.id = scaleKey + "/" + p.id;
       if (!p.unit) p.unit = "bars";
       if (p.steps.some((s) => !s)) return;   // a phrase is shown whole or not at all
       p.steps = p.steps.filter(Boolean);
@@ -160,7 +164,7 @@
         add({
           id: "phrase-" + name + "-" + n, kind: "phrase", label: ph.tune + ", " + ph.where, who: teacherName("zotos"), src: SRC, page: ph.page, ours: false,
           unit: ph.unit, metre: ph.metre,
-          says: "As Zotos accompanies " + ph.tune + ", " + ph.where + " (" + ph.metre + "). The chords are as the thesis writes them down from his playing.",
+          says: "As Zotos accompanies " + ph.tune + " on the laouto, " + ph.where + " (" + ph.metre + "). The chords are as the thesis writes them down from his playing.",
           steps: ph.steps.map((s) => step(L.chordAt(s[0], s[1]), s[2]))
         });
       });
@@ -177,7 +181,8 @@
           const list = Array.from(p.chords, (c) => (has(BANK_TYPE, c[1]) ? L.chordAt(c[0], BANK_TYPE[c[1]]) : null));
           if (list.some((c) => !c)) return;
           add({
-            id: "bank-" + modeId + "-" + p.id, kind: "bank", label: p.group || "Progression", who: "Harmony matrix",
+            // A bank row that reports a teacher's chord carries his name.
+            id: "bank-" + modeId + "-" + p.id, kind: "bank", label: p.group || "Progression", who: teacherName(p.teacher) || "Harmony matrix",
             src: p.source || "", page: "", ours: false, tier: p.tier || "",
             says: p.why || "",
             steps: list.map((c, i) => step(c, i === list.length - 1 ? 2 : 1))
@@ -223,12 +228,24 @@
     const set = (scale.offsets || []).map(mod12);
     const rootName = String(chord.symbol || "").slice(0, String(chord.symbol || "").length - t.symbol.length) || L.noteName(chord.rootPc);
     const spelled = CS.spell(rootName, chord.type);
+    // A note of the scale keeps the name the scale gives it, so the line under
+    // the neck and the neck agree (F♯ in D Hijaz, also inside E♭°).
+    // Not where the chord had to be renamed to a plain root (E for F♭ in
+    // E♭ Hijaz): there the chord keeps its own spelling, so its notes agree
+    // with its name. Nor for a name with two accidentals.
+    const inKey = {};
+    const plain = (name) => /^[A-G][♯♭]?$/.test(name) && !/^(C♭|F♭|E♯|B♯)$/.test(name);
+    const rootSemis = mod12(chord.rootPc - mod12(Number(scale.rootPc) || 0));
+    const rootStep = L.steps.find((s) => s.semis === rootSemis);
+    if (!rootStep || rootStep.noteName === spelled[0]) {
+      L.steps.forEach((s) => { if (plain(s.noteName)) inKey[s.semis] = s.noteName; });
+    }
     const list = t.iv.map((iv, k) => {
       const pc = mod12(chord.rootPc + iv);
       const semis = mod12(pc - mod12(Number(scale.rootPc) || 0));
       const role = CS.ROLE[t.roles[k]];
       return {
-        pc, name: spelled[k] || L.noteName(pc), role: role.label, long: role.long, group: role.group,
+        pc, name: inKey[semis] || spelled[k] || L.noteName(pc), role: role.label, long: role.long, group: role.group,
         inScale: set.indexOf(semis) >= 0, degree: L.degreeOf(semis), lead: false
       };
     });
@@ -265,7 +282,7 @@
     const parts = [];
     if (m.held.length) parts.push("Hold " + m.held.join(" and "));
     m.steps.forEach((s) => parts.push(s.from + (s.by > 0 ? " up to " : " down to ") + s.to));
-    if (m.leaps.length) parts.push("new: " + m.leaps.join(", "));
+    if (m.leaps.length) parts.push((m.leaps.length > 1 ? "New notes: " : "New note: ") + m.leaps.join(" and "));
     return parts.join(". ") + (parts.length ? "." : "");
   }
 
