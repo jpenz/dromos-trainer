@@ -34,6 +34,11 @@
       type: "academic thesis",
       url: "https://pergamos.lib.uoa.gr/uoa/dl/frontend/file/lib/default/data/2921734/theFile"
     }),
+    ordoulidis2012: Object.freeze({
+      cite: "N. Ordoulidis, PhD thesis on the recorded songs of Vasilis Tsitsanis, University of Leeds, 2012",
+      type: "academic thesis",
+      url: "https://etheses.whiterose.ac.uk/id/eprint/3230/1/Ordoulidis_Final.Thesis.pdf"
+    }),
     kithara2003: Object.freeze({
       cite: "Kithara.gr wiki, Laouto chords (Συγχορδίες του λαούτου), 2003, read from the Internet Archive",
       type: "hobbyist chord chart",
@@ -56,7 +61,16 @@
     parakalamos: "Parakalamos players today"
   });
 
-  const c = (semis, type, alt) => Object.freeze(alt ? { semis, type, alt } : { semis, type });
+  // c(semis, type, alt, as): a chord on a degree. `alt` is a second kind of
+  // chord the teacher allows there. `as` is the root the teacher writes the
+  // chord from when it is not the degree itself (a diminished 7th has four
+  // possible names; Zotos writes Moustaar's as the tonic's).
+  const c = (semis, type, alt, as) => {
+    const o = { semis, type };
+    if (alt) o.alt = alt;
+    if (typeof as === "number") o.as = as;
+    return Object.freeze(o);
+  };
   const set = (teacher, source, chords, cadence, note) => Object.freeze({
     teacher, source, chords: Object.freeze(chords), cadence: cadence ? Object.freeze(cadence) : null, note: note || ""
   });
@@ -193,7 +207,7 @@
       set("ison", "papageorgiou2020", [c(0, "root")], null,
         "The laouto holds the tonic and nothing else while the klarino leans on the 2nd."),
       set("parakalamos", "papageorgiou2020", [c(0, "root"), c(10, "maj")], null,
-        "Today the melody's turn from the flat 7th to the 2nd is harmonised with a major chord a tone below the tonic.")
+        "Today the melody's turn from the flat 7th to the 2nd is harmonised with a major chord a tone below the tonic. The flat 7th is not in 1 2 4 5 6: players mix in notes of the minor type.")
     ],
     // Pogonisio major, C D F G A. Sar. 69-70 (C, F, G; G to C).
     epirus_penta_major: [
@@ -207,7 +221,7 @@
       set("zotos", "sarakatsianos2011", [c(0, "min7"), c(10, "maj")], [c(7, "maj"), c(0, "min")],
         "Zotos calls the tonic with an added 7th the sound of Pogoni songs. His cadence line gives a major chord on the 5th; his chart prints it minor."),
       set("grigoriadis", "sarakatsianos2011", [c(0, "five", "min7")], null,
-        "Grigoriadis plays the tonic without a 3rd, or as a minor or minor 7th chord, with chords on the 3rd and the 7th as the other main chords. The source does not say what kind those are.")
+        "Grigoriadis plays the tonic without a 3rd, or as a minor or minor 7th chord, with chords on the 3rd and the 7th as the other main chords. A second thesis reports the 3rd and the 5th. Neither says what kind those are.")
     ]
   };
   Object.keys(SETS).forEach((k) => Object.freeze(SETS[k]));
@@ -223,6 +237,9 @@
     neveser: "niavent_neveser",                                        // 0 2 3 6 7 8 11
     minor_pentatonic: "epirus_penta_minor"                             // 0 3 5 7 10
   });
+  // A Western name whose notes a teacher teaches under a Greek name: the page
+  // says so, so that his chords are not read as chords for the Western scale.
+  const TAUGHT_AS = Object.freeze({ minor_pentatonic: "epirus_penta_minor", harmonic_minor: "niavent_minor" });
   // The notes each set was printed for, as semitones above the tonic. A test
   // holds every scale id that points at a set to exactly these notes.
   const SET_NOTES = Object.freeze({
@@ -250,7 +267,7 @@
     rast: r([c(0, "maj"), c(2, "min"), c(4, "min"), c(5, "maj"), c(7, "maj"), c(9, "min"), c(11, "dim")]),            // Sar. 24
     segiah_natural6: r([c(0, "maj"), c(4, "min"), c(5, "maj"), c(7, "maj"), c(9, "min")]),                            // Sar. 27
     segiah_flat6: r([c(0, "maj"), c(4, "min"), c(5, "min"), c(7, "aug"), c(8, "aug")]),                               // Sar. 30
-    moustaar: r([c(0, "maj"), c(3, "dim7"), c(4, "min"), c(6, "dim7"), c(7, "maj"), c(9, "min")]),                    // Sar. 34
+    moustaar: r([c(0, "maj"), c(3, "dim7", null, 0), c(4, "min"), c(6, "dim7", null, 0), c(7, "maj"), c(9, "min")]),                    // Sar. 34
     hijaz: r([c(0, "maj"), c(1, "dim7"), c(4, "dim"), c(5, "min"), c(7, "dim"), c(8, "aug"), c(10, "min")]),          // Sar. 37
     hijazkar: r([c(0, "maj"), c(1, "maj"), c(4, "min"), c(5, "min"), c(8, "aug"), c(11, "dim7")]),                    // Sar. 39
     evic: r([c(0, "maj"), c(1, "maj"), c(4, "min"), c(8, "aug"), c(11, "dim7")]),                                     // Sar. 42
@@ -298,7 +315,7 @@
       u("Dimitris Grigoriadis", "A drone, or a root-and-5th chord where the intervals are soft. A major or minor chord only when the tune needs it.", "machairiotis2015")
     ]),
     chord: Object.freeze([
-      u("Christos Zotos", "Always the whole chord with its 3rd. Every tune is major or minor, so the chord says which.", "sarakatsianos2011"),
+      u("Christos Zotos", "Never a chord without its 3rd. Every tune is major or minor, so the chord says which.", "sarakatsianos2011"),
       u("Christos Zotos", "Few chords: the main chords of the dromos. The others bend the style.", "sarakatsianos2011")
     ]),
     seventh: Object.freeze([
@@ -394,8 +411,11 @@
   // A depth worth offering for this scale, with its source, or null.
   function hint(id) { return own(HINTS, id) ? HINTS[id] : null; }
 
+  function taughtAs(id) {
+    return typeof id === "string" && Object.prototype.hasOwnProperty.call(TAUGHT_AS, id) ? TAUGHT_AS[id] : null;
+  }
   window.ChordPractice = {
     SOURCES, TEACHERS, SETS, ROWS, TUNES, USAGE, HINTS, ALIAS, SET_NOTES, PRINTED, VIEWS,
-    forScale, row, tunes, usage, hint, printed
+    forScale, row, tunes, usage, hint, taughtAs, TAUGHT_AS, printed
   };
 })();

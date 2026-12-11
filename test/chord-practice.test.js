@@ -263,3 +263,22 @@ test("what sources say about each depth, and the tunes, are cited and short", ()
   }
   assert.equal(CP.tunes("ionian").length, 0);
 });
+
+test("a Western name that carries a teacher's chords says which Greek scale they were taught for", () => {
+  for (const id of Object.keys(CP.TAUGHT_AS)) {
+    const greek = CP.taughtAs(id);
+    assert.equal(SL.get(id).family, "western", id);
+    assert.notEqual(SL.get(greek).family, "western", greek);
+    assert.deepEqual([...SL.get(id).offsets], [...SL.get(greek).offsets], "the same notes");
+    assert.equal(CP.forScale(id), CP.forScale(greek), "the same sets");
+  }
+  assert.equal(CP.taughtAs("minor_pentatonic"), "epirus_penta_minor");
+  assert.equal(CP.taughtAs("rast"), null);
+  assert.equal(CP.taughtAs("toString"), null);
+  // Every Western scale that reaches a teacher's set by its notes is covered.
+  for (const s of SL.SCALES) {
+    if (s.family !== "western" || CP.forScale(s.id).length === 0) continue;
+    if (s.id === "natural_minor") continue;   // Skotis prints these chords for "the minor" itself
+    assert.ok(CP.taughtAs(s.id), s.id);
+  }
+});

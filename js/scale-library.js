@@ -231,6 +231,87 @@
 
   function families() { return FAMILIES.map((f) => ({ id: f.id, label: f.label })); }
   function byFamily(id) { return SCALES.filter((s) => s.family === id); }
+
+  // Extra notes: notes a scale uses that are not in its rising form. Roles:
+  //   down     comes in on the way down
+  //   up       comes in on the way up
+  //   pull     a note drawn toward its neighbour
+  //   passing  touched in passing, or the note that turns the scale into another
+  //   chord    a note the teacher's chords add to the scale
+  // Every entry names where it was read (a key of SRC and the PDF page).
+  // Notes that only differ on the way down are read from `descending` and
+  // need no entry here unless a source says more about them.
+  const X = (semis, role, says, src, page) => ({ semis, role, says, src, page: page || "" });
+  const SAR = "sarakatsianos", PAP = "papageorgiou";
+  const NIKRIZ_STEP = "In his taximi a chromatic step from the tonic to the 2nd leads to the chord on the 5th.";
+  const NEVESER_X = [
+    X(5, "passing", "Lower the 4th, with a stop on the 3rd, and it is Niavent.", SAR, "111"),
+    X(9, "passing", "A raised 6th and a lowered 7th in passing turn it toward Nikriz.", SAR, "111"),
+    X(10, "passing", "A raised 6th and a lowered 7th in passing turn it toward Nikriz.", SAR, "111"),
+    X(1, "passing", NIKRIZ_STEP, SAR, "110")
+  ];
+  const NIAVENT_X = [X(6, "passing", "Raise the 4th and the scale is Neveser.", SAR, "78")];
+  const EVIC_X = [X(5, "chord", "Zotos's chords keep the natural 4th, as in Hijazkar.", SAR, "43")];
+  const SEGIAH_X = [X(2, "chord", "Over the chord on the 5th the 2nd is natural.", SAR, "27")];
+  const PENTA_MINOR_X = [
+    X(2, "chord", "Grace notes fill out Zotos's chords, so that none lacks its 3rd.", SAR, "71-72"),
+    X(8, "chord", "Grace notes fill out Zotos's chords, so that none lacks its 3rd.", SAR, "71-72")
+  ];
+  const EXTRA = {
+    rast: [X(10, "down", "Mystakidis and Grigoriadis lower the 7th coming down. Zotos keeps it natural on the laouto.", SAR, "23-24")],
+    segiah_forum: SEGIAH_X, houzam_list: SEGIAH_X,
+    hijaz: [X(11, "pull", "The 7th is often raised, which turns Hijaz toward Hijazkar.", SAR, "41")],
+    hijazkar: [X(6, "pull", "At the opening of his taximi the 4th is raised, pulled toward the 5th.", SAR, "93-94")],
+    evic: EVIC_X, piraeotikos: EVIC_X,
+    ousak_zotos: [X(6, "passing", "In his taximi the 5th is lowered: Nikriz on the 3rd, Katsigiar on the tonic.", SAR, "99")],
+    karsigar: [X(7, "passing", "The 5th is raised for a turn to Huseini and lowered to come back.", SAR, "103")],
+    nikriz: [
+      X(11, "up", "Zotos raises the 7th on the way up and lets it fall coming down.", SAR, "56"),
+      X(5, "passing", "A short stop on the lowered 4th hints at Niavent.", SAR, "105"),
+      X(1, "passing", NIKRIZ_STEP, SAR, "106")
+    ],
+    niavent_minor: NIAVENT_X, harmonic_minor: NIAVENT_X,
+    neveser: NEVESER_X, niavent_neveser: NEVESER_X,
+    sabah: [
+      X(1, "down", "The 2nd is lowered on the way down, an Ousak ending.", SAR, "65"),
+      X(11, "pull", "The 7th is raised as a pull to the tonic. Zotos also puts the top of Sabah a semitone under the octave.", SAR, "64, 114")
+    ],
+    miroloi: [
+      X(10, "passing", "Players today turn from the flat 7th to the 2nd.", PAP, "38"),
+      X(3, "passing", "Notes of the minor type are mixed into the same phrase.", PAP, "")
+    ],
+    epirus_penta_minor: PENTA_MINOR_X, minor_pentatonic: PENTA_MINOR_X,
+    epirus_penta_major: [
+      X(4, "chord", "Zotos's chords on the 1st and the 5th are major. Grace notes supply the 3rd the scale lacks.", SAR, "70"),
+      X(11, "chord", "Zotos's chords on the 1st and the 5th are major. Grace notes supply the 3rd the scale lacks.", SAR, "70")
+    ]
+  };
+  const EXTRA_ROLES = deepFreeze([
+    { id: "down", label: "Coming down" }, { id: "up", label: "Going up" }, { id: "pull", label: "Pulled" },
+    { id: "passing", label: "In passing" }, { id: "chord", label: "In the chords" }
+  ]);
+
+  // The extra notes of a scale, lowest first: [{ semis, role, says, source: { url, type } | null, page }].
+  function extras(id) {
+    const scale = get(id);
+    if (!scale) return [];
+    const base = scale.offsets.map((s) => ((s % 12) + 12) % 12);
+    const out = [];
+    const seen = {};
+    const table = Object.prototype.hasOwnProperty.call(EXTRA, id) ? EXTRA[id] : [];
+    table.forEach((x) => {
+      if (base.indexOf(x.semis) >= 0 || seen[x.semis]) return;
+      seen[x.semis] = true;
+      out.push({ semis: x.semis, role: x.role, says: x.says, source: { url: SRC[x.src].url, type: SRC[x.src].type }, page: x.page });
+    });
+    (scale.descending || []).forEach((s) => {
+      const semis = ((s % 12) + 12) % 12;
+      if (base.indexOf(semis) >= 0 || seen[semis]) return;
+      seen[semis] = true;
+      out.push({ semis, role: "down", says: "Comes in on the way down.", source: null, page: "" });
+    });
+    return out.sort((a, b) => a.semis - b.semis);
+  }
   function get(id) { return typeof id === "string" && Object.prototype.hasOwnProperty.call(BY_ID, id) ? BY_ID[id] : null; }
 
   // ---- pitch helpers --------------------------------------------------------
@@ -561,7 +642,7 @@
 
   window.ScaleLibrary = {
     SCALES, FAMILIES: deepFreeze(families()),
-    families, byFamily, get, match,
+    families, byFamily, get, match, extras, EXTRA_ROLES,
     spell, degreeLabels, intervalLabels, chords, validate, oneLetter,
     parseRoot, normalize
   };

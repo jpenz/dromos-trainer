@@ -111,15 +111,25 @@
   function accidental(n) { return n > 0 ? "♯".repeat(n) : "♭".repeat(-n); }
   // Note names of a chord, one letter per chord degree: D major is D F♯ A,
   // never D G♭ A. Returns [] for a root it cannot read.
+  const PLAIN_SHARP = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"];
+  const PLAIN_FLAT = ["C", "D♭", "D", "E♭", "E", "F", "G♭", "G", "A♭", "A", "B♭", "B"];
   function spell(rootName, typeId) {
     const root = parseRoot(rootName);
     const t = type(typeId);
     if (!root || !t) return [];
+    // Diminished chords are written with plain notes, as the laouto theses
+    // print them: D flat diminished 7th is D flat, E, G, B flat, not F flat,
+    // A double flat, C double flat.
+    const plain = typeId === "dim" || typeId === "dim7";
+    const sharpRoot = /♯|#/.test(String(rootName));
     return t.iv.map((semis, k) => {
       const li = (root.letter + ROLE[t.roles[k]].degree - 1) % 7;
-      let dev = mod12(root.pc + semis) - LETTER_PC[li];
+      const pc = mod12(root.pc + semis);
+      let dev = pc - LETTER_PC[li];
       if (dev > 6) dev -= 12;
       if (dev < -6) dev += 12;
+      const awkward = Math.abs(dev) > 1 || (dev === -1 && (li === 0 || li === 3)) || (dev === 1 && (li === 2 || li === 6));
+      if (plain && k > 0 && awkward) return (sharpRoot ? PLAIN_SHARP : PLAIN_FLAT)[pc];
       return LETTERS[li] + accidental(dev);
     });
   }

@@ -243,7 +243,14 @@ test("chord tones are spelled one letter per degree", () => {
   assert.deepEqual(sp("D", "maj"), ["D", "F♯", "A"]);
   assert.deepEqual(sp("E♭", "min"), ["E♭", "G♭", "B♭"]);
   assert.deepEqual(sp("F♯", "dom7"), ["F♯", "A♯", "C♯", "E"]);
-  assert.deepEqual(sp("C", "dim7"), ["C", "E♭", "G♭", "B♭♭"]);
+  // Diminished chords are written with plain notes, as the laouto theses print them.
+  assert.deepEqual(sp("C", "dim7"), ["C", "E♭", "G♭", "A"]);
+  assert.deepEqual(sp("D♭", "dim7"), ["D♭", "E", "G", "B♭"]);
+  assert.deepEqual(sp("E♭", "dim"), ["E♭", "G♭", "A"]);
+  assert.deepEqual(sp("F♯", "dim7"), ["F♯", "A", "C", "E♭"]);
+  assert.deepEqual(sp("B", "dim"), ["B", "D", "F"]);
+  // Other chords keep one letter per degree: the 3rd of A flat minor is C flat.
+  assert.deepEqual(sp("A♭", "min"), ["A♭", "C♭", "E♭"]);
   assert.deepEqual(sp("A", "sus4"), ["A", "D", "E"]);
   assert.deepEqual(sp("B♭", "six"), ["B♭", "D", "F", "G"]);
   assert.deepEqual(sp("G", "five"), ["G", "D"]);

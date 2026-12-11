@@ -87,7 +87,9 @@ test("pick() never returns nothing and falls back one depth at a time", () => {
     // Asking for root and 5th gives it even when the 5th is outside the scale.
     assert.equal(SC.pick(step, "five").type, "five");
     assert.equal(SC.pick(step, "five").fits, false);
-    assert.equal(SC.pick(step, "chord").type, "aug");
+    // The ladder builds no augmented chords of its own, and the whole-tone
+    // scale has no 5th, so the chord depth comes down to the root.
+    assert.equal(SC.pick(step, "chord").type, "root");
   }
   assert.equal(SC.pick(null, "chord"), null);
 });
@@ -130,6 +132,14 @@ test("Zotos's printed row fills the degrees between his main chords", () => {
   const N = ladderOf("neveser", 9, "sharp");
   assert.equal(N.teacher, "zotos");
   assert.deepEqual(Array.from(N.steps).filter((s) => s.main).map((s) => SC.pick(s, "chord").symbol), ["Am", "E"]);
+  // An added note is never spelled with a doubled accidental.
+  for (const id of ["neveser", "hijaz", "hijazkar", "evic", "moustaar", "ousak_zotos"]) {
+    for (let pc = 0; pc < 12; pc++) for (const acc of ["sharp", "flat"]) {
+      for (const s of Array.from(ladderOf(id, pc, acc).steps)) for (const depth of SC.DEPTHS) {
+        for (const n of Array.from(SC.pick(s, depth.id || depth).outside)) assert.doesNotMatch(n, /♭♭|♯♯|𝄫|𝄪/, `${id} ${pc} ${n}`);
+      }
+    }
+  }
   // A 7th never contradicts his triad: his major IV in the minor stays major.
   const M = ladderOf("natural_minor", 9, "sharp");
   assert.equal(SC.pick(M.steps[3], "chord").symbol, "D");
@@ -143,7 +153,10 @@ test("the miroloi: the laouto holds the tonic; no teacher is named", () => {
   const tonic = SC.pick(L.steps[0], "chord");
   assert.equal(tonic.type, "root");
   assert.equal(tonic.from, "teacher");
-  assert.deepEqual(symbols(L, "chord"), ["C root", "Dm", "F", "G5", "A root"]);
+  // The sources give the laouto a held tonic here and no chords, so the
+  // ladder builds none: the other degrees stay root and 5th, or the root.
+  assert.deepEqual(symbols(L, "chord"), ["C root", "D5", "F5", "G5", "A root"]);
+  assert.deepEqual(symbols(L, "seventh"), ["C root", "D5", "F5", "G5", "A root"]);
   // The chord a tone below the tonic, as Parakalamos players use it today.
   assert.deepEqual(Array.from(L.extras, (e) => e.symbol + " " + e.who), ["B♭ parakalamos"]);
   // Root only never shows up as an extra chord.
@@ -160,7 +173,9 @@ test("every library scale gives a ladder whose chords the grip engine can hold",
         for (const d of SC.DEPTHS) {
           const c = SC.pick(step, d.id);
           assert.ok(CS.type(c.type), entry.id + " " + d.id);
-          assert.equal(c.rootPc, (rootPc + step.semis) % 12, entry.id);
+          // The chord sits on the degree, unless the teacher writes it from another root.
+          if (typeof c.writtenFrom !== "number") assert.equal(c.rootPc, (rootPc + step.semis) % 12, entry.id);
+          else assert.equal(c.type, "dim7", entry.id + ": only a diminished 7th has more than one name");
           assert.ok(c.roman.length > 0, entry.id + " numeral");
           assert.ok(c.fits === (c.outside.length === 0));
         }
@@ -195,4 +210,63 @@ test("the module is wired into the page, the worker and the syntax check", () =>
   assert.match(read("sw.js"), /"\.\/js\/scale-chords\.js\?v=\d+"/);
   assert.match(read("package.json"), /node --check js\/scale-chords\.js/);
   assert.doesNotMatch(read("js/scale-chords.js"), /document\.|#[0-9a-fA-F]{6}\b|rgba?\(/);
+});
+
+test("the 7th depth never goes past the teachers, and never changes the chord", () => {
+  const sevenths = (id, pc) => { const L = ladderOf(id, pc, "flat"); return Array.from(L.steps, (s) => SC.pick(s, "seventh")); };
+  // Zotos wants no 7th on the 5th of Rast; Tsargiah has one because he names it.
+  assert.equal(sevenths("rast", 2)[4].symbol, "A");
+  assert.equal(sevenths("rast", 2)[4].fellBack, true);
+  assert.equal(sevenths("matzore", 2)[4].symbol, "A7");
+  // No major 7th is invented on a chord a teacher prints plain.
+  for (const id of ["matzore", "rast", "neveser", "niavent_neveser", "hijazkar", "evic", "karsigar", "segiah_forum"]) {
+    for (const c of sevenths(id, 2)) if (c.from === "teacher") assert.ok(c.type !== "maj7", id + " " + c.symbol);
+  }
+  // Pogoni minor keeps the 7th he names on the tonic.
+  assert.equal(sevenths("epirus_penta_minor", 0)[0].symbol, "Cm7");
+  // Where no teacher has a chord, the 7th sits on the same triad or is not offered.
+  for (const entry of SL.SCALES) {
+    const L = ladderOf(entry.id, 2, "flat");
+    for (const s of Array.from(L.steps)) {
+      const chord = s.chords.chord, seventh = s.chords.seventh;
+      if (!seventh || seventh === chord) continue;
+      const triad = { dom7: "maj", maj7: "maj", min7: "min", m7b5: "dim", dim7: "dim" }[seventh.type];
+      assert.equal(triad, chord.type, `${entry.id} ${s.degree}: ${chord.symbol} then ${seventh.symbol}`);
+    }
+  }
+  // Western scales with no teacher still get their stacked 7ths.
+  assert.deepEqual(sevenths("ionian", 0).map((c) => c.symbol), ["Cmaj7", "Dm7", "Em7", "Fmaj7", "G7", "Am7", "Bm7♭5"]);
+});
+
+test("chord names a player would write: no double flats, no F flat, and Moustaar's diminished chord from the tonic", () => {
+  // C Hijaz: the chord on the flat 2nd is D flat, E, G, B flat.
+  const hijaz = ladderOf("hijaz", 0, "flat");
+  assert.deepEqual(Array.from(CS.spell("D♭", SC.pick(hijaz.steps[1], "chord").type)), ["D♭", "E", "G", "B♭"]);
+  // Sabah's lowered 4th in C is written E, not F flat.
+  assert.equal(SC.pick(ladderOf("sabah", 0, "flat").steps[3], "chord").symbol, "E°");
+  // Moustaar: Zotos writes both diminished chords as the tonic's.
+  const m = ladderOf("moustaar", 2, "sharp");
+  assert.equal(SC.pick(m.steps[1], "chord").symbol, "D°7");
+  assert.equal(SC.pick(m.steps[1], "chord").roman, "♯ii°7");
+  assert.equal(SC.pick(m.steps[3], "chord").symbol, "D°7");
+  assert.equal(SC.pick(m.steps[3], "chord").twin, "♯ii°7", "the same chord under a second numeral says so");
+  // No chord root anywhere is F flat, C flat, E sharp or B sharp.
+  for (const entry of SL.SCALES) for (let pc = 0; pc < 12; pc++) for (const acc of ["sharp", "flat"]) {
+    for (const s of Array.from(ladderOf(entry.id, pc, acc).steps)) for (const d of SC.DEPTHS) {
+      assert.doesNotMatch(SC.pick(s, d.id).symbol, /^(F♭|C♭|E♯|B♯)|♭♭|♯♯/, `${entry.id} ${pc} ${acc}`);
+    }
+  }
+});
+
+test("the ladder builds no augmented chords of its own", () => {
+  for (const entry of SL.SCALES) {
+    const L = ladderOf(entry.id, 2, "flat");
+    for (const s of Array.from(L.steps)) {
+      const c = s.chords.chord;
+      if (c && c.type === "aug") assert.equal(c.from, "teacher", entry.id + " " + s.degree);
+    }
+  }
+  // Nikriz: the flat 7th gets no augmented chord.
+  const nikriz = ladderOf("nikriz", 2, "flat");
+  assert.notEqual(SC.pick(nikriz.steps[6], "chord").type, "aug");
 });

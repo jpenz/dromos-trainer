@@ -37,7 +37,11 @@
   // (five or six notes). Only chords built in thirds: where none fits, the
   // degree takes a root and 5th, or the root alone, which is what a folk
   // accompanist plays there.
-  const TRIAD_ORDER = ["maj", "min", "dim", "aug"];
+  // Chords the ladder builds itself are major, minor or diminished. An
+  // augmented chord appears only where a teacher prints one.
+  const TRIAD_ORDER = ["maj", "min", "dim"];
+  // A chord root is never written F flat, C flat, E sharp or B sharp.
+  const ROOT_PLAIN = Object.freeze({ "F♭": "E", "C♭": "B", "E♯": "F", "B♯": "C" });
   const SEVENTH_ORDER = ["dom7", "min7", "maj7", "m7b5", "dim7"];
   const SEVENTH_TYPES = new Set(SEVENTH_ORDER.concat(["six", "min6"]));
   // The triad under each 7th chord.
@@ -95,7 +99,11 @@
     const outside = [];
     t.iv.forEach((iv, k) => {
       const s = mod12(semis + iv);
-      if (ctx.set.indexOf(s) < 0) outside.push(spelled[k] || ctx.plainName(mod12(ctx.rootPc + s)));
+      if (ctx.set.indexOf(s) < 0) {
+        // A doubled accidental (the 7th of a diminished chord) reads worse than the plain note.
+        const n = spelled[k];
+        outside.push(n && !/♭♭|♯♯|𝄫|𝄪|bb|##/.test(n) ? n : ctx.plainName(mod12(ctx.rootPc + s)));
+      }
     });
     return Object.assign({
       rootPc: pc,
@@ -148,7 +156,12 @@
     };
     const ctx = {
       set, acc, rootPc, plainName,
-      nameOf: (semis) => { const i = set.indexOf(mod12(semis)); return i >= 0 ? names[i] : byDegree(semis); }
+      nameOf: (semis) => {
+        const i = set.indexOf(mod12(semis));
+        const n = i >= 0 ? names[i] : byDegree(semis);
+        if (has(ROOT_PLAIN, n)) return ROOT_PLAIN[n];
+        return /♭♭|♯♯|𝄫|𝄪/.test(n) ? plainName(rootPc + semis) : n;
+      }
     };
 
     const practice = CP();
@@ -164,6 +177,9 @@
     const lead = sets.find((s) => s.teacher === wanted) || sets[0] || null;
     const who = lead ? lead.teacher : "";
     const rowWho = row ? row.teacher : "";
+    // Where the sources give the laouto only a held tonic (the miroloi), the
+    // ladder builds no chords of its own on the other degrees.
+    const droneOnly = !!(lead && (lead.chords || []).some((c) => c && c.type === "root"));
     const bySemis = (list, semis) => (Array.isArray(list) ? list.find((c) => c && mod12(c.semis) === semis && shapes.type(c.type)) : null) || null;
 
     // Thirds stacked inside a seven-note scale.
@@ -193,21 +209,28 @@
       // four-note diminished chord on the flat 2nd of Hijaz stands in for the
       // major triad that stacking thirds would give.
       if (taught) {
-        chord = make(taught.type, "teacher", taughtWho);
-        if (SEVENTH_TYPES.has(taught.type)) seventh = chord;
+        // The teacher may write the chord from another root: the same notes.
+        const at = typeof taught.as === "number" ? mod12(taught.as) : semis;
+        chord = chordOn(ctx, at, label, taught.type, "teacher", taughtWho, at !== semis ? { writtenFrom: at } : null);
+        if (chord && SEVENTH_TYPES.has(taught.type)) seventh = chord;
       }
-      if (!chord) {
+      if (!chord && !droneOnly) {
         const st = stackedType(stackedTriads, i);
-        if (st) chord = make(st, "stacked", "");
+        if (st && TRIAD_ORDER.indexOf(st) >= 0) chord = make(st, "stacked", "");
       }
-      if (!chord) {
+      // Scales that are not seven notes long have no thirds to stack: there
+      // the fullest plain triad inside the scale stands. A seven-note scale
+      // whose stacked thirds give no plain triad gets no chord on that degree.
+      if (!chord && !droneOnly && set.length !== 7) {
         const fit = TRIAD_ORDER.find((typeId) => fitsScale(ctx, semis, typeId));
         if (fit) chord = make(fit, "fits", "");
       }
-      // The 7th. Under a teacher's triad only a 7th built on that same triad
-      // counts: Zotos's major chord on the 4th of the minor never turns into
-      // the scale's own minor 7th.
-      const agrees = (typeId) => !chord || chord.from !== "teacher" || UNDER[typeId] === chord.type;
+      const altHit = taught && taught.alt && shapes.type(taught.alt) ? make(taught.alt, "teacher", taughtWho) : null;
+      // The 7th. On a degree where a teacher gives a plain chord there is a
+      // 7th only if he names one: Zotos wants no 7th on the 5th of Rast. On
+      // the other degrees a 7th has to sit on the same triad as the chord.
+      if (!seventh && altHit && SEVENTH_TYPES.has(altHit.type)) seventh = altHit;
+      const agrees = (typeId) => !!chord && chord.from !== "teacher" && UNDER[typeId] === chord.type;
       if (!seventh) {
         const st = stackedType(stackedSevenths, i);
         if (st && agrees(st)) seventh = make(st, "stacked", "");
@@ -218,7 +241,6 @@
       }
       const five = make("five", fitsScale(ctx, semis, "five") ? "fits" : "plain", "");
       const root = make("root", "plain", "");
-      const altHit = taught && taught.alt && shapes.type(taught.alt) ? make(taught.alt, "teacher", taughtWho) : null;
 
       return {
         index: i, semis, degree: label, noteName: names[i], rootPc: mod12(rootPc + semis),
@@ -228,6 +250,18 @@
         chords: { root, five, chord, seventh },
         alt: altHit
       };
+    });
+
+    // Chords with the very same notes on different degrees (the four names of
+    // one diminished 7th): each later one says which it repeats.
+    const pcsKey = (ch) => shapes.type(ch.type).iv.map((iv) => mod12(ch.rootPc + iv)).sort((a, b) => a - b).join(",");
+    const firstWith = {};
+    steps.forEach((s) => {
+      const ch = s.chords.chord;
+      if (!ch || shapes.type(ch.type).iv.length < 3) return;
+      const key = pcsKey(ch);
+      if (has(firstWith, key)) ch.twin = firstWith[key];
+      else firstWith[key] = ch.roman;
     });
 
     // Teacher chords the steps do not already show.
