@@ -187,6 +187,9 @@
     try {
       const m = /^#?chords(?:\?(.*))?$/.exec(String(hash == null ? "" : hash));
       if (!m) return null;
+      // "#chords" alone is the page's address, not a shared chord: it opens
+      // the page as the player left it.
+      if (!m[1]) return null;
       const q = {};
       String(m[1] || "").slice(0, 400).split("&").forEach((pair) => {
         const i = pair.indexOf("=");

@@ -80,6 +80,10 @@ test("the share link round-trips and bad links fall back without throwing", () =
   assert.equal(opened.labels, "notes");
   assert.equal(M.decodeHash("#fretboard?r=2", ids), null);
   assert.equal(M.decodeHash("", ids), null);
+  // The bare page address is not a share link: it must not reset the chord or the mode.
+  assert.equal(M.decodeHash("#chords", ids), null);
+  assert.equal(M.decodeHash("#chords?", ids), null);
+  assert.notEqual(M.decodeHash("#chords?r=2", ids), null);
   const bad = M.decodeHash("#chords?i=banjo&r=99&a=q&t=__proto__&g=2-<-4&zz=1", ids);
   assert.deepEqual(clone(bad), { tuningId: null, patch: {}, scale: null });
   assert.doesNotThrow(() => M.decodeHash("#chords?g=%E0%A4%A&r=%", ids));
