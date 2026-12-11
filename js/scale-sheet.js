@@ -29,6 +29,7 @@
   const PV = () => global.ProgressionsView;
   const SP = () => global.ScalePicker;
   const MN = () => global.MyNotes;
+  const NR = () => global.NoteResearch;
   // The one polite live region of each component (the sheet's sits after it; Concepts has its status line).
   const LIVE = 'role="status" aria-live="polite"';
   const SHARP = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"];
@@ -433,7 +434,9 @@
   // the player's own: no speaker label, no citation, its own quiet surface, and
   // its text escaped like any other. The words come from MyNotes; nothing is sent.
   const MINE_ATTRS = ["data-ss-mine-add", "data-ss-mine-edit", "data-ss-mine-pin", "data-ss-mine-del", "data-ss-mine-undo", "data-ss-mine-more",
-    "data-ss-mine-save", "data-ss-mine-cancel", "data-ss-mine-clear", "data-ss-mine-expand", "data-ss-mine-text", "data-ss-mine-topic", "data-ss-group", "data-ss-mine-page"];
+    "data-ss-mine-save", "data-ss-mine-cancel", "data-ss-mine-clear", "data-ss-mine-expand", "data-ss-mine-text", "data-ss-mine-topic", "data-ss-group", "data-ss-mine-page",
+    "data-ss-r-open", "data-ss-r-send", "data-ss-r-cancel", "data-ss-r-stop", "data-ss-r-again", "data-ss-r-remove", "data-ss-r-toggle", "data-ss-r-more",
+    "data-ss-r-undo", "data-ss-r-retry", "data-ss-r-close", "data-ss-r-follow", "data-ss-r-box"];
   const COUNT_FROM = 200;   // the live count shows within 200 characters of the limit
   const CLAMP_LINES = 6;    // a longer note shows six lines and "Show all"
   const CLAMP_CHARS = 300;
@@ -486,6 +489,7 @@
     }
     if (r.general) out.push(r.general === 1 ? "1 had a scale this app does not know and was added as General." : r.general + " had a scale this app does not know and were added as General.");
     if (other) out.push(other === 1 ? "1 could not be read." : other + " could not be read.");
+    if (r.researchLeft) out.push(r.researchLeft === 1 ? "1 AI draft was too large and was left out." : r.researchLeft + " AI drafts were too large and were left out.");
     return out.join(" ");
   }
 
@@ -538,11 +542,96 @@
     const tail = (long ? `<button type="button" class="ss-mact ss-expand" data-ss-mine-expand="${id}" aria-expanded="${!!open}">${open ? "Show less" : "Show all"}</button>` : "") +
       `<span class="ss-foot ss-mfoot"><span class="ss-mdate">${esc(mineDate(n))}</span>${minePlace(n, o)}</span>` +
       `<span class="ss-mactions"><button type="button" class="ss-mact" data-ss-mine-edit="${id}">Edit</button>` +
+      (researchOffered(n, u) ? `<button type="button" class="ss-mact" data-ss-r-open="${id}">Research</button>` : "") +
       `<button type="button" class="ss-mact ss-pin" data-ss-mine-pin="${id}" aria-pressed="${n.pinned}">${n.pinned ? "Pinned" : "Pin"}</button></span>`;
     // A clamped note draws only what six lines can show: a long list stays light.
     const m = mineModel(n);
     if (long && !open) m.says = n.text.split("\n").slice(0, CLAMP_LINES + 1).join("\n").slice(0, CLAMP_SHOWN);
-    return noteHtml(m, { showCite: false, clamp: long && !open, tail });
+    return noteHtml(m, { showCite: false, clamp: long && !open, tail, under: researchHtml(n, u) });
+  }
+
+  // ---- research: an AI draft under one of the player's notes (js/note-research.js) ----
+  // Nothing of it shows unless the service is set up, except a draft the
+  // player already keeps (it can be removed). The draft is labelled, every
+  // finding carries an "AI" tag and its sources, and it sits on its own quiet
+  // fill behind a rule: it never looks like the player's words or a teacher's.
+  // Collapsed to one line, except right after its run lands.
+  const RESEARCH_SHOWN = 2;  // findings shown in an open draft before "Show all N findings"
+  const researchOn = () => !!(NR() && NR().ready());
+  const runOf = (id) => (NR() ? NR().state(id) : null);
+  const plural = (n, one, many) => n + " " + (n === 1 ? one : many);
+  function researchOffered(n, u) {
+    const st = runOf(n.id);
+    return researchOn() && !n.research && u.rconfirm !== n.id && !(st && (st.running || (st.error && !st.error.kept)));
+  }
+  function researchConfirmHtml(n) {
+    const p = NR().payload(n);
+    const id = esc(n.id);
+    return `<div class="ss-rbox ss-rconfirm" data-ss-r-box="${id}">` +
+      `<p class="ss-rtext">This sends the note, the scale name and your instrument to an AI service to look for sources. None of your other notes are sent.</p>` +
+      `<dl class="ss-rsend"><dt>Note</dt><dd class="ss-rquote">\u201c${greekHtml(p.text)}\u201d</dd>` +
+      `<dt>Scale</dt><dd>${p.scale ? greekHtml(p.scale) : "None, a general note"}</dd>` +
+      `<dt>Instrument</dt><dd>${p.instrument ? esc(p.instrument) : "None"}</dd></dl>` +
+      `<span class="ss-erow"><button type="button" class="ss-save" data-ss-r-send="${id}">Send</button>` +
+      `<button type="button" class="nx-btn ss-cancel" data-ss-r-cancel="${id}">Cancel</button></span></div>`;
+  }
+  // "Video · youtube.com: Laouto lesson 14"; a plain web page "maqamworld.com: Maqam Nikriz".
+  // The kind and the host are held together, so the host never starts a line alone.
+  function researchSourceHtml(x) {
+    const where = (x.kind !== "Web page" ? esc(x.kind) + "\u00a0·\u00a0" : "") + `<bdi>${esc(x.host)}</bdi>:`;
+    return `<li><a class="ss-rsrc" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer"><span class="ss-rsrcin">${where} <bdi>${greekHtml(x.title)}</bdi></span></a></li>`;
+  }
+  function researchActions(n, id, stale) {
+    const again = researchOn() && !(runOf(n.id) || {}).running ? `<button type="button" class="ss-mact" data-ss-r-again="${id}">Research again</button>` : "";
+    return `<span class="ss-mactions ss-ractions${stale ? " ss-ractions-in" : ""}">${again}<button type="button" class="ss-mact ss-rremove" data-ss-r-remove="${id}">Remove</button></span>`;
+  }
+  function researchResultHtml(n, u) {
+    const r = n.research;
+    const id = esc(n.id);
+    const mn = MN();
+    const st = runOf(n.id);
+    const open = !!(u.ropen && u.ropen.has(n.id));
+    const all = !!(u.rall && u.rall.has(n.id));
+    const blocks = open ? (all ? r.blocks : r.blocks.slice(0, RESEARCH_SHOWN)) : [];
+    const when = (mn ? mn.dateText(r.at) : "") + (r.model ? " · " + r.model : "");
+    const summary = plural(r.blocks.length, "finding", "findings") + " · " + plural(r.sources.length, "source", "sources");
+    return `<section class="ss-research" aria-label="AI draft, not checked">` +
+      (st && st.error && st.error.kept ? `<p class="ss-rline">${esc(st.error.message)}</p>` : "") +
+      (r.stale ? `<div class="ss-rstaleline"><p class="ss-rline">Made for an earlier version of your note.</p>${researchActions(n, id, true)}</div>` : "") +
+      `<div class="ss-rsum"><p class="ss-rhead"><span class="ss-rlabel">AI draft, not checked</span>` +
+      `<span class="ss-rdate">${open ? esc(when) : esc(summary)}</span></p>` +
+      `<button type="button" class="ss-mact ss-rtoggle" data-ss-r-toggle="${id}" aria-expanded="${open}">${open ? "Hide" : "Show"}<span class="visually-hidden"> the AI draft</span></button></div>` +
+      blocks.map((b) => `<div class="ss-rblock"><p class="ss-rtext"><span class="ss-rtag">AI</span> ${greekHtml(b.text)}</p><ul class="ss-rsrcs">` +
+        b.sources.map((i) => r.sources[i]).filter(Boolean).map(researchSourceHtml).join("") + `</ul></div>`).join("") +
+      (open && r.blocks.length > RESEARCH_SHOWN ? `<button type="button" class="ss-mact ss-expand" data-ss-r-more="${id}" aria-expanded="${all}">${all ? "Show less" : "Show all " + r.blocks.length + " findings"}</button>` : "") +
+      `</section>` + (open && !r.stale ? researchActions(n, id, false) : "");
+  }
+  function researchFailHtml(n, err) {
+    const id = esc(n.id);
+    const coach = err.code === "not_signed_in" ? ` <a class="ss-link ss-rcoach" href="#coach" data-ss-r-coach="${id}">Open the Coach page</a>` : "";
+    return `<div class="ss-rbox ss-rfailbox" data-ss-r-box="${id}"><p class="ss-rline">Research did not finish.</p>` +
+      `<p class="ss-rtext">${esc(err.message)}${coach}</p><span class="ss-erow">` +
+      (err.retry && researchOn() ? `<button type="button" class="nx-btn ss-cancel" data-ss-r-retry="${id}">Try again</button>` : "") +
+      `<button type="button" class="nx-btn ss-cancel" data-ss-r-close="${id}">Close</button></span></div>`;
+  }
+  function researchHtml(n, u) {
+    const st = runOf(n.id);
+    const id = esc(n.id);
+    if (u.rundo && u.rundo.id === n.id && !n.research) {
+      return `<div class="ss-undo ss-rundo"><span class="ss-says">AI draft removed.</span><button type="button" class="nx-btn ss-undobtn" data-ss-r-undo="${id}">Undo</button></div>`;
+    }
+    return (u.rconfirm === n.id && researchOn() ? researchConfirmHtml(n) : "") +
+      (st && st.running ? `<div class="ss-rbox ss-rrun" data-ss-r-box="${id}"><p class="ss-rtext">Looking for sources. This can take a minute.</p>` +
+        `<button type="button" class="nx-btn ss-cancel" data-ss-r-stop="${id}">Stop</button></div>` : "") +
+      (st && st.error && !st.error.kept ? researchFailHtml(n, st.error) : "") +
+      (n.research ? researchResultHtml(n, u) : "");
+  }
+  // Next to a sheet's title: how the latest run is doing, when its note is in this list.
+  function researchStatusHtml(ids) {
+    const s = NR() && typeof NR().status === "function" ? NR().status() : null;
+    if (!s || !ids(s.id)) return "";
+    if (s.kind === "running") return `<span class="ss-rstatus">Researching a note</span>`;
+    return `<span class="ss-rstatus"><a class="ss-link ss-rfollow" href="#" data-ss-r-follow="${esc(s.id)}">${s.kind === "ready" ? "Research ready" : "Research did not finish"}</a></span>`;
   }
   const undoHtml = () => `<li class="ss-note ss-note-mine ss-undo"><span class="ss-says">Note deleted.</span><button type="button" class="nx-btn ss-undobtn" data-ss-mine-undo>Undo</button></li>`;
   function listHtml(items, u, o, undoAt) {
@@ -604,7 +693,7 @@
   //   width(): the page width (a phone scrolls the editor into view),
   // }
   function mineControl(c) {
-    const u = { editing: null, draft: "", topic: "", restored: false, all: false, undo: null, open: new Set() };
+    const u = { editing: null, draft: "", topic: "", restored: false, all: false, undo: null, open: new Set(), rconfirm: null, ropen: new Set(), rall: new Set(), rundo: null };
     const doc = c.root.ownerDocument;
     const q = (sel) => c.root.querySelector(sel);
     const sel = (attr, v) => (v == null ? `[${attr}]` : `[${attr}="${typeof CSS !== "undefined" && CSS.escape ? CSS.escape(v) : v}"]`);
@@ -620,8 +709,9 @@
     const keyOf = (what) => (what === "new" ? "new:" + (c.scale() || "general") : "edit:" + what);
     function reset() {
       u.editing = null; u.draft = ""; u.topic = ""; u.restored = false; u.all = false; u.undo = null; u.open = new Set();
+      u.rconfirm = null; u.ropen = new Set(); u.rall = new Set(); u.rundo = null;
     }
-    function dropUndo() { u.undo = null; }
+    function dropUndo() { u.undo = null; u.rundo = null; }
     // The editor's text and count are set on the element, never in the HTML,
     // so a redraw from the page (a new key, a chord) never moves the caret.
     function afterRender() {
@@ -711,6 +801,8 @@
         return;
       }
       store.clearDraft(keyOf(was));
+      // A draft made for the old text folds away under its "earlier version" line.
+      if (r.note.research && r.note.research.stale) { u.ropen.delete(r.note.id); u.rall.delete(r.note.id); }
       const list = Array.from(c.scale() ? store.forScale(c.scale()) : store.list());
       if (list.findIndex((n) => n.id === r.note.id) >= VISIBLE_NOTES) u.all = true;
       u.editing = null; u.draft = ""; u.topic = ""; u.restored = false;
@@ -752,9 +844,132 @@
       focus("data-ss-mine-pin", id, true);
       c.announce(!r.saved ? SAVE_FAILED : r.note.pinned ? "Pinned" : "Unpinned");
     }
+    // Research: the confirm, Send, Stop, the draft, Remove and Undo, a failure (js/note-research.js runs it).
+    function researchFocus(id) {
+      return focus("data-ss-r-open", id) || focus("data-ss-r-again", id) || focus("data-ss-mine-edit", id);
+    }
+    function send(id) {
+      const nr = NR();
+      const store = c.store();
+      u.rconfirm = null;
+      const note = store ? store.get(id) : null;
+      if (nr) nr.clear(id);
+      const started = !!(nr && note && nr.start(store, note));
+      c.render();
+      if (started) { focus("data-ss-r-stop", id); c.announce("Research started"); } else researchFocus(id);
+    }
+    function onResearch(hit) {
+      const nr = NR();
+      const store = c.store();
+      let el;
+      const idOf = (attr) => el.getAttribute(attr);
+      if ((el = hit("data-ss-r-open") || hit("data-ss-r-again"))) {
+        const id = idOf(el.hasAttribute("data-ss-r-open") ? "data-ss-r-open" : "data-ss-r-again");
+        if (!nr || !nr.ready()) return true;
+        dropUndo();
+        nr.clear(id);
+        u.rconfirm = id;
+        c.render();
+        focus("data-ss-r-send", id);
+        return true;
+      }
+      if ((el = hit("data-ss-r-cancel"))) { const id = idOf("data-ss-r-cancel"); u.rconfirm = null; c.render(); researchFocus(id); return true; }
+      if ((el = hit("data-ss-r-send"))) { send(idOf("data-ss-r-send")); return true; }
+      if ((el = hit("data-ss-r-stop"))) { if (nr) nr.stop(idOf("data-ss-r-stop")); return true; }
+      // Try again sends the same text straight away; a note changed since goes back through the confirm.
+      if ((el = hit("data-ss-r-retry"))) {
+        const id = idOf("data-ss-r-retry");
+        const st = runOf(id);
+        const note = store ? store.get(id) : null;
+        dropUndo();
+        if (note && st && st.error && st.error.sent === note.text) { send(id); return true; }
+        if (nr) nr.clear(id);
+        u.rconfirm = id;
+        c.render();
+        focus("data-ss-r-send", id);
+        return true;
+      }
+      if ((el = hit("data-ss-r-close"))) { const id = idOf("data-ss-r-close"); if (nr) { nr.clear(id); nr.clearStatus(id); } c.render(); researchFocus(id); return true; }
+      if ((el = hit("data-ss-r-remove"))) {
+        const id = idOf("data-ss-r-remove");
+        const before = store ? store.get(id) : null;
+        dropUndo();
+        const r = store ? store.clearResearch(id) : null;
+        if (nr) { nr.clear(id); nr.clearStatus(id); }
+        if (r && r.ok && before && before.research) u.rundo = { id, research: before.research };
+        u.ropen.delete(id);
+        c.render();
+        if (!focus("data-ss-r-undo", id)) researchFocus(id);
+        if (r && r.ok) c.announce(r.saved ? "AI draft removed. Undo available." : SAVE_FAILED);
+        return true;
+      }
+      if ((el = hit("data-ss-r-undo"))) {
+        const id = idOf("data-ss-r-undo");
+        const was = u.rundo;
+        u.rundo = null;
+        const r = store && was && was.id === id ? store.setResearch(id, was.research) : null;
+        c.render();
+        if (r && r.ok) { focus("data-ss-r-toggle", id); c.announce(r.saved ? "AI draft restored" : SAVE_FAILED); } else researchFocus(id);
+        return true;
+      }
+      if ((el = hit("data-ss-r-toggle"))) {
+        const id = idOf("data-ss-r-toggle");
+        if (u.ropen.has(id)) { u.ropen.delete(id); u.rall.delete(id); } else { u.ropen.add(id); if (nr) nr.clearStatus(id); }
+        c.render();
+        focus("data-ss-r-toggle", id);
+        return true;
+      }
+      if ((el = hit("data-ss-r-more"))) {
+        const id = idOf("data-ss-r-more");
+        if (u.rall.has(id)) u.rall.delete(id); else u.rall.add(id);
+        c.render();
+        focus("data-ss-r-more", id);
+        return true;
+      }
+      return false;
+    }
+    // The note an action belongs to: a failure box does not outlast the next action on its note.
+    const NOTE_ACTIONS = ["data-ss-mine-edit", "data-ss-mine-pin", "data-ss-mine-del", "data-ss-mine-expand", "data-ss-r-open", "data-ss-r-again", "data-ss-r-remove", "data-ss-r-toggle", "data-ss-r-more"];
+    function clearFailure(hit) {
+      const nr = NR();
+      if (!nr) return;
+      for (const attr of NOTE_ACTIONS) {
+        const el = hit(attr);
+        if (!el) continue;
+        const id = el.getAttribute(attr);
+        const st = runOf(id);
+        if (st && st.error && !st.error.kept) { nr.clear(id); nr.clearStatus(id); }
+        return;
+      }
+    }
+    // A run ended and the view was drawn again. When the focus was on its Stop
+    // button: a draft takes it on its Hide or Show, a failure on Try again or Close.
+    function landed(id, onStop) {
+      if (!id || !onStop || q(sel("data-ss-r-stop", id))) return;
+      focus("data-ss-r-retry", id) || focus("data-ss-r-close", id) || focus("data-ss-r-toggle", id) || researchFocus(id);
+    }
+    // The title's "Research ready": that note's draft opens and comes into view.
+    function follow(id) {
+      const nr = NR();
+      const store = c.store();
+      const note = store ? store.get(id) : null;
+      if (nr) nr.clearStatus(id);
+      if (!note) { c.render(); return false; }
+      if (note.research) u.ropen.add(id);
+      u.all = true;
+      c.render();
+      const target = q(sel("data-ss-r-retry", id)) || q(sel("data-ss-r-close", id)) || q(sel("data-ss-r-toggle", id)) || q(sel("data-ss-mine-edit", id));
+      if (!target) return false;
+      const li = target.closest("li") || target;
+      if (typeof li.scrollIntoView === "function") li.scrollIntoView({ block: "start" });
+      target.focus({ preventScroll: true });
+      return true;
+    }
     // -> true when the click was the notes'.
     function onClick(t) {
       const hit = (attr) => t.closest(`[${attr}]`);
+      clearFailure(hit);
+      if (onResearch(hit)) return true;
       let el;
       if (hit("data-ss-mine-add")) { open("new"); return true; }
       if ((el = hit("data-ss-mine-edit"))) { open(el.getAttribute("data-ss-mine-edit")); return true; }
@@ -801,7 +1016,26 @@
       const t = event.target;
       if (t && t.hasAttribute && t.hasAttribute("data-ss-mine-text")) phoneScroll(t);
     }
-    return { ui: u, reset, dropUndo, afterRender, onClick, onKey, onInput, onFocus, open };
+    return { ui: u, reset, dropUndo, afterRender, onClick, onKey, onInput, onFocus, open, landed, follow };
+  }
+
+  // The research links outside the notes' own actions: "Open the Coach page" in a
+  // failure, and the title's "Research ready". -> true when the click was one of them.
+  function researchLink(event, t, show, mine) {
+    const coach = t.closest("[data-ss-r-coach]");
+    if (coach) {
+      event.preventDefault();
+      const nav = coach.ownerDocument.querySelector('[data-nav="coach"]');
+      if (nav) nav.click();
+      return true;
+    }
+    const link = t.closest("[data-ss-r-follow]");
+    if (!link) return false;
+    event.preventDefault();
+    const id = link.getAttribute("data-ss-r-follow");
+    show(id);
+    mine.follow(id);
+    return true;
   }
 
   // ============================ the sheet (DOM) =================================
@@ -856,10 +1090,36 @@
     ui.mine = mine.ui;
     let mineKey = "";
     // Another tab changed the notes: draw again (an open editor keeps its draft).
-    if (typeof global.addEventListener === "function") global.addEventListener("dromos:my-notes", () => { if (html) { html = null; update(); } });
+    if (typeof global.addEventListener === "function") global.addEventListener("dromos:my-notes", () => { if (html) { html = null; if (root.offsetParent !== null) update(); } });
+    // A research run changed (or the service answered): draw again; say how a run on a note here ended.
+    // A draft that lands opens, until the sheet is drawn for another scale or the page is left.
+    if (typeof global.addEventListener === "function") global.addEventListener("dromos:research", (event) => {
+      const d = event.detail || {};
+      if (!html) return;
+      const here = !d.id || (mineNow() && mineNow().notes.some((n) => n.id === d.id));
+      if (!here) return;
+      const a = doc.activeElement;
+      const wasIn = !!(a && root.contains(a) && a.hasAttribute("data-ss-r-stop"));
+      if (d.outcome === "saved") {
+        const store = notesStore();
+        const n = store ? store.get(d.id) : null;
+        if (n && n.research && !n.research.stale) mine.ui.ropen.add(d.id);
+        else mine.ui.ropen.delete(d.id);
+      }
+      // The player waited at the note: the title's status has nothing to add.
+      if (wasIn && NR()) NR().clearStatus(d.id);
+      html = null;
+      // A page not on screen draws when it is shown again.
+      if (root.offsetParent === null) return;
+      update();
+      mine.landed(d.id, wasIn);
+      if (d.message && root.offsetParent !== null && /^(saved|stopped|failed)$/.test(d.outcome)) announce(d.message);
+    });
 
     // Drawn again only when what it shows changes.
     function update() {
+      // Is research set up? Asked once a visit; the answer draws the sheet again.
+      if (NR()) NR().available();
       const cur = o.current ? o.current() : null;
       const k = cur ? [cur.id || "", cur.rootPc, cur.acc, (cur.offsets || []).join(".")].join("|") : "";
       const store = notesStore();
@@ -878,7 +1138,8 @@
       const mineSec = model.sections.find((s) => s.id === "mine");
       const count = !open && mineSec && mineSec.notes.length && width() > 0 && width() <= NARROW ? " · " + countText(mineSec.notes.length) : "";
       // (the title reads "About D Nikriz · My notes (2)")
-      const next = `<h3 class="ss-head"><button type="button" class="ss-toggle" id="${pre}Toggle" data-ss-toggle aria-expanded="${open}" aria-controls="${pre}Body"><span class="ss-title">${esc(model.title + count)}</span></button></h3>` +
+      const status = mineSec ? researchStatusHtml((id) => mineSec.notes.some((n) => n.id === id)) : "";
+      const next = `<div class="ss-headrow"><h3 class="ss-head"><button type="button" class="ss-toggle" id="${pre}Toggle" data-ss-toggle aria-expanded="${open}" aria-controls="${pre}Body"><span class="ss-title">${esc(model.title + count)}</span></button></h3>${status}</div>` +
         `<div class="ss-body" id="${pre}Body"${open ? "" : " hidden"}>${open ? bodyHtml(model, pre, ui) : ""}</div>`;
       root.hidden = false;
       if (next === html) return model;
@@ -934,6 +1195,7 @@
       const t = event.target;
       if (!t || !t.closest) return;
       if (t.closest("[data-ss-toggle]")) { setOpen(!isOpen()); return; }
+      if (researchLink(event, t, () => { if (!isOpen()) ui.shown = true; }, mine)) return;
       if (mine.onClick(t)) return;
       if (t.closest("[data-ss-more]")) { ui.allNotes = !ui.allNotes; html = null; update(); return; }
       const link = t.closest("[data-ss-topic-link]");
@@ -968,10 +1230,12 @@
       if (ta) ta.focus({ preventScroll: true });
       return true;
     }
-    // The page is left: an Undo does not wait for the next visit.
+    // The page is left: an Undo does not wait for the next visit, and open drafts close.
     function leave() {
-      if (!mine.ui.undo) return;
+      if (!mine.ui.undo && !mine.ui.rundo && !mine.ui.ropen.size) return;
       mine.dropUndo();
+      mine.ui.ropen.clear();
+      mine.ui.rall.clear();
       html = null;
       update();
     }
@@ -1062,7 +1326,7 @@
     function build() {
       if (built) return;
       built = true;
-      root.innerHTML = '<h2 class="ss-ch" id="conceptTeachersTitle">What the teachers say</h2>' +
+      root.innerHTML = '<div class="ss-headrow ss-chrow"><h2 class="ss-ch" id="conceptTeachersTitle">What the teachers say</h2><span class="ss-rslot"></span></div>' +
         '<div class="nx-seg ss-switch" role="group" aria-label="Whose notes">' +
         '<button type="button" data-ss-mode="teachers" aria-pressed="true">Teachers</button>' +
         '<button type="button" data-ss-mode="mine" aria-pressed="false">My notes</button></div>' +
@@ -1092,6 +1356,25 @@
         global.addEventListener("resize", edges, { passive: true });
         // Another tab changed the notes: draw again (an open editor keeps its draft).
         global.addEventListener("dromos:my-notes", () => { if (built && state.mode === "mine") { mineHtml = null; chipHtml = null; render(); } });
+        global.addEventListener("dromos:research", (event) => {
+          const d = event.detail || {};
+          if (!built) return;
+          const store = notesStore();
+          if (d.id && !(store && store.get(d.id))) return;
+          if (state.mode !== "mine") { renderStatus(); return; }
+          const a = doc.activeElement;
+          const wasIn = !!(a && root.contains(a) && a.hasAttribute("data-ss-r-stop"));
+          if (d.outcome === "saved") {
+            const n = store ? store.get(d.id) : null;
+            if (n && n.research && !n.research.stale) mine.ui.ropen.add(d.id);
+            else mine.ui.ropen.delete(d.id);
+          }
+          if (wasIn && NR()) NR().clearStatus(d.id);
+          mineHtml = null;
+          render();
+          mine.landed(d.id, wasIn);
+          if (d.message && root.offsetParent !== null && /^(saved|stopped|failed)$/.test(d.outcome)) announce(d.message, false);
+        });
       }
       root.addEventListener("keydown", (event) => { mine.onKey(event); });
       root.addEventListener("input", (event) => { mine.onInput(event); });
@@ -1105,6 +1388,7 @@
         if (!t || !t.closest) return;
         const mode = t.closest("[data-ss-mode]");
         if (mode) { setMode(mode.getAttribute("data-ss-mode"), true); return; }
+        if (researchLink(event, t, reach, mine)) return;
         if (state.mode === "mine" && mine.onClick(t)) return;
         const group = t.closest("[data-ss-group]");
         if (group) {
@@ -1216,9 +1500,31 @@
       q(".ss-io").hidden = !!state.query.trim();
       return v;
     }
+    // "Research ready" was followed: My notes, all scales, no search, and enough shown to reach the note.
+    function reach(id) {
+      if (state.mode !== "mine") setMode("mine", false);
+      state.group = "all";
+      if (state.query) { state.query = ""; q(".ss-search").value = ""; }
+      const store = notesStore();
+      let i = 0, at = -1;
+      mineGroups(store ? store.list() : [], nameOf).forEach((g) => g.notes.forEach((n) => { if (n.id === id) at = i; i++; }));
+      state.shown = Math.max(state.shown, Math.ceil((at + 1) / PAGE) * PAGE);
+      mineHtml = null;
+    }
+    // Next to the title: the latest run's status, when its note is one of the player's.
+    let statusHtml = null;
+    function renderStatus() {
+      const store = notesStore();
+      const next = researchStatusHtml((id) => !!(store && store.get(id)));
+      if (next === statusHtml) return;
+      statusHtml = next;
+      q(".ss-rslot").innerHTML = next;
+    }
     function render() {
       build();
       cancel(wait);
+      if (NR()) NR().available();
+      renderStatus();
       const isMine = state.mode === "mine";
       const store = notesStore();
       const n = store ? store.count() : 0;
@@ -1289,10 +1595,12 @@
       if (built) q(".ss-search").value = "";
       return true;
     }
-    // The page was left: an Undo does not wait for the next visit.
+    // The page was left: an Undo does not wait for the next visit, and open drafts close.
     function leave() {
-      if (!mine.ui.undo) return;
+      if (!mine.ui.undo && !mine.ui.rundo && !mine.ui.ropen.size) return;
       mine.dropUndo();
+      mine.ui.ropen.clear();
+      mine.ui.rall.clear();
       mineHtml = null;
     }
     // A link opened the section on a topic: the teachers' view, that topic, in view.
@@ -1328,6 +1636,7 @@
     topics, topicOr, conceptsView, parseHash, topicHash,
     mineScale, mineSection, mineModel, mineBodyHtml, mineView, mineGroups, conceptsMineHtml, chipsHtml, longNote, countText, exportName, importText, saveKeys,
     sheetHtml: (model, pre, ui) => bodyHtml(model, pre || "ss", ui || {}),
+    mineControl, researchStatusHtml,
     create, teachers
   });
 })(typeof window !== "undefined" ? window : globalThis);

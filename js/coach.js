@@ -261,6 +261,8 @@
       state.summary = null; state.recommendation = null; state.lastViewKey = ""; state.lastViewAt = 0;
       sessionPromise = null; render(); start();
     },
+    // The signed session token, for js/note-research.js ("" until the Coach has one).
+    sessionToken() { return state.token || ""; },
     render, trackView, track, selfTest
   };
 })();

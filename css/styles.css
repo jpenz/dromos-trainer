@@ -4329,6 +4329,67 @@ html.sp-locked, html.sp-locked body { overflow: hidden; overscroll-behavior: non
   /* A foot with no 44 px link keeps its own line below the text. */
   .ss-mfoot:not(:has(.ss-onneck)) { margin: var(--sp-1) 0 0; }
 }
+/* Research a note (js/note-research.js): an AI draft under the player's note.
+   A quiet fill behind a 2 px rule nested in the note, secondary text, a strong
+   label first and an "AI" tag on every finding, its sources under each finding.
+   Collapsed to one line unless just landed or opened. Never the accent except
+   Send, the primary action while the confirm is open. */
+.ss-rbox, .ss-research {
+  display: grid; justify-items: start; gap: var(--sp-2); width: 100%; min-width: 0; margin-top: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3); border-left: 2px solid var(--border-strong); border-radius: 0 var(--r-control) var(--r-control) 0;
+  background: var(--surface-control);
+}
+.ss-rconfirm, .ss-rrun, .ss-rfailbox { padding: var(--sp-3); }
+/* Stage: the control fill is a step from the panel's black; the box takes the next documented fill. */
+[data-theme="stage"] .ss-rbox, [data-theme="stage"] .ss-research { background: var(--surface-hover); }
+.ss-rbox > *, .ss-research > * { max-width: 100%; }
+.ss-rconfirm { gap: var(--sp-3); }
+.ss-rrun { grid-template-columns: minmax(0, 1fr) auto; align-items: center; justify-items: stretch; }
+.ss-rtext { margin: 0; color: var(--text-2); font-size: var(--fs-sec); line-height: var(--lh-text); overflow-wrap: anywhere; }
+.ss-rsend { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--sp-1) var(--sp-3); margin: 0; font-size: var(--fs-sec); line-height: var(--lh-text); }
+.ss-rsend dt { color: var(--text-2); font-size: var(--fs-label); font-weight: 600; line-height: var(--lh-text); padding-top: 1px; }
+.ss-rsend dd { margin: 0; color: var(--text); overflow-wrap: anywhere; }
+.ss-rquote { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; white-space: pre-line; }
+/* A line the player must read first: the earlier-version notice, a failure's head, a storage problem. */
+.ss-rline { margin: 0; color: var(--text); font-size: var(--fs-sec); line-height: var(--lh-text); overflow-wrap: anywhere; }
+/* The draft's one line: the label, then the date and model (open) or the counts (closed), then Show or Hide. */
+.ss-rsum { display: flex; align-items: center; gap: var(--sp-1) var(--sp-3); width: 100%; min-width: 0; }
+.ss-rhead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--sp-2); flex: 1 1 auto; min-width: 0; margin: 0; }
+.ss-rlabel { color: var(--text); font-size: var(--fs-sec); font-weight: 600; line-height: var(--lh-text); }
+.ss-rdate { color: var(--text-2); font-size: var(--fs-label); line-height: var(--lh-text); overflow-wrap: anywhere; }
+.ss-rtoggle { flex: none; margin-right: calc(-1 * var(--sp-2)); }
+.ss-rtag { margin-right: var(--sp-1); color: var(--text-3); font-size: var(--fs-label); font-weight: 600; line-height: var(--lh-text); }
+.ss-rblock { display: grid; gap: var(--sp-1); min-width: 0; }
+.ss-rsrcs { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; min-width: 0; }
+.ss-rsrc { display: inline-flex; align-items: center; max-width: 100%; min-height: var(--h-chip); color: var(--text-2); font-size: var(--fs-label); font-weight: 600; line-height: var(--lh-text); text-decoration: none; }
+/* Two lines at most; kind and host first, held together, then the title. */
+.ss-rsrcin {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere;
+  text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px;
+}
+.ss-rsrc:hover { color: var(--text); }
+.ss-rsrc bdi { unicode-bidi: isolate; }
+.ss-research > .ss-expand { margin-left: calc(-1 * var(--sp-2)); }
+/* The draft's actions sit under the box, on the note's own left edge; Remove at the far end. */
+.ss-ractions { width: calc(100% + var(--sp-2)); margin-top: var(--sp-1); }
+.ss-ractions .ss-rremove:not(:first-child) { margin-left: auto; }
+.ss-rstaleline { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-3); width: 100%; min-width: 0; }
+.ss-rstaleline .ss-rline { flex: 0 1 auto; min-width: 0; }
+.ss-ractions-in { flex: 1 1 auto; width: auto; margin-top: 0; margin-right: calc(-1 * var(--sp-2)); }
+.ss-rundo { margin-top: var(--sp-2); }
+/* Next to a sheet's title: "Researching a note", then "Research ready". Nothing when idle. */
+.ss-headrow { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-3); min-width: 0; }
+.ss-headrow > .ss-head { flex: 1 1 18rem; min-width: 0; }
+.ss-headrow > .ss-ch { flex: 0 1 auto; min-width: 0; }
+.ss-rstatus { flex: none; padding: 0 var(--sp-3); color: var(--text-2); font-size: var(--fs-sec); line-height: var(--lh-text); }
+.ss-chrow .ss-rstatus { padding: 0; }
+.ss-rslot:empty { display: none; }
+.ss-rfollow, .ss-rcoach { display: inline-flex; align-items: center; min-height: var(--h-chip); font-size: var(--fs-sec); }
+@media (pointer: coarse) {
+  .ss-rsrc, .ss-rfollow, .ss-rcoach { min-height: var(--h-primary); }
+  .ss-ractions { margin-bottom: calc(-1 * var(--sp-2)); }
+  .ss-ractions-in { margin-bottom: 0; }
+}
 /* The Fretboard's Share: in the action row, and on a phone the first row of the settings. */
 .nx-sharerow { display: none; }
 @media (max-width: 600px) {

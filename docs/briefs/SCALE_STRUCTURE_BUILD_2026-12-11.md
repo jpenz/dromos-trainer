@@ -176,3 +176,13 @@ Register `js/scale-families.js`, `js/teaching-notes.js`, `js/scale-progressions.
 - Concepts: "Teachers / My notes" switch. My notes is grouped by scale with filter chips, search, Add a note under the search box, and Export / Import of a plain text file that round-trips without loss.
 - Not built here: Research a note. `noteHtml` has a slot under a note for it.
 
+## Built on feat/note-research, not released (Research a note)
+
+Held until the owner picks the AI service and adds its key. No real adapter is registered, so `researchAvailable` is false and nothing about research shows.
+
+- Server: `api/notes.js` (GET availability, POST one run), `api/_lib/notes-handler.js`, `api/_lib/research.js` (adapter contract, registry, result cleaning). `research_runs` holds profile id, a salted hash of the address and a time, never note text. Limits: 6 an hour and 20 a day per profile, 20 a day per address, `RESEARCH_DAILY_CAP` (default 60) for everyone, claimed in one locked statement. 95 s timeout, 120 s function limit.
+- Result rules, identical on server and client (`js/my-notes.js`), held level by `test/notes-parity.test.js`: http and https only; social, messaging, short-link and redirector hosts dropped; a finding with no source is dropped; hidden direction characters removed; `#`, `_` and a lone `<` are kept.
+- Adapter requirements (top of `api/_lib/research.js`): cite only URLs the search tool returned, never fetch from this server, pass the note as untrusted data, honour the abort signal, return a short model label.
+- Client: `js/note-research.js`; the draft is stored on the note as `research`; the confirm quotes what is sent every time; the draft box is the one documented rule-plus-fill exception in DESIGN.md.
+- Before release: write the real adapter, run the claim SQL against a real Neon database on a preview, check client-disconnect abort on Vercel, bump to v125.
+

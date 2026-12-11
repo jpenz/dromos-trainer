@@ -9313,6 +9313,14 @@
   function wire() {
     if (EX) EX.mount(explorerHost());
     if (CX) CX.mount(chordsHost());
+    // Research a note: the Coach's session, the instrument's name and the scale names.
+    if (window.NoteResearch) window.NoteResearch.configure({ token: () => (C && C.sessionToken ? C.sessionToken() : ""), instrument: () => window.Tuning.current().name, nameOf: noteScaleName });
+    // The page guide names Research only once the service answers that it is set up (or a draft is kept).
+    window.addEventListener("dromos:research", (event) => {
+      const d = event.detail || {};
+      const guide = $("pageGuide");
+      if ((d.outcome === "available" || d.outcome === "saved") && guide && !guide.querySelector("details[open]")) renderPageGuide();
+    });
     if (SH && $("conceptTeachers")) teachersUi = SH.teachers({ root: $("conceptTeachers"), openScale: openScaleOnFretboard, nameOf: noteScaleName });
     if (typeof MutationObserver !== "undefined" && svg()) {
       new MutationObserver(queueNeckLegend).observe(svg(), { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "data-target-role"] });

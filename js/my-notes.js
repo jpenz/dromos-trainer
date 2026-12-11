@@ -18,12 +18,19 @@
  *   stored and merges by id, the newest change winning, so two tabs never
  *   wipe each other's notes and a deleted note stays deleted.
  *
- * A note: { id, text, scale, topic, pinned, created, updated }.
+ * A note: { id, text, scale, topic, pinned, created, updated, research? }.
  *   text: plain text, trimmed, 1 to 2,000 characters, line breaks kept.
  *   scale: a library scale id ("nikriz"), a saved board's id ("my:abc"), or
  *     null for a general note. A note belongs to the scale, not the key.
  *   topic: one of the teachers' topic ids, or null.
  *   created, updated: ISO times.
+ *   research (only when the player ran "Research" and kept it): an AI draft,
+ *     { at, model, blocks: [{ text, sources: [index] }], sources: [{ url,
+ *     title, host, kind }], stale }. It is checked on every load and import
+ *     exactly as api/_lib/research.js checks what the service returns:
+ *     anything malformed is dropped, a block with no source is dropped, and
+ *     with no block left there is no research. stale: the note's text was
+ *     edited after the research was made.
  *
  * Saving can fail (a full or private store). It never throws into the page:
  * the note stays for the visit and failed() is true until a save succeeds.
@@ -44,6 +51,9 @@
   const BACKUPS = 2;                  // raw copies kept after a lossy load
   const FIELDS = ["Scale", "Date", "Pinned", "Topic", "Id", "Scale id", "Created", "Updated"];
   const has = (o, k) => !!o && Object.prototype.hasOwnProperty.call(o, k);
+  const RESEARCH_MARK = "~~~ AI research ~~~";
+  const RESEARCH_LINE = "Research data: ";
+  const RESEARCH_MAX = 24000;         // the data line of one note's research, in characters
 
   // The storage key of one player's notes.
   function keyFor(profile) { return KEY + ":" + String(profile == null ? "default" : profile); }
@@ -66,7 +76,152 @@
     if (!created) return null;
     const scale = typeof raw.scale === "string" && SCALE_RE.test(raw.scale) ? raw.scale : null;
     const topic = typeof raw.topic === "string" && topicIds().indexOf(raw.topic) >= 0 ? raw.topic : null;
-    return { id, text, scale, topic, pinned: raw.pinned === true, created, updated: validTime(raw.updated) || created };
+    const note = { id, text, scale, topic, pinned: raw.pinned === true, created, updated: validTime(raw.updated) || created };
+    const research = cleanResearch(raw.research);
+    if (research) note.research = research;
+    return note;
+  }
+  // ---- research: the same rules as api/_lib/research.js -----------------------------
+  const R = Object.freeze({ blocks: 8, blockChars: 600, sources: 10, titleChars: 120, modelChars: 80 });
+  // ---- NORMALISER CORE: identical in api/_lib/research.js and js/my-notes.js ----
+  const BLOCKED = ["facebook.com", "fb.com", "fb.me", "fb.watch", "fb.gg", "facebook.net", "fbcdn.net", "m.me", "messenger.com",
+    "instagram.com", "threads.net", "linkedin.com", "lnkd.in", "licdn.com", "tiktok.com", "x.com", "twitter.com", "t.co", "wa.me", "whatsapp.com"];
+  const VIDEO = ["youtube.com", "youtu.be", "youtube-nocookie.com", "vimeo.com"];
+  const FORUM = ["reddit.com", "stackexchange.com", "quora.com", "mudcat.org", "thesession.org", "discourse.org"];
+  const PAPER = ["academia.edu", "jstor.org", "researchgate.net", "semanticscholar.org", "arxiv.org", "doi.org",
+    "ikee.lib.auth.gr", "pergamos.lib.uoa.gr", "dspace.lib.uoi.gr", "nemertes.library.upatras.gr", "dione.lib.unipi.gr",
+    "hellanicus.lib.aegean.gr", "ir.lib.uth.gr"];
+  // Two-letter country codes (ISO 3166-1, plus uk), for ".ac.<cc>" university hosts.
+  const COUNTRIES = ("ad ae af ag ai al am ao aq ar as at au aw ax az ba bb bd be bf bg bh bi bj bl bm bn bo bq br bs bt bv bw by bz " +
+    "ca cc cd cf cg ch ci ck cl cm cn co cr cu cv cw cx cy cz de dj dk dm do dz ec ee eg eh er es et fi fj fk fm fo fr ga gb gd ge gf " +
+    "gg gh gi gl gm gn gp gq gr gs gt gu gw gy hk hm hn hr ht hu id ie il im in io iq ir is it je jm jo jp ke kg kh ki km kn kp kr kw " +
+    "ky kz la lb lc li lk lr ls lt lu lv ly ma mc md me mf mg mh mk ml mm mn mo mp mq mr ms mt mu mv mw mx my mz na nc ne nf ng ni nl " +
+    "no np nr nu nz om pa pe pf pg ph pk pl pm pn pr ps pt pw py qa re ro rs ru rw sa sb sc sd se sg sh si sj sk sl sm sn so sr ss st " +
+    "sv sx sy sz tc td tf tg th tj tk tl tm tn to tr tt tv tw tz ua ug uk um us uy uz va vc ve vg vi vn vu wf ws ye yt za zm zw").split(" ");
+  const LOCAL_TLDS = ["local", "lan", "internal", "localhost", "test", "invalid"];
+  const REDIRECT_PATH = /^\/(?:url|l\.php|redirect|out|away)(?:[/.?;]|$)/i;
+  const URL_MAX = 500;
+  const hostIn = (host, list) => list.some((d) => host === d || host.endsWith("." + d));
+  function sourceKind(host) {
+    const labels = host.split(".");
+    if (hostIn(host, VIDEO)) return "Video";
+    if (hostIn(host, FORUM) || labels[0] === "forum" || labels[0] === "forums") return "Forum";
+    if (hostIn(host, PAPER) || (labels[labels.length - 1] === "gr" && labels.slice(0, -1).some((l) => l === "lib" || l === "dspace"))) return "Thesis or paper";
+    const n = labels.length;
+    if (labels[n - 1] === "edu" || (n >= 3 && labels[n - 2] === "ac" && COUNTRIES.indexOf(labels[n - 1]) >= 0)) return "University page";
+    return "Web page";
+  }
+  // Hidden characters that can reorder or hide text: zero-width marks, direction marks and overrides, isolates, BOM.
+  const INVISIBLE = /[​-‏‪-‮⁦-⁩﻿]/g;
+  const CONTROL = /[\u0000-\u001f\u007f-\u009f]/g;
+  const ENT_NAMES = { amp: "&", lt: "<", gt: ">", quot: "\"", apos: "'", nbsp: " " };
+  const ENTITY = /&(?:(amp|lt|gt|quot|apos|nbsp)|#(\d{1,7})|#[xX]([0-9a-fA-F]{1,6}));/g;
+  // A leftover entity after the one decode (double-encoded text), with any "amp;" chain before it.
+  const ENTITY_ANY = /&(?:amp;)*(?:amp|lt|gt|quot|apos|nbsp|#\d{1,7}|#[xX][0-9a-fA-F]{1,6});/g;
+  const TAG = /<\/?[A-Za-z!?][^<>]*>/g;
+  function entity(m, name, dec, hex) {
+    if (name) return ENT_NAMES[name];
+    const code = dec ? parseInt(dec, 10) : parseInt(hex, 16);
+    return code > 0 && code <= 0x10ffff && (code < 0xd800 || code > 0xdfff) ? String.fromCodePoint(code) : "";
+  }
+  // One cleaning step after the single entity decode. Run until nothing changes, so the
+  // result is a fixed point: cleaning it again gives the same text (no drift on reload).
+  function tidy(t) {
+    return t.replace(INVISIBLE, "").replace(/^[ \t]*#{1,6}[ \t]+/gm, "").replace(CONTROL, " ").replace(ENTITY_ANY, "").replace(TAG, " ")
+      .replace(/!?\[([^\[\]]*)\]\([^()\s]*\)/g, "$1")
+      .replace(/\*\*([^*]+?)\*\*/g, "$1").replace(/__([^_]+?)__/g, "$1").replace(/`([^`]+?)`/g, "$1")
+      .replace(/\s+/g, " ").trim();
+  }
+  // Plain text: entities decoded once; tags, paired markdown emphasis, heading marks,
+  // hidden and control characters out; one line. A lone "#", "_" or "<" stays.
+  function plainText(value, max) {
+    let t = (typeof value === "string" ? value : "").replace(ENTITY, entity);
+    for (let i = 0, prev = null; i < 12 && t !== prev; i++) { prev = t; t = tidy(t); }
+    if (max && t.length > max) t = t.slice(0, max - 1).trimEnd() + "…";
+    return t;
+  }
+  // A host, checked: lower case, trailing dots and a leading "www." off. "" when not a public name.
+  function publicHost(name) {
+    const host = String(name || "").toLowerCase().replace(/\.+$/, "").replace(/^(?:www\.)+/, "");
+    const labels = host.split(".");
+    if (!host || labels.length < 2 || labels.some((l) => !l) || /[^a-z0-9.-]/.test(host)) return "";
+    if (/^[0-9]+$/.test(labels[labels.length - 1]) || /^0x/.test(labels[0])) return "";
+    if (LOCAL_TLDS.indexOf(labels[labels.length - 1]) >= 0) return "";
+    return host;
+  }
+  // Another web address inside this one's path or query (plain or percent-encoded) on a blocked host.
+  function carriesBlocked(rest) {
+    let t = rest;
+    for (let i = 0; i < 4; i++) {
+      const re = /https?:(?:\/|\\|%2f|%5c)*([^/\\?#\s&"'<>%]+)/gi;
+      let m;
+      while ((m = re.exec(t))) {
+        const auth = m[1].slice(m[1].lastIndexOf("@") + 1).replace(/:\d*$/, "");
+        const h = String(auth).toLowerCase().replace(/\.+$/, "").replace(/^(?:www\.)+/, "");
+        if (h && hostIn(h, BLOCKED)) return true;
+      }
+      let next = t;
+      try { next = decodeURIComponent(t); } catch (error) { next = t.replace(/%3a/gi, ":").replace(/%2f/gi, "/"); }
+      if (next === t) break;
+      t = next;
+    }
+    return false;
+  }
+  // A source's address -> { url, host }, or null when it must not be shown.
+  function cleanUrl(value) {
+    if (typeof value !== "string" || typeof URL !== "function") return null;
+    const raw = value.trim();
+    if (!raw || raw.length > URL_MAX) return null;
+    let u;
+    try { u = new URL(raw); } catch (error) { return null; }
+    if (u.protocol !== "http:" && u.protocol !== "https:") return null;
+    if (u.username || u.password) return null;
+    const host = publicHost(u.hostname);
+    if (!host || hostIn(host, BLOCKED)) return null;
+    if (REDIRECT_PATH.test(u.pathname)) return null;
+    if (carriesBlocked(u.pathname + u.search + u.hash)) return null;
+    u.hostname = u.hostname.replace(/\.+$/, "");
+    const url = u.href;
+    if (url.length > URL_MAX) return null;
+    return { url, host };
+  }
+  // The research's blocks and sources, made safe. -> { blocks, sources, model } or null when no block keeps a source.
+  function normaliseParts(raw, L) {
+    const r = raw && typeof raw === "object" ? raw : {};
+    const kept = new Map(), byUrl = new Map();
+    (Array.isArray(r.sources) ? r.sources : []).forEach((x, i) => {
+      if (!x || typeof x !== "object") return;
+      const c = cleanUrl(x.url);
+      if (!c) return;
+      if (byUrl.has(c.url)) { kept.set(i, byUrl.get(c.url)); return; }
+      const src = { url: c.url, title: plainText(x.title, L.titleChars) || c.host, host: c.host, kind: sourceKind(c.host) };
+      byUrl.set(c.url, src);
+      kept.set(i, src);
+    });
+    const blocks = [];
+    (Array.isArray(r.blocks) ? r.blocks : []).forEach((b) => {
+      if (blocks.length >= L.blocks || !b || typeof b !== "object") return;
+      const text = plainText(b.text, L.blockChars);
+      if (!text) return;
+      const refs = [];
+      (Array.isArray(b.sources) ? b.sources : []).forEach((i) => { const x = Number.isInteger(i) ? kept.get(i) : null; if (x && refs.indexOf(x) < 0) refs.push(x); });
+      if (refs.length) blocks.push({ text, refs });
+    });
+    const sources = [];
+    blocks.forEach((b) => b.refs.forEach((x) => { if (sources.indexOf(x) < 0 && sources.length < L.sources) sources.push(x); }));
+    const out = blocks.map((b) => ({ text: b.text, sources: b.refs.map((x) => sources.indexOf(x)).filter((i) => i >= 0) })).filter((b) => b.sources.length);
+    if (!out.length) return null;
+    return { blocks: out, sources: sources.map((x) => ({ url: x.url, title: x.title, host: x.host, kind: x.kind })), model: plainText(r.model, L.modelChars) };
+  }
+  // ---- END NORMALISER CORE ----
+  // A stored, imported or received research result, checked. -> the research or null.
+  function cleanResearch(raw) {
+    if (!raw || typeof raw !== "object") return null;
+    const at = validTime(raw.at);
+    if (!at) return null;
+    const parts = normaliseParts(raw, R);
+    if (!parts) return null;
+    return { at, model: parts.model, blocks: parts.blocks, sources: parts.sources, stale: raw.stale === true };
   }
   // Pinned first, then newest first.
   function order(list) {
@@ -103,8 +258,22 @@
       "",
       n.text.split("\n").map((line) => (/^(?:~~~|\\)/.test(line) ? "\\" + line : line)).join("\n"),
       ""
-    ].join("\n"));
+    ].concat(n.research ? researchText(n.research) : []).join("\n"));
     return head.join("\n") + "\n" + blocks.join("\n");
+  }
+  // The research under a note: labelled, readable, then one data line that import reads back.
+  // A readable line that could pass for a data or source line is escaped too, and import
+  // reads only the last data line of a block, so a finding cannot stand in for the data.
+  function researchText(r) {
+    const esc = (line) => (/^(?:~~~|\\|Research data: |Source: )/.test(line) ? "\\" + line : line);
+    const lines = [RESEARCH_MARK, "AI draft, not checked. Made " + dateText(r.at) + (r.model ? " by " + r.model : "") + "." + (r.stale ? " For an earlier version of this note." : ""), ""];
+    r.blocks.forEach((b) => {
+      lines.push(esc(b.text));
+      b.sources.forEach((i) => { const x = r.sources[i]; if (x) lines.push("Source: " + x.title + " · " + x.host + (x.kind !== "Web page" ? " (" + x.kind + ")" : "") + " " + x.url); });
+      lines.push("");
+    });
+    lines.push(RESEARCH_LINE + JSON.stringify({ at: r.at, model: r.model, blocks: r.blocks, sources: r.sources.map((x) => ({ url: x.url, title: x.title })), stale: !!r.stale }), "");
+    return lines;
   }
   function exportJson(notes) {
     return JSON.stringify({ format: "dromos-notes", version: 1, notes: order(Array.from(notes || [])) }, null, 2);
@@ -119,7 +288,6 @@
   // One block: the known field lines, a white-space-only line, then the text.
   // A line that is not a known field ends the head early (a hand-edited file).
   function parseBlock(part) {
-    if (part.length > BODY_MAX + 1024) return null;
     const lines = part.split("\n");
     const fields = {};
     let i = 0;
@@ -132,9 +300,22 @@
       fields[name] = line.slice(at + 2).trim();
     }
     if (!fields.Id) return null;
-    const body = lines.slice(i);
+    let body = lines.slice(i);
+    // The research part, if any, comes out first: after its mark line (a note's own such
+    // line is escaped). Only its LAST data line is read; one too large is left out alone.
+    let research = null, researchTooLarge = false;
+    const at = body.indexOf(RESEARCH_MARK);
+    if (at >= 0) {
+      const rest = body.slice(at + 1);
+      body = body.slice(0, at);
+      let data = null;
+      for (let k = rest.length - 1; k >= 0; k--) if (rest[k].indexOf(RESEARCH_LINE) === 0) { data = rest[k]; break; }
+      if (data && data.length > RESEARCH_MAX + RESEARCH_LINE.length) researchTooLarge = true;
+      else if (data) { try { research = JSON.parse(data.slice(RESEARCH_LINE.length)); } catch (error) { research = null; } }
+    }
     if (body.reduce((n, l) => n + l.length + 1, 0) > BODY_MAX) return { tooLong: true };
     return {
+      research, researchTooLarge,
       id: fields.Id, text: trimEnd(body.map((line) => (line.charAt(0) === "\\" ? line.slice(1) : line)).join("\n")),
       scale: fields["Scale id"] && fields["Scale id"] !== "none" ? fields["Scale id"] : null,
       topic: fields.Topic && fields.Topic !== "none" ? fields.Topic : null, pinned: fields.Pinned === "yes",
@@ -333,7 +514,11 @@
       if (!t) return { ok: false, error: "empty" };
       if (t.length > LIMIT) return { ok: false, error: "long" };
       const topic = more && has(more, "topic") ? (topicIds().indexOf(more.topic) >= 0 ? more.topic : null) : note.topic;
-      if (t !== note.text || topic !== note.topic) { note.text = t; note.topic = topic; note.updated = clock(); touch(note); }
+      if (t !== note.text || topic !== note.topic) {
+        // Research made for the old text stays, marked as for an earlier version.
+        if (t !== note.text && note.research && !note.research.stale) note.research = Object.assign({}, note.research, { stale: true });
+        note.text = t; note.topic = topic; note.updated = clock(); touch(note);
+      }
       return { ok: true, note, saved: save() };
     }
     function pin(id, on) {
@@ -370,13 +555,13 @@
     function importFile(text, known) {
       const parsed = parseFile(text);
       if (parsed.error) return { error: "bad" };
-      let added = 0, skipped = 0, general = 0, dup = 0;
+      let added = 0, skipped = 0, general = 0, dup = 0, researchLeft = 0;
       const next = notes.slice();
       const clean = parsed.notes.map((raw) => (raw ? cleanNote(raw) : null));
       // A file whose notes are all unreadable is not a notes file.
       if (clean.length && !clean.some(Boolean)) return { error: "bad" };
       const at = clock();
-      clean.forEach((n) => {
+      clean.forEach((n, k) => {
         if (n && next.some((x) => x.id === n.id)) { dup++; skipped++; return; }
         if (!n || next.length >= CAP) { skipped++; return; }
         if (n.scale && typeof known === "function" && !known(n.scale)) { n.scale = null; general++; }
@@ -384,16 +569,35 @@
         revs[n.id] = at;
         delete gone[n.id];
         added++;
+        if (parsed.notes[k] && parsed.notes[k].researchTooLarge) researchLeft++;
       });
       notes = next;
       if (added) save();
-      return { added, skipped, dup, general };
+      // (researchLeft only when an AI draft was left out, so a plain import reads as before)
+      return researchLeft ? { added, skipped, dup, general, researchLeft } : { added, skipped, dup, general };
+    }
+    // A research result kept on its note (checked again here), or removed. -> { ok, note, saved }.
+    function setResearch(id, research) {
+      const note = find(id);
+      if (!note) return { ok: false, error: "missing" };
+      const r = cleanResearch(research);
+      if (!r) return { ok: false, error: "bad" };
+      note.research = r;
+      touch(note);
+      return { ok: true, note, saved: save() };
+    }
+    function clearResearch(id) {
+      const note = find(id);
+      if (!note) return { ok: false, error: "missing" };
+      delete note.research;
+      touch(note);
+      return { ok: true, note, saved: save() };
     }
     function getPref(name) { return has(prefs, name) ? prefs[name] : null; }
     function setPref(name, value) { prefs[name] = value; prefsAt[name] = clock(); return save(); }
     function draftKey(what) { return String(what); }
     return {
-      key, list, forScale, count, search, warm, add, update, pin, remove, restore, importFile, reload,
+      key, list, forScale, count, search, warm, add, update, pin, remove, restore, importFile, reload, setResearch, clearResearch,
       exportText: (nameOf) => exportText(notes, nameOf, clock()), exportJson: () => exportJson(notes),
       get: (id) => (find(id) ? Object.assign({}, find(id)) : null),
       failed: () => failed, full: () => notes.length >= CAP,
@@ -438,7 +642,7 @@
   }
 
   global.MyNotes = Object.freeze({
-    KEY, LIMIT, CAP, FILE_MAX, keyFor, create, use, current, removeAll, cleanNote, order, fold, dateText, edited,
+    KEY, LIMIT, CAP, FILE_MAX, keyFor, create, use, current, removeAll, cleanNote, cleanResearch, sourceKind, order, fold, dateText, edited,
     exportText, exportJson, parseFile
   });
 })(typeof window !== "undefined" ? window : globalThis);

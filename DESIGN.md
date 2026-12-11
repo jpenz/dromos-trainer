@@ -294,6 +294,7 @@ Five sizes and three weights. Nothing else is allowed, and a test checks it.
 - Separate regions with a surface step and spacing, not outlines. At most two nested surface levels: a panel on the background, then controls or one quiet fill on the panel.
 - Panels and cards inside panels carry no border. A card inside a panel takes `--surface-control`, `--surface-hover` or no fill, never a border plus a fill.
 - `--border-strong` is for real control edges only: inputs, selects, unselected option pills, secondary buttons and the context chips. `--border` and `--border-subtle` are for drawn marks (legend swatches, string lines, bar lines) and the disabled edge.
+- One exception, the AI draft box (`.ss-research`, and the `.ss-rbox` confirm and failure boxes that belong to it): text the app did not get from a teacher or from the player. It takes the quiet fill plus a 2 px left rule in `--border-strong` for its full height, so it reads as a third voice in every theme, including when its heading is scrolled off screen. On Stage its fill steps up to `--surface-hover`. Its heading "AI draft, not checked" is 14 px / 600 in `--text`; each finding starts with the label-style tag "AI". Nothing else may use a rule plus a fill.
 - No dashed boxes. A dashed line survives only where it means "coming next" on the neck and in its legend.
 - Hairlines are `--bw`, one CSS pixel on every screen.
 
