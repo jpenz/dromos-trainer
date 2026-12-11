@@ -41,10 +41,12 @@ test("every library scale in every key gives well-formed progressions", () => {
       assert.ok(p.label.length > 0 && p.says.length > 0, where);
       assert.doesNotMatch(p.label + p.says, /—/, where);
       assert.ok(p.steps.length >= 2 && p.steps.length <= 12, where);
+      assert.ok(["bars", "beats", "eighths"].includes(p.unit), where);
+      if (p.kind !== "phrase") assert.equal(p.unit, "bars", where);
       assert.equal(p.romans.length, p.steps.length);
       for (const s of Array.from(p.steps)) {
         assert.ok(CS.type(s.type), where);
-        assert.ok(s.bars >= 1 && s.bars <= 4, where);
+        assert.ok(Number.isInteger(s.len) && s.len >= 1 && s.len <= 8, where);
         assert.ok(s.symbol.length > 0 && s.roman.length > 0, where);
         assert.doesNotMatch(s.symbol, /^(F♭|C♭|E♯|B♯)|♭♭|♯♯/, where);
       }
@@ -61,16 +63,56 @@ test("every library scale in every key gives well-formed progressions", () => {
   }
 });
 
-test("the teachers' cadences lead, as they give them", () => {
+const cadence = (id, pc, acc) => list(id, pc, acc).find((p) => p.kind === "cadence");
+
+test("the teachers' cadences, as they give them", () => {
   // Zotos: Rast closes V to I; Hijaz closes on the minor chord a tone below.
-  assert.equal(line(list("rast", 0)[0]), "C G C");
-  assert.equal(list("rast", 0)[0].kind, "cadence");
-  assert.equal(list("rast", 0)[0].who, CP.TEACHERS.zotos);
-  assert.equal(line(list("hijaz", 2)[0]), "D Cm D");
-  assert.deepEqual(Array.from(list("hijaz", 2)[0].romans), ["I", "♭vii", "I"]);
+  assert.equal(line(cadence("rast", 0)), "C G C");
+  assert.equal(cadence("rast", 0).who, CP.TEACHERS.zotos);
+  assert.equal(line(cadence("hijaz", 2)), "D Cm D");
+  assert.deepEqual(Array.from(cadence("hijaz", 2).romans), ["I", "♭vii", "I"]);
   assert.equal(line(list("neveser", 9, "sharp")[0]), "Am E Am");
   // Pogoni minor: his cadence has the major chord on the 5th.
   assert.equal(line(list("epirus_penta_minor", 0)[0]), "Cm G Cm");
+});
+
+test("tune phrases: in the key of the score they read as the score prints them", () => {
+  const SF = win.ScaleFamilies;
+  const phrase = (id, pc, label) => list(id, pc).find((p) => p.kind === "phrase" && p.label === label);
+  const written = (p) => Array.from(p.steps, (s) => s.symbol + " " + s.len).join(", ");
+  // Each line below was read from the score by two readers (PDF pages in the data).
+  assert.equal(written(phrase("ousak_zotos", 7, "Trygona, bars 5 to 8")), "F 2, Cm 4, Gm 2, Fm 1, Gm 3");
+  assert.equal(written(phrase("ousak_zotos", 2, "Mantili, bars 38 to 39")), "C 5, Cm 2, Dm 5, Gm 2");
+  assert.equal(written(phrase("ousak_zotos", 0, "Papadia, bars 2 to 5")), "Cm 2, B♭m 1, Cm 4, E♭ 1, Fm 2, E♭ 2, B♭m 3, Cm 4, Fm 1");
+  assert.equal(written(phrase("ousak_zotos", 7, "Papigko, bars 1 to 4")), "F 2, B♭ 2, Gm 2, Cm 2");
+  assert.equal(written(phrase("ousak_zotos", 7, "Papigko, bars 13 to 16")), "F 2, B♭ 2, F 1, Fm 1, Gm 2");
+  assert.equal(written(phrase("hijaz", 2, "Mantili, bars 18 to 22")), "D 1, Cm 1, E♭° 1, D 2");
+  assert.equal(written(phrase("hijaz", 7, "Papigko, bars 18 to 20")), "G 2, C 1, Fm 1, G 8");
+  assert.equal(written(phrase("nikriz", 0, "Trygona, bars 14 to 18")), "Cm 6, D 3, E♭°7 2, G 1, Cm 3");
+  assert.equal(written(phrase("rast", 0, "Mantili, bars 2 to 9")), "C 1, G 3, C 1, G 2, C 1");
+  assert.equal(written(phrase("segiah_forum", 7, "Prevezianiko, bars 21 to 26")), "D 2, C 2, D 1, G 1");
+  // Phrases lead the list, name Zotos and the thesis, give a page, and say whose writing the chords are.
+  const ousak = list("ousak_zotos", 7);
+  assert.equal(ousak[0].kind, "phrase");
+  for (const p of ousak.filter((x) => x.kind === "phrase")) {
+    assert.equal(p.who, CP.TEACHERS.zotos);
+    assert.equal(p.src, "sarakatsianos2011");
+    assert.match(p.page, /^\d+(-\d+)?(, \d+(-\d+)?)*$/);
+    assert.match(p.says, /as the thesis writes them down from his playing/);
+    assert.ok(p.metre.length > 0);
+  }
+  // A phrase that is the same chords as the cadence is listed once.
+  assert.equal(list("hijaz", 7).filter((p) => line(p) === "G Fm G").length, 1);
+  // No slash chords anywhere: the scores print none.
+  for (const name of Object.keys(SP.PHRASES)) {
+    assert.ok(SF.ZOTOS[name], name);
+    for (const ph of SP.PHRASES[name]) {
+      assert.ok(["bars", "beats", "eighths"].includes(ph.unit));
+      for (const s of ph.steps) assert.ok(CS.type(s[1]) && Number.isInteger(s[0]) && s[2] >= 1, ph.tune);
+    }
+  }
+  // A scale that only shares notes with a dromos gets no tune phrase under its Western name.
+  assert.equal(list("ionian", 0).filter((p) => p.kind === "phrase").length, 0);
 });
 
 test("practice loops use only chords the teacher names as main, and say the order is ours", () => {

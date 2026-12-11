@@ -29,16 +29,50 @@
   const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
   const SRC = "sarakatsianos2011";
 
-  // Chord phrases from written-out tunes, keyed by the dromos as Zotos names
-  // it. Each: { tune, where, metre, steps: [[semis, type, bars]], page }.
-  // Filled only from bars that were read and checked; empty until then.
-  const PHRASES = Object.freeze({});
+  // Chord phrases from the five tunes Sarakatsianos writes out as Zotos
+  // accompanies them, keyed by the dromos in force as Zotos names it. The chord
+  // labels are the thesis author's transcription of his playing, not a chart
+  // of his own. Each bar was read twice from the score by two readers, the
+  // second without trusting the first (verify_zotos_progressions_2026-12-11).
+  // ph(tune, where, metre, unit, steps, page): steps are [semitones above the
+  // tonic, chord kind, length in `unit`]; pages are PDF pages (text, score).
+  // Left out on purpose: bars where the dromos changes inside the phrase, bars
+  // where he plays the melody and no chord, and labels the two readers read
+  // differently.
+  const ph = (tune, where, metre, unit, steps, page) => Object.freeze({ tune, where, metre, unit, steps: Object.freeze(steps.map((s) => Object.freeze(s))), page });
+  const PHRASES = Object.freeze({
+    ousak: Object.freeze([
+      ph("Trygona", "bars 5 to 8", "3/4, tsamiko", "beats", [[10, "maj", 2], [5, "min", 4], [0, "min", 2], [10, "min", 1], [0, "min", 3]], "125, 131, 187"),
+      ph("Mantili", "bars 38 to 39", "7/8, kalamatianos", "eighths", [[10, "maj", 5], [10, "min", 2], [0, "min", 5], [5, "min", 2]], "138, 194"),
+      ph("Papadia", "bars 2 to 5", "5/4", "beats", [[0, "min", 2], [10, "min", 1], [0, "min", 4], [3, "maj", 1], [5, "min", 2], [3, "maj", 2], [10, "min", 3], [0, "min", 4], [5, "min", 1]], "141, 197"),
+      ph("Papigko", "bars 1 to 4", "2/4", "beats", [[10, "maj", 2], [3, "maj", 2], [0, "min", 2], [5, "min", 2]], "147, 203"),
+      ph("Papigko", "bars 13 to 16", "2/4", "beats", [[10, "maj", 2], [3, "maj", 2], [10, "maj", 1], [10, "min", 1], [0, "min", 2]], "153, 203")
+    ]),
+    hijaz: Object.freeze([
+      ph("Mantili", "bars 18 to 22", "7/8, kalamatianos", "bars", [[0, "maj", 1], [10, "min", 1], [1, "dim", 1], [0, "maj", 2]], "135-136, 193"),
+      ph("Papigko", "bars 18 to 20", "4/4", "beats", [[0, "maj", 2], [5, "maj", 1], [10, "min", 1], [0, "maj", 8]], "149, 204"),
+      ph("Trygona", "bar 13", "3/4, tsamiko", "beats", [[0, "maj", 1], [10, "min", 1], [0, "maj", 1]], "126, 188")
+    ]),
+    nikriz: Object.freeze([
+      ph("Trygona", "bars 14 to 18", "3/4, tsamiko", "beats", [[0, "min", 6], [2, "maj", 3], [3, "dim7", 2], [7, "maj", 1], [0, "min", 3]], "127, 188")
+    ]),
+    rast: Object.freeze([
+      ph("Mantili", "bars 2 to 9", "7/8, kalamatianos", "bars", [[0, "maj", 1], [7, "maj", 3], [0, "maj", 1], [7, "maj", 2], [0, "maj", 1]], "132-133, 192"),
+      ph("Mantili", "bars 42 to 43", "7/8, kalamatianos", "eighths", [[0, "maj", 3], [7, "maj", 4], [0, "maj", 7]], "139, 194-195")
+    ]),
+    segiah: Object.freeze([
+      ph("Prevezianiko", "bars 21 to 26", "2/4, syrtos", "bars", [[7, "maj", 2], [5, "maj", 2], [7, "maj", 1], [0, "maj", 1]], "157, 206"),
+      ph("Prevezianiko", "bars 41 to 44", "2/4, syrtos", "bars", [[7, "maj", 2], [0, "maj", 2]], "158, 207"),
+      ph("Prevezianiko", "bars 57 to 60", "2/4, syrtos", "bars", [[5, "maj", 2], [0, "maj", 2]], "159, 208")
+    ])
+  });
 
   // Harmony matrix chord kinds, in ChordShapes names.
   const BANK_TYPE = Object.freeze({ maj: "maj", min: "min", dim: "dim", aug: "aug", maj7: "maj7", m7: "min7", dom7: "dom7", m7b5: "m7b5", dim7: "dim7", m6: "min6" });
   const TRIADS = Object.freeze({ maj: true, min: true, dim: true });
 
-  const step = (chord, bars) => (chord ? Object.assign({}, chord, { bars: bars || 1 }) : null);
+  // A step is a chord with its length, counted in the progression's `unit`.
+  const step = (chord, len) => (chord ? Object.assign({}, chord, { len: len || 1 }) : null);
 
   // One ladder per scale, key and spelling: targets() and moves() are called
   // for every box of every progression on a page.
@@ -55,7 +89,8 @@
 
   // The progressions for a scale in a key.
   // scale = { id, rootPc, acc, offsets }. Returns [] when there is nothing sourced.
-  // A progression: { id, kind, label, who, src, page, ours, says, steps: [chord + bars], romans }.
+  // A progression: { id, kind, label, who, src, page, ours, says, unit, metre?, steps: [chord + len], romans }.
+  // `unit` is what `len` counts: "bars", or "beats" or "eighths" in a tune phrase.
   function forScale(scale) {
     const SC = global.ScaleChords, CP = global.ChordPractice;
     if (!SC || !CP || !scale) return [];
@@ -65,6 +100,8 @@
     const teacherName = (id) => (has(CP.TEACHERS, id) ? CP.TEACHERS[id] : "");
     const chords = (list) => (list || []).map((c) => L.chordAt(c.semis, c.type)).filter(Boolean);
     const add = (p) => {
+      if (!p.unit) p.unit = "bars";
+      if (p.steps.some((s) => !s)) return;   // a phrase is shown whole or not at all
       p.steps = p.steps.filter(Boolean);
       if (p.steps.length < 2) return;
       p.romans = p.steps.map((s) => s.roman);
@@ -121,8 +158,9 @@
     if (name && has(PHRASES, name)) {
       PHRASES[name].forEach((ph, n) => {
         add({
-          id: "phrase-" + name + "-" + n, kind: "phrase", label: ph.tune, who: teacherName("zotos"), src: SRC, page: ph.page, ours: false,
-          says: "As Zotos plays it in " + ph.tune + (ph.where ? ", " + ph.where : "") + (ph.metre ? " (" + ph.metre + ")" : "") + ".",
+          id: "phrase-" + name + "-" + n, kind: "phrase", label: ph.tune + ", " + ph.where, who: teacherName("zotos"), src: SRC, page: ph.page, ours: false,
+          unit: ph.unit, metre: ph.metre,
+          says: "As Zotos accompanies " + ph.tune + ", " + ph.where + " (" + ph.metre + "). The chords are as the thesis writes them down from his playing.",
           steps: ph.steps.map((s) => step(L.chordAt(s[0], s[1]), s[2]))
         });
       });
