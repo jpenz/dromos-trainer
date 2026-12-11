@@ -166,3 +166,13 @@ Register `js/scale-families.js`, `js/teaching-notes.js`, `js/scale-progressions.
 - Concepts has "What the teachers say" above the research shelf: seven topics, search, each note with teacher, source and page. `#concepts?topic=<id>` links to a topic.
 - A note or family line reads on its own (it names its family, its rule and its player); a test enforces it. A statement shown as a family line or a move is not repeated as a teacher note.
 
+## As built in v124 (my notes), after the design and code reviews
+
+- `js/my-notes.js` (`window.MyNotes`): the player's own notes, one localStorage key per player (`dromos-my-notes-v1:<profileId>`). A note belongs to a scale (any key), a saved board, or nothing (General). Nothing in it makes a network call; tests run the Coach context and the share links with notes present and find no note text.
+- A "Note" button beside Set root and About opens the sheet, scrolls to My notes and focuses a new-note editor. On phones Share moved into Settings so the row stays on one line and the neck does not move.
+- Sheet order: Scale notes, My notes, Family, Moves to, Tunes, What the teachers say, Sources. The player's notes sit on a quiet card with no speaker label; teacher notes stay plain text.
+- Edit and Pin on each note; Delete note is inside the editor and gives Undo. A draft is kept through key changes, page switches, Escape and Cancel until Save or Clear.
+- Two tabs on one player merge by note id on every save; deleted ids are remembered; a lossy load is backed up before the next save.
+- Concepts: "Teachers / My notes" switch. My notes is grouped by scale with filter chips, search, Add a note under the search box, and Export / Import of a plain text file that round-trips without loss.
+- Not built here: Research a note. `noteHtml` has a slot under a note for it.
+

@@ -28,6 +28,9 @@
   const CP = () => global.ChordPractice;
   const PV = () => global.ProgressionsView;
   const SP = () => global.ScalePicker;
+  const MN = () => global.MyNotes;
+  // The one polite live region of each component (the sheet's sits after it; Concepts has its status line).
+  const LIVE = 'role="status" aria-live="polite"';
   const SHARP = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"];
   const FLAT = ["C", "D♭", "D", "E♭", "E", "F", "G♭", "G", "A♭", "A", "B♭", "B"];
   const rootName = (pc, acc) => (acc === "sharp" ? SHARP : FLAT)[mod12(pc)];
@@ -182,7 +185,7 @@
     const offsets = Array.from(cur.offsets);
     const key = rootName(cur.rootPc, cur.acc);
     return {
-      id: "notes", label: "Notes",
+      id: "notes", label: "Scale notes",
       note: entry && entry.note ? entry.note : "",
       key,
       names: Array.from(L.spell(key, offsets, { prefer: cur.acc === "sharp" ? "sharp" : "flat" })),
@@ -258,6 +261,19 @@
   }
   // Which band a section sits in: the scale, what the teachers say, the sources.
   function bandOf(id) { return id === "teachers" ? "teachers" : id === "sources" ? "sources" : "scale"; }
+  // The player's notes on this scale (any key): a library id, a saved board's
+  // "my:" id, or nothing for a board that is neither (it has no notes of its own).
+  function mineScale(cur) {
+    if (!cur) return null;
+    if (typeof cur.noteScale === "string" && cur.noteScale) return cur.noteScale;
+    return cur.id && SL() && SL().get(cur.id) ? cur.id : null;
+  }
+  // The section: the scale's notes, and the name the empty line and the editor use.
+  function mineSection(scale, store) {
+    if (!scale || !store || typeof store.forScale !== "function") return null;
+    const board = /^my:/.test(scale);
+    return { id: "mine", label: "My notes", scale, board, scaleName: board ? "" : scaleName(scale), notes: Array.from(store.forScale(scale)) };
+  }
 
   // The whole sheet for a scale in a key.
   // opts = {
@@ -265,6 +281,8 @@
   //   notes: more teacher notes, first (the Chords page: each teacher's chords),
   //   sources: more sources the page cites ({ id, ... } from cited()),
   //   link: { topic, text }: a way to the teachers' notes on Concepts,
+  //   mine: the player's notes (a MyNotes store): their notes on this scale,
+  //     second, after the scale's notes (the sheet passes it; the hosts pass nothing),
   // }. A board with no library scale (a saved or changed one) has its notes only.
   // -> { title, sections: [{ id, label, band, ... }] } with the empty ones dropped.
   function sheetModel(cur, opts) {
@@ -273,6 +291,8 @@
     const lib = cur.id && SL() && SL().get(cur.id) ? cur.id : "";
     const here = Object.assign({}, cur, { id: lib });
     const sections = [notesSection(here)];
+    // The player's notes come second, right under the scale's own notes.
+    if (o.mine) sections.push(mineSection(mineScale(cur), o.mine));
     if (lib) {
       sections.push(familySection(lib), movesSection(here));
       if (o.tunes !== false) sections.push(tunesSection(lib));
@@ -310,11 +330,12 @@
     const q = String(query == null ? "" : query).trim();
     if (tn && q.length >= SEARCH_MIN) {
       const notes = Array.from(tn.search(q)).map(noteModel);
-      return { mode: "search", topic: t, notes, message: notes.length ? "" : "No note matches", clear: !notes.length };
+      return { mode: "search", topic: t, notes, message: notes.length ? "" : "No notes match.", clear: !notes.length };
     }
     return { mode: "topic", topic: t, notes: tn ? Array.from(tn.forTopic(t)).map(noteModel) : [], message: q.length ? "Type two letters to search." : "", clear: false };
   }
-  // "#concepts?topic=chords" -> { topic: "chords" }; "#concepts" -> { topic: "" };
+  // "#concepts?topic=chords" -> { topic: "chords", notes: "" }; "#concepts" -> { topic: "", notes: "" };
+  // "#concepts?notes=mine" -> { topic: "", notes: "mine" };
   // null for any other hash. A broken address never throws.
   function parseHash(hash) {
     const m = /^#concepts(?:\?(.*))?$/.exec(String(hash || ""));
@@ -322,7 +343,8 @@
     const p = /(?:^|&)topic=([^&]*)/.exec(m[1] || "");
     let raw = "";
     if (p) { try { raw = decodeURIComponent(p[1]); } catch (error) { raw = ""; } }
-    return { topic: TOPIC_RE.test(raw) && topics().some((t) => t.id === raw) ? raw : "" };
+    const mine = /(?:^|&)notes=mine(?:&|$)/.test(m[1] || "");
+    return { topic: TOPIC_RE.test(raw) && topics().some((t) => t.id === raw) ? raw : "", notes: mine ? "mine" : "" };
   }
   function topicHash(topic) { return "#concepts?topic=" + encodeURIComponent(topicOr(topic)); }
 
@@ -347,11 +369,15 @@
     const links = o.onNeck && m.scales.length
       ? m.scales.map((s) => `<a class="ss-onneck" href="#fretboard" data-ss-scale="${esc(s.id)}">${esc(s.name + " on the neck")}</a>`).join("") : "";
     const inline = o.cite !== "full";
+    // kind: "teacher" and "chords" are plain text with a speaker; "mine" (the
+    // player's own) has no speaker and sits on its own surface. A third kind
+    // (a research block under a note, with its own label and sources) can come
+    // in through o.under without looking like either.
     return `<li class="ss-note ss-note-${esc(m.kind || "teacher")}">${m.who ? `<span class="ss-who">${esc(m.who)}</span>` : ""}` +
       chords + (m.cadence ? `<span class="ss-cadence">${esc(m.cadence)}</span>` : "") +
-      `<span class="ss-says">${greekHtml(m.says)}</span>` +
+      `<span class="ss-says${o.clamp ? " ss-clamp" : ""}">${greekHtml(m.says)}</span>` +
       (inline ? (cite ? " " + cite : "") + (links ? `<span class="ss-foot">${links}</span>` : "")
-        : (cite || links ? `<span class="ss-foot">${cite}${links}</span>` : "")) + "</li>";
+        : (cite || links ? `<span class="ss-foot">${cite}${links}</span>` : "")) + (o.tail || "") + (o.under || "") + "</li>";
   }
   function saidHtml(x, show) {
     if (!x || !x.text) return "";
@@ -383,6 +409,9 @@
       body = (shown.length ? `<ul class="ss-list ss-notes">${shown.map((m, i) => noteHtml(m, { cite: "page", showCite: show[i], chips: ui.chips })).join("")}</ul>` : "") +
         (more ? `<button type="button" class="nx-btn ss-more" data-ss-more aria-expanded="${n === s.notes.length}">${n === s.notes.length ? "Show fewer" : "Show " + (s.notes.length - n) + " more"}</button>` : "") +
         (s.link ? `<a class="ss-link ss-topiclink" href="${esc(topicHash(s.link.topic))}" data-ss-topic-link="${esc(s.link.topic)}">${esc(s.link.text)}</a>` : "");
+    } else if (s.id === "mine") {
+      const st = ui.mineStore || null;
+      body = mineBodyHtml(s.notes, ui.mine || {}, { pre, total: s.notes.length, scaleName: s.scaleName, board: s.board, full: !!(st && st.full()), failed: !!(st && st.failed()) });
     } else if (s.id === "sources") {
       body = `<ul class="ss-list ss-sources">${s.sources.map((x) => `<li>${x.url ? `<a class="ss-srclink" href="${esc(x.url)}" target="_blank" rel="noopener">${greekHtml(x.cite)}</a>` : greekHtml(x.cite)}${x.type ? ` <span class="ss-type">${esc(cap(x.type))}</span>` : ""}</li>`).join("")}</ul>`;
     }
@@ -397,6 +426,382 @@
       else bands.push({ id: s.band, html: sectionHtml(s, pre, ui) });
     });
     return bands.map((b) => `<div class="ss-band ss-band-${b.id}">${b.html}</div>`).join("");
+  }
+
+  // ============================ the player's notes ================================
+  // The same list, editor and actions on the sheet and on Concepts. A note is
+  // the player's own: no speaker label, no citation, its own quiet surface, and
+  // its text escaped like any other. The words come from MyNotes; nothing is sent.
+  const MINE_ATTRS = ["data-ss-mine-add", "data-ss-mine-edit", "data-ss-mine-pin", "data-ss-mine-del", "data-ss-mine-undo", "data-ss-mine-more",
+    "data-ss-mine-save", "data-ss-mine-cancel", "data-ss-mine-clear", "data-ss-mine-expand", "data-ss-mine-text", "data-ss-mine-topic", "data-ss-group", "data-ss-mine-page"];
+  const COUNT_FROM = 200;   // the live count shows within 200 characters of the limit
+  const CLAMP_LINES = 6;    // a longer note shows six lines and "Show all"
+  const CLAMP_CHARS = 300;
+  const CLAMP_SHOWN = 900;  // more than six lines hold at any width
+  const PAGE = 50;          // Concepts draws 50 notes at a time
+  const later = (fn, ms) => (typeof setTimeout === "function" ? setTimeout(fn, ms) : 0);
+  const cancel = (id) => { if (id && typeof clearTimeout === "function") clearTimeout(id); };
+  const num = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  const ORPHAN = "From a board you deleted";
+  const SAVE_FAILED = "Could not save on this device. The note is kept only until you close or reload the app.";
+  // A note saved, pinned or deleted changes the sheet's height below the
+  // reader's eye; the browser's scroll anchoring would then move the page to
+  // keep what follows still. For that one redraw the page stays where it is.
+  function holdScroll(doc) {
+    const se = doc && (doc.scrollingElement || doc.documentElement);
+    if (!se || !se.style) return;
+    se.style.overflowAnchor = "none";
+    later(() => { se.style.overflowAnchor = ""; }, 250);
+  }
+  // A note as noteHtml draws it: kind "mine", no speaker, no source.
+  function mineModel(n) { return { id: n.id, kind: "mine", who: "", says: n.text, source: null, scales: [] }; }
+  // A note long enough to clamp: more than six lines or more than about six lines of text.
+  function longNote(text) {
+    const t = String(text || "");
+    return t.split("\n").length > CLAMP_LINES || t.length > CLAMP_CHARS;
+  }
+  // "My notes (2)" after the closed sheet's title on a phone.
+  function countText(n) { return "My notes (" + n + ")"; }
+  function mineDate(n) {
+    const mn = MN();
+    if (!mn) return "";
+    return mn.dateText(n.created) + (mn.edited(n) ? " · edited" : "");
+  }
+  // Ctrl or Cmd: Apple devices say Cmd.
+  function saveKeys() {
+    const nav = global.navigator || {};
+    const p = String((nav.userAgentData && nav.userAgentData.platform) || nav.platform || "");
+    return (/mac|iphone|ipad|ipod/i.test(p) ? "Cmd" : "Ctrl") + "+Enter saves. Esc closes.";
+  }
+  // The import's result, in one or two plain sentences.
+  function importText(r) {
+    if (!r || r.error) return "This file is not a Dromos notes export. Nothing changed.";
+    const out = [];
+    const dup = r.dup == null ? r.skipped : r.dup;
+    const other = Math.max(0, (r.skipped || 0) - (dup || 0));
+    if (!r.added) out.push(dup ? "These notes are already here. Nothing added." : "This file has no notes to add. Nothing added.");
+    else {
+      out.push("Added " + (r.added === 1 ? "1 note." : r.added + " notes."));
+      if (dup) out.push(dup === 1 ? "1 was already here." : dup + " were already here.");
+    }
+    if (r.general) out.push(r.general === 1 ? "1 had a scale this app does not know and was added as General." : r.general + " had a scale this app does not know and were added as General.");
+    if (other) out.push(other === 1 ? "1 could not be read." : other + " could not be read.");
+    return out.join(" ");
+  }
+
+  // ---- the Concepts list, grouped by scale ----
+  // -> [{ key, name, scale, notes }], groups ordered by their newest note, pinned first inside.
+  function mineGroups(notes, nameOf) {
+    const map = new Map();
+    Array.from(notes || []).forEach((n) => {
+      const name = n.scale ? (typeof nameOf === "function" ? nameOf(n.scale) : "") : "General";
+      const key = n.scale ? (name ? n.scale : "orphan") : "general";
+      if (!map.has(key)) map.set(key, { key, name: name || ORPHAN, scale: key === "orphan" || key === "general" ? null : n.scale, notes: [] });
+      map.get(key).notes.push(n);
+    });
+    const groups = Array.from(map.values());
+    groups.forEach((g) => { g.notes = MN() ? Array.from(MN().order(g.notes)) : g.notes; g.newest = g.notes.reduce((a, n) => (n.created > a ? n.created : a), ""); });
+    return groups.sort((a, b) => (a.newest < b.newest ? 1 : a.newest > b.newest ? -1 : (a.key < b.key ? -1 : 1)));
+  }
+
+  // u: { editing: null | "new" | id, draft, topic, restored, all, undo, open: Set }.
+  // o: { pre, concept, nameOf(id), topics: [{ id, label }], full, failed, total, scaleName, board }.
+  function mineEditorHtml(o, u, note) {
+    const general = o.concept && (!note || !note.scale);
+    const topic = u.topic || "";
+    const label = note ? "Edit note" : o.concept ? "New note" : o.board ? "New note on this board" : "New note on " + (o.scaleName || "this scale");
+    return `<div class="ss-editor" data-ss-mine-editor>` +
+      `<label class="ss-elabel" for="${o.pre}MineText">${esc(label)}</label>` +
+      `<textarea id="${o.pre}MineText" class="ss-textarea" rows="4" maxlength="${MN() ? MN().LIMIT : 2000}" data-ss-mine-text="${note ? esc(note.id) : "new"}"></textarea>` +
+      (u.restored ? `<span class="ss-draftline"><span class="ss-drafttext">Draft restored.</span><button type="button" class="ss-mact" data-ss-mine-clear>Clear</button></span>` : "") +
+      (general && o.topics && o.topics.length ? `<span class="ss-topicpick"><label class="ss-elabel" for="${o.pre}MineTopic">Topic</label>` +
+        `<select id="${o.pre}MineTopic" class="ss-select" data-ss-mine-topic><option value="">No topic</option>${o.topics.map((t) =>
+          `<option value="${esc(t.id)}"${t.id === topic ? " selected" : ""}>${esc(t.label)}</option>`).join("")}</select></span>` : "") +
+      `<span class="ss-erow"><button type="button" class="ss-save" data-ss-mine-save>Save</button>` +
+      `<button type="button" class="nx-btn ss-cancel" data-ss-mine-cancel>Cancel</button><span class="ss-count" hidden></span>` +
+      (note ? `<button type="button" class="ss-mact ss-delete" data-ss-mine-del="${esc(note.id)}">Delete note</button>` : "") + `</span>` +
+      `<span class="ss-hint">${esc(saveKeys())}</span></div>`;
+  }
+  function minePlace(n, o) {
+    if (!o.concept) return "";
+    const topic = n.topic && o.topics ? (o.topics.find((t) => t.id === n.topic) || {}).label : "";
+    if (!n.scale) return `<span class="ss-mplace">${esc("General" + (topic ? " · " + topic : ""))}</span>`;
+    const name = typeof o.nameOf === "function" ? o.nameOf(n.scale) : "";
+    return (name ? `<a class="ss-onneck" href="#fretboard" data-ss-scale="${esc(n.scale)}">${esc(name + " on the neck")}</a>` : "") +
+      (topic ? `<span class="ss-mplace">${esc(topic)}</span>` : "");
+  }
+  function mineItemHtml(n, u, o) {
+    if (u.editing === n.id) return `<li class="ss-note ss-note-mine ss-note-editing">${mineEditorHtml(o, u, n)}</li>`;
+    const id = esc(n.id);
+    const long = longNote(n.text);
+    const open = long && u.open && u.open.has(n.id);
+    const tail = (long ? `<button type="button" class="ss-mact ss-expand" data-ss-mine-expand="${id}" aria-expanded="${!!open}">${open ? "Show less" : "Show all"}</button>` : "") +
+      `<span class="ss-foot ss-mfoot"><span class="ss-mdate">${esc(mineDate(n))}</span>${minePlace(n, o)}</span>` +
+      `<span class="ss-mactions"><button type="button" class="ss-mact" data-ss-mine-edit="${id}">Edit</button>` +
+      `<button type="button" class="ss-mact ss-pin" data-ss-mine-pin="${id}" aria-pressed="${n.pinned}">${n.pinned ? "Pinned" : "Pin"}</button></span>`;
+    // A clamped note draws only what six lines can show: a long list stays light.
+    const m = mineModel(n);
+    if (long && !open) m.says = n.text.split("\n").slice(0, CLAMP_LINES + 1).join("\n").slice(0, CLAMP_SHOWN);
+    return noteHtml(m, { showCite: false, clamp: long && !open, tail });
+  }
+  const undoHtml = () => `<li class="ss-note ss-note-mine ss-undo"><span class="ss-says">Note deleted.</span><button type="button" class="nx-btn ss-undobtn" data-ss-mine-undo>Undo</button></li>`;
+  function listHtml(items, u, o, undoAt) {
+    const html = items.map((x) => mineItemHtml(x, u, o));
+    if (u.undo && undoAt != null) html.splice(Math.min(undoAt, html.length), 0, undoHtml());
+    return html.length ? `<ul class="ss-list ss-notes ss-mnotes">${html.join("")}</ul>` : "";
+  }
+  function addHtml(u, o) {
+    return u.editing === "new" ? mineEditorHtml(o, u, null)
+      : o.full ? `<p class="ss-text ss-mmsg">You have ${num(MN() ? MN().CAP : 500)} notes, the most this device keeps. Delete one to add another.</p>`
+        : `<button type="button" class="nx-btn ss-madd" data-ss-mine-add>Add a note</button>`;
+  }
+  // The sheet's section: the notes on this scale (three, then "Show N more"), then Add a note.
+  function mineBodyHtml(notes, u, o) {
+    const all = Array.from(notes || []);
+    const editingHidden = u.editing && u.editing !== "new" && all.findIndex((n) => n.id === u.editing) >= VISIBLE_NOTES;
+    const n = visibleCount(all.length, !!u.all || editingHidden);
+    const more = all.length > SHOW_ALL_UPTO;
+    const empty = !all.length && !u.undo && u.editing !== "new";
+    return (empty ? `<p class="ss-text ss-mempty">${esc(o.board ? "No notes on this board yet." : "No notes on " + (o.scaleName || "this scale") + " yet. They show in every key.")}</p>` : "") +
+      listHtml(all.slice(0, n), u, o, u.undo ? u.undo.index : null) +
+      (more ? `<button type="button" class="nx-btn ss-more" data-ss-mine-more aria-expanded="${n === all.length}">${n === all.length ? "Show fewer" : "Show " + (all.length - n) + " more"}</button>` : "") +
+      addHtml(u, o) +
+      (o.failed ? `<p class="ss-text ss-mmsg">${SAVE_FAILED}</p>` : "");
+  }
+  // Concepts: grouped under their scales, a chip row to filter, at most `shown` notes drawn.
+  // v = { notes (after search), groups, group (the chip), shown }.
+  function conceptsMineHtml(v, u, o) {
+    let left = v.shown;
+    const parts = [];
+    v.groups.forEach((g) => {
+      if (v.group !== "all" && g.key !== v.group) return;
+      const undoHere = u.undo && u.undo.group === g.key;
+      if (left <= 0 && !undoHere) return;
+      const items = g.notes.slice(0, Math.max(0, left));
+      left -= items.length;
+      parts.push(`<section class="ss-mgroup" aria-labelledby="${o.pre}G-${esc(g.key)}"><h3 class="ss-mgh" id="${o.pre}G-${esc(g.key)}">${esc(g.name)}</h3>` +
+        listHtml(items, u, o, undoHere ? u.undo.index : null) + `</section>`);
+    });
+    // An Undo whose group has no other note keeps its place under its heading.
+    if (u.undo && !v.groups.some((g) => g.key === u.undo.group)) {
+      parts.push(`<section class="ss-mgroup"><h3 class="ss-mgh">${esc(u.undo.name)}</h3><ul class="ss-list ss-notes ss-mnotes">${undoHtml()}</ul></section>`);
+    }
+    const total = v.groups.filter((g) => v.group === "all" || g.key === v.group).reduce((a, g) => a + g.notes.length, 0);
+    const rest = total - v.shown;
+    return parts.join("") +
+      (rest > 0 ? `<button type="button" class="nx-btn ss-more" data-ss-mine-page>Show ${Math.min(PAGE, rest)} more</button>` : "");
+  }
+  function chipsHtml(groups, group) {
+    if (groups.length < 2) return "";
+    return [{ key: "all", name: "All" }].concat(groups).map((g) =>
+      `<button type="button" class="sp-lens ss-topic" data-ss-group="${esc(g.key)}" aria-pressed="${g.key === group}">${esc(g.name)}</button>`).join("");
+  }
+
+  // The actions, for either list. c = {
+  //   root, store(): the player's MyNotes store, scale(): the note's scale or null,
+  //   where(id): { group, name, index } of a note in the list as drawn (Undo's place),
+  //   render(): draw the list again, announce(text): the component's live region,
+  //   width(): the page width (a phone scrolls the editor into view),
+  // }
+  function mineControl(c) {
+    const u = { editing: null, draft: "", topic: "", restored: false, all: false, undo: null, open: new Set() };
+    const doc = c.root.ownerDocument;
+    const q = (sel) => c.root.querySelector(sel);
+    const sel = (attr, v) => (v == null ? `[${attr}]` : `[${attr}="${typeof CSS !== "undefined" && CSS.escape ? CSS.escape(v) : v}"]`);
+    function focus(attr, v, into) {
+      const el = q(sel(attr, v));
+      if (el) {
+        el.focus({ preventScroll: true });
+        if (into && typeof el.scrollIntoView === "function") el.scrollIntoView({ block: "nearest" });
+      }
+      return !!el;
+    }
+    // A draft belongs to the new note on a scale (or a general one) or to one note's edit.
+    const keyOf = (what) => (what === "new" ? "new:" + (c.scale() || "general") : "edit:" + what);
+    function reset() {
+      u.editing = null; u.draft = ""; u.topic = ""; u.restored = false; u.all = false; u.undo = null; u.open = new Set();
+    }
+    function dropUndo() { u.undo = null; }
+    // The editor's text and count are set on the element, never in the HTML,
+    // so a redraw from the page (a new key, a chord) never moves the caret.
+    function afterRender() {
+      const ta = q("[data-ss-mine-text]");
+      if (ta) {
+        if (ta.value !== u.draft) ta.value = u.draft;
+        sync(ta);
+      }
+      // "Show all" only where the text is clamped in fact.
+      if (typeof c.root.querySelectorAll === "function") c.root.querySelectorAll(".ss-clamp").forEach((says) => {
+        const b = says.parentNode && says.parentNode.querySelector("[data-ss-mine-expand]");
+        if (b) b.hidden = says.scrollHeight <= says.clientHeight + 1;
+      });
+    }
+    function sync(ta) {
+      const mn = MN();
+      const limit = mn ? mn.LIMIT : 2000;
+      const len = ta.value.length;
+      const count = q(".ss-count");
+      if (count) {
+        const show = len >= limit - COUNT_FROM;
+        const text = show ? num(len) + " of " + num(limit) + (len >= limit ? ", the most a note holds" : "") : "";
+        if (count.hidden !== !show) count.hidden = !show;
+        if (count.textContent !== text) count.textContent = text;
+      }
+      const save = q("[data-ss-mine-save]");
+      const off = !ta.value.trim();
+      if (save && save.disabled !== off) save.disabled = off;
+    }
+    function open(what) {
+      const store = c.store();
+      if (!store) return;
+      dropUndo();
+      const note = what === "new" ? null : store.get(what);
+      if (what !== "new" && !note) return;
+      u.editing = what === "new" ? "new" : note.id;
+      const d = store.draft(keyOf(u.editing));
+      u.restored = !!d;
+      u.draft = d ? d.text : note ? note.text : "";
+      u.topic = d ? d.topic : note ? note.topic || "" : "";
+      c.render();
+      const ta = q("[data-ss-mine-text]");
+      if (ta) {
+        ta.focus({ preventScroll: true });
+        ta.setSelectionRange(ta.value.length, ta.value.length);
+      }
+    }
+    // A phone: the keyboard and the dock take the lower half; the editor comes into view above them.
+    function phoneScroll(ta) {
+      if (!(c.width() > 0 && c.width() <= NARROW)) return;
+      const go = () => { if (doc.activeElement === ta && typeof ta.scrollIntoView === "function") ta.closest(".ss-editor").scrollIntoView({ block: "center" }); };
+      go();
+      later(go, 350);
+    }
+    // Cancel and Escape close the editor; the draft stays for the visit.
+    function close() {
+      const was = u.editing;
+      u.editing = null; u.draft = ""; u.topic = ""; u.restored = false;
+      c.render();
+      if (was && was !== "new" && focus("data-ss-mine-edit", was)) return;
+      focus("data-ss-mine-add");
+    }
+    function clear() {
+      const store = c.store();
+      if (!store || !u.editing) return;
+      store.clearDraft(keyOf(u.editing));
+      const note = u.editing === "new" ? null : store.get(u.editing);
+      u.draft = note ? note.text : "";
+      u.topic = note ? note.topic || "" : "";
+      u.restored = false;
+      c.render();
+      const ta = q("[data-ss-mine-text]");
+      if (ta) ta.focus({ preventScroll: true });
+    }
+    function save() {
+      const store = c.store();
+      const ta = q("[data-ss-mine-text]");
+      if (!store || !ta) return;
+      const text = ta.value;
+      if (!text.trim()) return;
+      const topicEl = q("[data-ss-mine-topic]");
+      const topic = topicEl ? topicEl.value || null : null;
+      const was = u.editing;
+      const r = was === "new" ? store.add({ text, scale: c.scale(), topic }) : store.update(was, text, topicEl ? { topic } : null);
+      if (!r.ok) {
+        if (r.error === "cap") { u.editing = null; u.draft = ""; c.render(); c.announce("You have the most notes this device keeps."); }
+        return;
+      }
+      store.clearDraft(keyOf(was));
+      const list = Array.from(c.scale() ? store.forScale(c.scale()) : store.list());
+      if (list.findIndex((n) => n.id === r.note.id) >= VISIBLE_NOTES) u.all = true;
+      u.editing = null; u.draft = ""; u.topic = ""; u.restored = false;
+      c.render();
+      if (was === "new") focus("data-ss-mine-add") || focus("data-ss-mine-edit", r.note.id);
+      else focus("data-ss-mine-edit", r.note.id);
+      c.announce(r.saved ? "Note saved" : SAVE_FAILED);
+    }
+    function del(id) {
+      const store = c.store();
+      if (!store) return;
+      const at = c.where(id);
+      const note = store.remove(id);
+      if (!note) return;
+      store.clearDraft("edit:" + id);
+      u.editing = null; u.draft = ""; u.restored = false;
+      u.undo = Object.assign({ note }, at);
+      c.render();
+      focus("data-ss-mine-undo");
+      c.announce("Note deleted. Undo available.");
+    }
+    function undo() {
+      const store = c.store();
+      const was = u.undo;
+      if (!store || !was) return;
+      u.undo = null;
+      const r = store.restore(was.note);
+      c.render();
+      if (r.ok) { focus("data-ss-mine-edit", r.note.id); c.announce(r.saved ? "Note restored" : SAVE_FAILED); }
+      else focus("data-ss-mine-add");
+    }
+    function pin(id) {
+      const store = c.store();
+      dropUndo();
+      const r = store ? store.pin(id) : null;
+      if (!r || !r.ok) return;
+      c.render();
+      // The note moves; its Pin button keeps the focus and comes into view.
+      focus("data-ss-mine-pin", id, true);
+      c.announce(!r.saved ? SAVE_FAILED : r.note.pinned ? "Pinned" : "Unpinned");
+    }
+    // -> true when the click was the notes'.
+    function onClick(t) {
+      const hit = (attr) => t.closest(`[${attr}]`);
+      let el;
+      if (hit("data-ss-mine-add")) { open("new"); return true; }
+      if ((el = hit("data-ss-mine-edit"))) { open(el.getAttribute("data-ss-mine-edit")); return true; }
+      if ((el = hit("data-ss-mine-pin"))) { pin(el.getAttribute("data-ss-mine-pin")); return true; }
+      if ((el = hit("data-ss-mine-del"))) { del(el.getAttribute("data-ss-mine-del")); return true; }
+      if (hit("data-ss-mine-undo")) { undo(); return true; }
+      if (hit("data-ss-mine-save")) { save(); return true; }
+      if (hit("data-ss-mine-cancel")) { close(); return true; }
+      if (hit("data-ss-mine-clear")) { clear(); return true; }
+      if ((el = hit("data-ss-mine-expand"))) {
+        const id = el.getAttribute("data-ss-mine-expand");
+        if (u.open.has(id)) u.open.delete(id); else u.open.add(id);
+        c.render();
+        focus("data-ss-mine-expand", id);
+        return true;
+      }
+      if (hit("data-ss-mine-more")) { u.all = !u.all; dropUndo(); c.render(); focus("data-ss-mine-more"); return true; }
+      return false;
+    }
+    // Enter is a new line; Cmd or Ctrl with Enter saves; Escape closes. Not while an IME composes.
+    function onKey(event) {
+      const t = event.target;
+      if (!t || !t.closest || !t.closest("[data-ss-mine-editor]")) return false;
+      if (event.isComposing || event.keyCode === 229) return false;
+      if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); close(); return true; }
+      if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) { event.preventDefault(); event.stopPropagation(); save(); return true; }
+      return false;
+    }
+    function keep() {
+      const store = c.store();
+      if (!store || !u.editing) return;
+      const note = u.editing === "new" ? null : store.get(u.editing);
+      const same = note ? u.draft === note.text && (u.topic || "") === (note.topic || "") : !u.draft.trim();
+      if (same) store.clearDraft(keyOf(u.editing));
+      else store.setDraft(keyOf(u.editing), { text: u.draft, topic: u.topic });
+    }
+    function onInput(event) {
+      const t = event.target;
+      if (t && t.hasAttribute && t.hasAttribute("data-ss-mine-text")) { u.draft = t.value; sync(t); keep(); return true; }
+      if (t && t.hasAttribute && t.hasAttribute("data-ss-mine-topic")) { u.topic = t.value; keep(); return true; }
+      return false;
+    }
+    function onFocus(event) {
+      const t = event.target;
+      if (t && t.hasAttribute && t.hasAttribute("data-ss-mine-text")) phoneScroll(t);
+    }
+    return { ui: u, reset, dropUndo, afterRender, onClick, onKey, onInput, onFocus, open };
   }
 
   // ============================ the sheet (DOM) =================================
@@ -422,36 +827,72 @@
     let model = null;
     let scaleKey = "";
     // shown: opened by the page's About button, for this visit only.
-    const ui = { allNotes: false, shown: false, chips: typeof o.chordChips === "function" ? o.chordChips : null };
+    const ui = { allNotes: false, shown: false, chips: typeof o.chordChips === "function" ? o.chordChips : null, mine: null, mineStore: null };
 
     const width = () => (doc.documentElement && doc.documentElement.clientWidth) || global.innerWidth || 0;
     const isOpen = () => ui.shown || openNow(o.stored ? o.stored() : null, width());
+    // The player's notes: the current player's store (js/app.js switches it with the player).
+    const notesStore = () => (MN() && typeof MN().current === "function" ? MN().current() : null);
+    let live = null;
+    // The sheet's live region sits just after it, so a redraw never removes what it is saying.
+    if (typeof root.insertAdjacentHTML === "function") {
+      root.insertAdjacentHTML("afterend", `<p class="visually-hidden ss-live" ${LIVE}></p>`);
+      live = root.nextElementSibling;
+    }
+    function announce(text) {
+      if (!live) return;
+      // The same words twice are still said twice.
+      live.textContent = live.textContent === text ? text + "\u00a0" : text;
+    }
+    const mineNow = () => (model ? model.sections.find((s) => s.id === "mine") || null : null);
+    const mine = mineControl({
+      root, width,
+      store: notesStore,
+      scale: () => (mineNow() ? mineNow().scale : null),
+      where: (id) => ({ index: Math.max(0, (mineNow() ? mineNow().notes : []).findIndex((n) => n.id === id)) }),
+      render: () => { holdScroll(doc); html = null; update(); },
+      announce
+    });
+    ui.mine = mine.ui;
+    let mineKey = "";
+    // Another tab changed the notes: draw again (an open editor keeps its draft).
+    if (typeof global.addEventListener === "function") global.addEventListener("dromos:my-notes", () => { if (html) { html = null; update(); } });
 
     // Drawn again only when what it shows changes.
     function update() {
       const cur = o.current ? o.current() : null;
       const k = cur ? [cur.id || "", cur.rootPc, cur.acc, (cur.offsets || []).join(".")].join("|") : "";
+      const store = notesStore();
       if (k !== scaleKey) { scaleKey = k; ui.allNotes = false; }
-      model = sheetModel(cur, o.extra ? o.extra() : null);
+      // Another scale (not another key), another player: the notes' editor closes
+      // (its draft waits in the store), Undo and Show more start again.
+      const mk = (mineScale(cur) || "") + "|" + (store ? store.key : "");
+      if (mk !== mineKey || store !== ui.mineStore) { mineKey = mk; ui.mineStore = store; mine.reset(); }
+      model = sheetModel(cur, Object.assign({}, o.extra ? o.extra() : null, { mine: store }));
       const open = isOpen();
       if (!model.sections.length) {
         if (html !== "") { root.hidden = true; root.innerHTML = ""; html = ""; }
         return model;
       }
-      const next = `<h3 class="ss-head"><button type="button" class="ss-toggle" id="${pre}Toggle" data-ss-toggle aria-expanded="${open}" aria-controls="${pre}Body"><span class="ss-title">${esc(model.title)}</span></button></h3>` +
+      // A phone, closed: the count of the player's notes after the title.
+      const mineSec = model.sections.find((s) => s.id === "mine");
+      const count = !open && mineSec && mineSec.notes.length && width() > 0 && width() <= NARROW ? " · " + countText(mineSec.notes.length) : "";
+      // (the title reads "About D Nikriz · My notes (2)")
+      const next = `<h3 class="ss-head"><button type="button" class="ss-toggle" id="${pre}Toggle" data-ss-toggle aria-expanded="${open}" aria-controls="${pre}Body"><span class="ss-title">${esc(model.title + count)}</span></button></h3>` +
         `<div class="ss-body" id="${pre}Body"${open ? "" : " hidden"}>${open ? bodyHtml(model, pre, ui) : ""}</div>`;
       root.hidden = false;
       if (next === html) return model;
       const focus = focused();
       html = next;
       root.innerHTML = next;
+      mine.afterRender();
       restore(focus);
       return model;
     }
     function focused() {
       const a = doc.activeElement;
       if (!a || !root.contains(a)) return null;
-      for (const attr of ["data-ss-toggle", "data-ss-more", "data-ss-flow", "data-ss-topic-link"]) if (a.hasAttribute(attr)) return [attr, a.getAttribute(attr)];
+      for (const attr of ["data-ss-toggle", "data-ss-more", "data-ss-flow", "data-ss-topic-link"].concat(MINE_ATTRS)) if (a.hasAttribute(attr)) return [attr, a.getAttribute(attr)];
       // A host's control (the Chords page's chips): its first data attribute and value.
       const own = Array.from(a.attributes || []).find((x) => /^data-/.test(x.name));
       return own ? [own.name, own.value] : ["data-ss-toggle", ""];
@@ -493,6 +934,7 @@
       const t = event.target;
       if (!t || !t.closest) return;
       if (t.closest("[data-ss-toggle]")) { setOpen(!isOpen()); return; }
+      if (mine.onClick(t)) return;
       if (t.closest("[data-ss-more]")) { ui.allNotes = !ui.allNotes; html = null; update(); return; }
       const link = t.closest("[data-ss-topic-link]");
       if (link && o.openTopic) { event.preventDefault(); o.openTopic(link.getAttribute("data-ss-topic-link")); return; }
@@ -508,48 +950,176 @@
         });
       }
     });
-    return { update, reveal, isOpen, setOpen, model: () => model };
+    root.addEventListener("keydown", (event) => { mine.onKey(event); });
+    root.addEventListener("input", (event) => { mine.onInput(event); });
+    root.addEventListener("change", (event) => { mine.onInput(event); });
+    root.addEventListener("focusin", (event) => { mine.onFocus(event); });
+    // The page's Note button: the sheet opens for this visit (the choice is not
+    // kept), My notes comes to the top of the view, and a new note's editor takes focus.
+    function note() {
+      if (!isOpen()) ui.shown = true;
+      html = null;
+      update();
+      if (root.hidden || !mineNow()) return false;
+      if (mine.ui.editing !== "new") mine.open("new");
+      const sec = root.querySelector(".ss-sec-mine");
+      if (sec && typeof sec.scrollIntoView === "function") sec.scrollIntoView({ block: "start" });
+      const ta = root.querySelector("[data-ss-mine-text]");
+      if (ta) ta.focus({ preventScroll: true });
+      return true;
+    }
+    // The page is left: an Undo does not wait for the next visit.
+    function leave() {
+      if (!mine.ui.undo) return;
+      mine.dropUndo();
+      html = null;
+      update();
+    }
+    return { update, reveal, note, leave, isOpen, setOpen, hasNotes: () => !!mineNow(), model: () => model };
   }
 
   // ======================= the Concepts section (DOM) ============================
-  // opts = { root, openScale(id): the Fretboard on that library scale, in the current key }.
-  // What it holds (the topic, the query) belongs to one player: setProfile clears it.
+  // opts = {
+  //   root,
+  //   openScale(id): the Fretboard on that scale (a library id or a saved board's), in the current key,
+  //   nameOf(id): a note's scale as the player knows it ("Nikriz"), "" when it is gone,
+  // }.
+  // Two views behind one switch: the teachers' notes (topics, search) and the
+  // player's own notes (grouped by scale, search, a general note, export, import).
+  // What it holds (the view, the topic, the query) belongs to one player: setProfile clears it.
+  const INTRO = {
+    teachers: "What named teachers say, with the page it comes from. These are their words in summary, not the app's advice.",
+    mine: "Your own notes. They stay on this device. Export them to keep a copy."
+  };
+  const SEARCH = {
+    teachers: { label: "Search what the teachers say, by words, a teacher or a dromos", hint: "Search words, a teacher or a dromos" },
+    mine: { label: "Search your notes", hint: "Search your notes" }
+  };
+  const FILE_MAX = 2 * 1024 * 1024;
+  const SEARCH_WAIT = 120;
+  // The player's notes as Concepts shows them: all, or those the search finds.
+  // -> { notes, message, clear, total, searching }.
+  function mineView(store, query) {
+    const all = store ? Array.from(store.list()) : [];
+    const q = String(query == null ? "" : query).trim();
+    if (!store || q.length < SEARCH_MIN) return { notes: all, message: q.length && all.length ? "Type two letters to search." : "", clear: false, total: all.length, searching: false };
+    const notes = Array.from(store.search(q));
+    return { notes, message: notes.length ? "" : "No notes match.", clear: !notes.length, total: all.length, searching: true };
+  }
+  // "dromos-notes-2026-12-11.txt", the device's date.
+  function exportName(date) {
+    const d = date || new Date();
+    const p = (n) => String(n).padStart(2, "0");
+    return "dromos-notes-" + d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + ".txt";
+  }
   function teachers(opts) {
     const o = opts || {};
     const root = o.root;
     const doc = root.ownerDocument;
-    const state = { profile: null, topic: "", query: "" };
+    const state = { profile: null, topic: "", query: "", mode: "teachers", group: "all", shown: PAGE };
     let built = false;
     let listHtml = null;
+    let mineHtml = null;
+    let chipHtml = null;
+    let wait = 0;
+    let view = null;   // the My notes view as last drawn (groups, for Undo's place)
+    // A message the notes' actions leave in the status line (an import's result), until the next search.
+    let said = { text: "", shown: false };
+    const notesStore = () => (MN() && typeof MN().current === "function" ? MN().current() : null);
+    const nameOf = (id) => (typeof o.nameOf === "function" ? o.nameOf(id) : scaleName(id));
+    const q = (sel) => root.querySelector(sel);
 
-    // The topics' row scrolls sideways on a phone: a fade marks each clipped edge.
+    function announce(text, shown) {
+      said = { text, shown: !!shown };
+      const status = q(".ss-status");
+      if (!status) return;
+      status.textContent = status.textContent === text ? text + " " : text;
+      status.classList.toggle("visually-hidden", !shown);
+    }
+    const mine = mineControl({
+      root,
+      width: () => (doc.documentElement && doc.documentElement.clientWidth) || global.innerWidth || 0,
+      store: notesStore,
+      scale: () => null,
+      where: (id) => {
+        const g = view ? view.groups.find((x) => x.notes.some((n) => n.id === id)) : null;
+        return g ? { group: g.key, name: g.name, index: g.notes.findIndex((n) => n.id === id) } : { group: "", name: "", index: 0 };
+      },
+      render: () => { holdScroll(doc); mineHtml = null; render(); },
+      announce: (text) => announce(text, /^Could not|^You have/.test(text))
+    });
+
+    // A chip row scrolls sideways on a phone: a fade marks each clipped edge.
     function edges() {
-      const row = root.querySelector(".ss-topics");
-      if (!row) return;
-      const max = row.scrollWidth - row.clientWidth;
-      const left = max > 1 && row.scrollLeft > 1, right = max > 1 && row.scrollLeft < max - 1;
-      const v = (left ? "l" : "") + (right ? "r" : "");
-      if (row.getAttribute("data-ss-fade") !== v) row.setAttribute("data-ss-fade", v);
+      root.querySelectorAll(".ss-topics").forEach((row) => {
+        if (row.hidden) return;
+        const max = row.scrollWidth - row.clientWidth;
+        const left = max > 1 && row.scrollLeft > 1, right = max > 1 && row.scrollLeft < max - 1;
+        const v = (left ? "l" : "") + (right ? "r" : "");
+        if (row.getAttribute("data-ss-fade") !== v) row.setAttribute("data-ss-fade", v);
+      });
     }
     function build() {
       if (built) return;
       built = true;
       root.innerHTML = '<h2 class="ss-ch" id="conceptTeachersTitle">What the teachers say</h2>' +
-        '<p class="ss-intro">What named teachers say, with the page it comes from. These are their words in summary, not the app\'s advice.</p>' +
-        '<label for="conceptTeachersSearch" class="visually-hidden">Search what the teachers say, by words, a teacher or a dromos</label>' +
-        '<input type="search" id="conceptTeachersSearch" class="ss-search" autocomplete="off" spellcheck="false" placeholder="Search words, a teacher or a dromos" />' +
-        `<div class="ss-topics" role="group" aria-label="Topics" data-ss-fade="">${topics().map((t) =>
+        '<div class="nx-seg ss-switch" role="group" aria-label="Whose notes">' +
+        '<button type="button" data-ss-mode="teachers" aria-pressed="true">Teachers</button>' +
+        '<button type="button" data-ss-mode="mine" aria-pressed="false">My notes</button></div>' +
+        `<p class="ss-intro">${esc(INTRO.teachers)}</p>` +
+        `<label for="conceptTeachersSearch" class="visually-hidden">${esc(SEARCH.teachers.label)}</label>` +
+        `<input type="search" id="conceptTeachersSearch" class="ss-search" autocomplete="off" spellcheck="false" placeholder="${esc(SEARCH.teachers.hint)}" />` +
+        '<div class="ss-madd-slot" hidden></div>' +
+        `<div class="ss-topics ss-tchips" role="group" aria-label="Topics" data-ss-fade="">${topics().map((t) =>
           `<button type="button" class="sp-lens ss-topic" data-ss-topic="${esc(t.id)}" aria-pressed="false">${esc(t.label)}</button>`).join("")}</div>` +
-        '<div class="ss-statusrow"><p class="ss-status" role="status" aria-live="polite"></p><button type="button" class="nx-btn ss-clear" data-ss-clear hidden>Clear search</button></div>' +
-        '<ul class="ss-list ss-notes ss-cnotes"></ul>';
-      const input = root.querySelector(".ss-search");
-      input.addEventListener("input", (event) => { state.query = event.target.value; render(); });
-      const row = root.querySelector(".ss-topics");
-      row.addEventListener("scroll", edges, { passive: true });
-      if (typeof global.addEventListener === "function") global.addEventListener("resize", edges, { passive: true });
+        '<div class="ss-topics ss-gchips" role="group" aria-label="Scales" data-ss-fade="" hidden></div>' +
+        `<div class="ss-statusrow"><p class="ss-status" ${LIVE}></p><button type="button" class="nx-btn ss-clear" data-ss-clear hidden>Clear search</button></div>` +
+        '<ul class="ss-list ss-notes ss-cnotes"></ul>' +
+        '<div class="ss-mine" hidden><div class="ss-mbody"></div>' +
+        '<div class="ss-io"><button type="button" class="nx-btn ss-iobtn" data-ss-export>Export my notes</button>' +
+        '<button type="button" class="nx-btn ss-iobtn" data-ss-import>Import notes</button>' +
+        '<input type="file" class="visually-hidden" data-ss-file accept=".txt,.json,text/plain,application/json" tabindex="-1" aria-hidden="true" /></div></div>';
+      const input = q(".ss-search");
+      input.addEventListener("input", (event) => {
+        state.query = event.target.value;
+        said = { text: "", shown: false };
+        state.shown = PAGE;
+        // My notes: one redraw when the typing pauses.
+        if (state.mode === "mine") { cancel(wait); wait = later(render, SEARCH_WAIT); } else render();
+      });
+      root.querySelectorAll(".ss-topics").forEach((row) => row.addEventListener("scroll", edges, { passive: true }));
+      if (typeof global.addEventListener === "function") {
+        global.addEventListener("resize", edges, { passive: true });
+        // Another tab changed the notes: draw again (an open editor keeps its draft).
+        global.addEventListener("dromos:my-notes", () => { if (built && state.mode === "mine") { mineHtml = null; chipHtml = null; render(); } });
+      }
+      root.addEventListener("keydown", (event) => { mine.onKey(event); });
+      root.addEventListener("input", (event) => { mine.onInput(event); });
+      root.addEventListener("change", (event) => {
+        if (mine.onInput(event)) return;
+        if (event.target && event.target.hasAttribute && event.target.hasAttribute("data-ss-file")) readFile(event.target);
+      });
+      root.addEventListener("focusin", (event) => { mine.onFocus(event); });
       root.addEventListener("click", (event) => {
         const t = event.target;
         if (!t || !t.closest) return;
+        const mode = t.closest("[data-ss-mode]");
+        if (mode) { setMode(mode.getAttribute("data-ss-mode"), true); return; }
+        if (state.mode === "mine" && mine.onClick(t)) return;
+        const group = t.closest("[data-ss-group]");
+        if (group) {
+          state.group = group.getAttribute("data-ss-group");
+          state.shown = PAGE;
+          mine.dropUndo();
+          mineHtml = null;
+          render();
+          const b = q(`[data-ss-group="${typeof CSS !== "undefined" && CSS.escape ? CSS.escape(state.group) : state.group}"]`);
+          if (b) b.focus({ preventScroll: true });
+          return;
+        }
+        if (t.closest("[data-ss-mine-page]")) { state.shown += PAGE; mineHtml = null; render(); return; }
+        if (t.closest("[data-ss-export]")) { exportNotes(); return; }
+        if (t.closest("[data-ss-import]")) { const f = q("[data-ss-file]"); if (f) { f.value = ""; f.click(); } return; }
         const topic = t.closest("[data-ss-topic]");
         if (topic) {
           state.topic = topic.getAttribute("data-ss-topic");
@@ -561,6 +1131,8 @@
         if (t.closest("[data-ss-clear]")) {
           state.query = "";
           input.value = "";
+          said = { text: "", shown: false };
+          state.shown = PAGE;
           render();
           input.focus();
           return;
@@ -569,27 +1141,133 @@
         if (scale) { event.preventDefault(); if (o.openScale) o.openScale(scale.getAttribute("data-ss-scale")); }
       });
     }
+    // The switch: the player's choice is kept with their notes (keep = false: for this visit only).
+    function setMode(mode, keep) {
+      const next = mode === "mine" ? "mine" : "teachers";
+      const store = notesStore();
+      if (keep && store && store.getPref("concepts") !== next) store.setPref("concepts", next);
+      if (next === state.mode) return;
+      state.mode = next;
+      state.query = "";
+      state.group = "all";
+      state.shown = PAGE;
+      said = { text: "", shown: false };
+      mine.reset();
+      if (built) q(".ss-search").value = "";
+      render();
+    }
+    function exportNotes() {
+      const store = notesStore();
+      if (!store || typeof Blob === "undefined" || !global.URL || !URL.createObjectURL) return;
+      const text = store.exportText(nameOf);
+      const url = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }));
+      const a = doc.createElement("a");
+      a.href = url;
+      a.download = exportName(new Date());
+      a.hidden = true;
+      doc.body.appendChild(a);
+      a.click();
+      a.remove();
+      later(() => URL.revokeObjectURL(url), 1000);
+    }
+    function readFile(input) {
+      const file = input.files && input.files[0];
+      const store = notesStore();
+      if (!file || !store) return;
+      const done = (text) => {
+        // A scale this app does not have here comes in as General.
+        const r = text == null ? { error: "bad" } : store.importFile(text, (id) => !!nameOf(id));
+        mine.reset();
+        mineHtml = null;
+        chipHtml = null;
+        render();
+        announce(importText(r) + (r && !r.error && store.failed() ? " " + SAVE_FAILED : ""), true);
+        const b = q("[data-ss-import]");
+        if (b) b.focus({ preventScroll: true });
+      };
+      // Too big to be an export: refused before it is read.
+      if (file.size > FILE_MAX) { done(null); return; }
+      file.text().then(done, () => done(null));
+    }
+    function renderMine() {
+      const store = notesStore();
+      const v = mineView(store, state.query);
+      const groups = mineGroups(v.notes, nameOf);
+      const all = mineGroups(store ? store.list() : [], nameOf);
+      if (state.group !== "all" && !all.some((g) => g.key === state.group)) state.group = "all";
+      view = { groups };
+      const o2 = { pre: "concept", concept: true, nameOf, topics: topics(), total: v.total, full: !!(store && store.full()), failed: !!(store && store.failed()) };
+      // Add a note sits under the search box; the editor opens in its place.
+      const add = addHtml(mine.ui, o2) + (o2.failed ? `<p class="ss-text ss-mmsg">${SAVE_FAILED}</p>` : "");
+      const slot = q(".ss-madd-slot");
+      const empty = !v.total && !mine.ui.undo && mine.ui.editing !== "new" ? `<p class="ss-text ss-mempty">No notes yet. Add one here or on any scale's sheet.</p>` : "";
+      const next = add + "\u0000" + empty + conceptsMineHtml({ groups, group: state.group, shown: state.shown }, mine.ui, o2);
+      if (next !== mineHtml) {
+        mineHtml = next;
+        slot.innerHTML = add;
+        q(".ss-mbody").innerHTML = empty + conceptsMineHtml({ groups, group: state.group, shown: state.shown }, mine.ui, o2);
+        mine.afterRender();
+      }
+      const chips = chipsHtml(all, state.group);
+      const row = q(".ss-gchips");
+      if (chips !== chipHtml) { chipHtml = chips; row.innerHTML = chips; }
+      row.hidden = !chips;
+      // Export and Import wait while a search is on.
+      q(".ss-io").hidden = !!state.query.trim();
+      return v;
+    }
     function render() {
       build();
-      const v = conceptsView(state.query, state.topic);
-      state.topic = v.topic;
-      root.querySelectorAll("[data-ss-topic]").forEach((b) => {
-        const on = String(b.getAttribute("data-ss-topic") === v.topic && v.mode === "topic");
+      cancel(wait);
+      const isMine = state.mode === "mine";
+      const store = notesStore();
+      const n = store ? store.count() : 0;
+      const title = q(".ss-ch");
+      const t = isMine ? "My notes" + (n ? " (" + n + ")" : "") : "What the teachers say";
+      if (title.textContent !== t) title.textContent = t;
+      root.querySelectorAll("[data-ss-mode]").forEach((b) => {
+        const on = String(b.getAttribute("data-ss-mode") === state.mode);
         if (b.getAttribute("aria-pressed") !== on) b.setAttribute("aria-pressed", on);
       });
-      const input = root.querySelector(".ss-search");
+      const intro = q(".ss-intro");
+      if (intro.textContent !== INTRO[state.mode]) intro.textContent = INTRO[state.mode];
+      const input = q(".ss-search");
+      const label = q('label[for="conceptTeachersSearch"]');
+      if (label.textContent !== SEARCH[state.mode].label) { label.textContent = SEARCH[state.mode].label; input.placeholder = SEARCH[state.mode].hint; }
       if (input.value !== state.query && doc.activeElement !== input) input.value = state.query;
-      const next = v.notes.map((m) => noteHtml(m, { cite: "full", onNeck: true })).join("");
-      const list = root.querySelector(".ss-cnotes");
-      if (next !== listHtml) { listHtml = next; list.innerHTML = next; }
-      list.hidden = !v.notes.length;
+      q(".ss-tchips").hidden = isMine;
+      q(".ss-mine").hidden = !isMine;
+      q(".ss-madd-slot").hidden = !isMine;
+      if (!isMine) q(".ss-gchips").hidden = true;
+      const list = q(".ss-cnotes");
+      let v;
+      if (isMine) {
+        v = renderMine();
+        list.hidden = true;
+        // The search's folded text, made while the page is idle.
+        if (store && typeof store.warm === "function") later(() => store.warm(), 200);
+      } else {
+        v = conceptsView(state.query, state.topic);
+        state.topic = v.topic;
+        root.querySelectorAll("[data-ss-topic]").forEach((b) => {
+          const on = String(b.getAttribute("data-ss-topic") === v.topic && v.mode === "topic");
+          if (b.getAttribute("aria-pressed") !== on) b.setAttribute("aria-pressed", on);
+        });
+        const next = v.notes.map((m) => noteHtml(m, { cite: "full", onNeck: true })).join("");
+        if (next !== listHtml) { listHtml = next; list.innerHTML = next; }
+        list.hidden = !v.notes.length;
+      }
       // The live region is always there; it speaks the count while searching
-      // (out of sight) and shows the hint or the empty message.
-      const status = root.querySelector(".ss-status");
-      const say = v.message || (v.mode === "search" ? v.notes.length + (v.notes.length === 1 ? " note matches" : " notes match") : "");
-      if (status.textContent !== say) status.textContent = say;
-      status.classList.toggle("visually-hidden", !v.message);
-      const clear = root.querySelector(".ss-clear");
+      // (out of sight), shows the hint or the empty message, or an import's result.
+      const status = q(".ss-status");
+      const searching = isMine ? v.searching : v.mode === "search";
+      let say = v.message || (searching ? v.notes.length + (v.notes.length === 1 ? " note matches" : " notes match") : "");
+      let shown = !!v.message;
+      if (!v.message && said.text && said.shown) { say = said.text; shown = true; }
+      if (say && status.textContent.replace(/ $/, "") !== say) status.textContent = say;
+      if (!say && !said.text && status.textContent) status.textContent = "";
+      status.classList.toggle("visually-hidden", !shown);
+      const clear = q(".ss-clear");
       if (clear.hidden !== !v.clear) clear.hidden = !v.clear;
       edges();
       return v;
@@ -600,23 +1278,46 @@
       state.profile = next;
       state.topic = "";
       state.query = "";
-      if (built) root.querySelector(".ss-search").value = "";
+      state.group = "all";
+      state.shown = PAGE;
+      said = { text: "", shown: false };
+      mine.reset();
+      mineHtml = null;
+      chipHtml = null;
+      const store = notesStore();
+      state.mode = store && store.getPref("concepts") === "mine" ? "mine" : "teachers";
+      if (built) q(".ss-search").value = "";
       return true;
     }
-    // A link opened the section on a topic: show it, bring it into view.
+    // The page was left: an Undo does not wait for the next visit.
+    function leave() {
+      if (!mine.ui.undo) return;
+      mine.dropUndo();
+      mineHtml = null;
+    }
+    // A link opened the section on a topic: the teachers' view, that topic, in view.
     function showTopic(topic) {
+      setMode("teachers", false);
       state.topic = topicOr(topic);
       state.query = "";
-      if (built) root.querySelector(".ss-search").value = "";
+      if (built) q(".ss-search").value = "";
       render();
       if (typeof root.scrollIntoView === "function") root.scrollIntoView({ block: "start" });
-      const b = root.querySelector(`[data-ss-topic="${state.topic}"]`);
+      const b = q(`[data-ss-topic="${state.topic}"]`);
       if (b) {
         b.focus({ preventScroll: true });
         if (typeof b.scrollIntoView === "function") b.scrollIntoView({ block: "nearest", inline: "nearest" });
       }
     }
-    return { render, setProfile, showTopic, state: () => Object.assign({}, state) };
+    // "#concepts?notes=mine": the player's notes, in view, and remembered as a click on the switch is.
+    function showMine() {
+      setMode("mine", true);
+      render();
+      if (typeof root.scrollIntoView === "function") root.scrollIntoView({ block: "start" });
+      const b = q('[data-ss-mode="mine"]');
+      if (b) b.focus({ preventScroll: true });
+    }
+    return { render, setProfile, leave, showTopic, showMine, setMode, state: () => Object.assign({}, state) };
   }
 
   global.ScaleSheet = Object.freeze({
@@ -625,6 +1326,7 @@
     noteModel, noteText, noteHtml, visibleCount,
     extraLines, notesSection, familySection, seenSentence, moveSentences, movesSection, tunesSection, teachersSection, sheetModel, openNow,
     topics, topicOr, conceptsView, parseHash, topicHash,
+    mineScale, mineSection, mineModel, mineBodyHtml, mineView, mineGroups, conceptsMineHtml, chipsHtml, longNote, countText, exportName, importText, saveKeys,
     sheetHtml: (model, pre, ui) => bodyHtml(model, pre || "ss", ui || {}),
     create, teachers
   });

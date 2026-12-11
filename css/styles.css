@@ -4245,6 +4245,96 @@ html.sp-locked, html.sp-locked body { overflow: hidden; overscroll-behavior: non
 .ss-status { margin: 0; color: var(--text-2); font-size: var(--fs-sec); line-height: var(--lh-text); }
 .ss-clear[hidden], .ss-cnotes[hidden] { display: none; }
 .ss-cnotes { gap: var(--sp-4); }
+/* My notes: the player's own, on the sheet and on Concepts (js/my-notes.js).
+   Each note sits on one quiet surface step; the teachers' notes stay plain text. */
+.ss-live { margin: 0; }
+.ss-note-mine { display: grid; justify-items: start; gap: var(--sp-1); padding: var(--sp-3) var(--sp-4); border-radius: var(--r-panel); background: var(--surface-panel); }
+.ss-note-mine > * { max-width: 100%; }
+.ss-note-mine .ss-says { color: var(--text); white-space: pre-line; }
+/* A long note: six lines, then "Show all". */
+.ss-clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; line-clamp: 6; overflow: hidden; }
+.ss-mnotes { gap: var(--sp-3); }
+.ss-mfoot { gap: var(--sp-1) var(--sp-3); margin-top: 0; }
+.ss-mdate, .ss-mplace { color: var(--text-2); font-size: var(--fs-label); line-height: var(--lh-text); }
+.ss-mactions { display: flex; flex-wrap: wrap; gap: var(--sp-1); margin-left: calc(-1 * var(--sp-2)); }
+.ss-mact {
+  display: inline-flex; align-items: center; justify-content: center; height: var(--h-control); padding: 0 var(--sp-2); border: 0; border-radius: var(--r-control);
+  background: transparent; color: var(--text-2); font-size: var(--fs-label); font-weight: 600;
+  transition: background-color var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
+}
+.ss-mact:hover { background: var(--surface-hover); color: var(--text); }
+.ss-mact[aria-pressed="true"] { background: var(--surface-selected); color: var(--text); }
+.ss-mact[hidden] { display: none; }
+/* Pin and Pinned take the same room: nothing moves when it changes. */
+.ss-pin { width: calc(var(--h-primary) + var(--sp-6)); justify-content: flex-start; }
+.ss-expand { margin-left: calc(-1 * var(--sp-2)); }
+.ss-mempty, .ss-mmsg { color: var(--text-2); }
+.ss-madd, .ss-undobtn { justify-self: start; }
+.ss-undo { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); }
+.ss-undo .ss-says { color: var(--text-2); white-space: normal; }
+.ss-note-editing { display: block; }
+.ss-editor { display: grid; gap: var(--sp-2); width: 100%; min-width: 0; scroll-margin: calc(52px + var(--sp-4)) 0 var(--sp-8); }
+.ss-elabel { color: var(--text-2); font-size: var(--fs-label); font-weight: 600; line-height: var(--lh-text); }
+.ss-textarea {
+  display: block; width: 100%; min-width: 0; padding: var(--sp-2) var(--sp-3);
+  border: var(--bw) solid var(--border-strong); border-radius: var(--r-control); background: var(--surface-control); color: var(--text);
+  font: inherit; font-size: var(--fs-body); line-height: var(--lh-text); resize: vertical;
+}
+.ss-draftline { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-3); }
+.ss-drafttext { color: var(--text-2); font-size: var(--fs-label); line-height: var(--lh-text); }
+.ss-draftline .ss-mact { margin-left: calc(-1 * var(--sp-2)); }
+.ss-topicpick { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+/* The select field: label text on a fine pointer, 16 px on a touch screen (no zoom on focus). */
+.ss-select {
+  height: var(--h-control); padding: 0 var(--sp-2); border: var(--bw) solid var(--border-strong); border-radius: var(--r-control);
+  background: var(--surface-control); color: var(--text); font-size: var(--fs-label); font-weight: 600;
+}
+.ss-erow { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); }
+/* Save: while the editor is open, the one primary action. Disabled: the documented state. */
+.ss-save {
+  display: inline-flex; align-items: center; justify-content: center; height: var(--h-control); padding: 0 var(--sp-6);
+  border: var(--bw) solid transparent; border-radius: var(--r-control); background: var(--accent); color: var(--on-accent); font-weight: 600;
+}
+.ss-save:hover:not(:disabled) { background: var(--accent-hover); }
+.ss-cancel { flex: none; }
+/* Delete note: quiet, at the far end from Save. */
+.ss-delete { margin-left: auto; }
+.ss-count { color: var(--text-2); font-size: var(--fs-label); font-variant-numeric: tabular-nums; }
+.ss-count[hidden] { display: none; }
+.ss-hint { color: var(--text-2); font-size: var(--fs-label); line-height: var(--lh-text); }
+/* Concepts: the switch, Add a note under the search, the scale chips, the notes by scale, then export and import. */
+.ss-switch { justify-self: start; }
+.ss-switch button { white-space: nowrap; }
+.ss-topics[hidden], .ss-madd-slot[hidden] { display: none; }
+.ss-tchips, .ss-gchips { min-width: 0; }
+.ss-madd-slot { display: grid; gap: var(--sp-2); min-width: 0; }
+.ss-mine, .ss-mbody { display: grid; gap: var(--sp-4); min-width: 0; }
+.ss-mine[hidden], .ss-io[hidden] { display: none; }
+.ss-mgroup { display: grid; gap: var(--sp-2); min-width: 0; }
+.ss-mgh { margin: 0; color: var(--text); font-size: var(--fs-sec); font-weight: 600; line-height: var(--lh-text); overflow-wrap: anywhere; }
+.ss-io { display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-3); margin-top: var(--sp-2); }
+.ss-iobtn { height: var(--h-control); padding: 0 var(--sp-4); }
+/* Concepts: a note's buttons come into view below the app's top bar. */
+.ss-mine .ss-mact { scroll-margin: calc(52px + var(--sp-4)) 0 var(--sp-8); }
+.ss-sheet .ss-sec { scroll-margin-top: calc(52px + var(--sp-4)); }
+@media (pointer: coarse) {
+  .ss-mact, .ss-save, .ss-cancel, .ss-madd, .ss-undobtn, .ss-select, .ss-iobtn { height: var(--h-primary); min-width: var(--h-primary); }
+  .ss-select { font-size: var(--fs-body); font-weight: 400; }
+  .ss-switch button { height: var(--h-primary); }
+  /* 12 px between neighbouring targets. */
+  .ss-mactions, .ss-draftline, .ss-erow, .ss-io { gap: var(--sp-3); }
+  /* The 44 px targets reach into the note's padding, not past its text. */
+  .ss-mactions { margin-bottom: calc(-1 * var(--sp-2)); }
+  .ss-hint { display: none; }
+  /* A foot with no 44 px link keeps its own line below the text. */
+  .ss-mfoot:not(:has(.ss-onneck)) { margin: var(--sp-1) 0 0; }
+}
+/* The Fretboard's Share: in the action row, and on a phone the first row of the settings. */
+.nx-sharerow { display: none; }
+@media (max-width: 600px) {
+  .nx-sharerow { display: flex; }
+  .nx-actions .nx-share { display: none; }
+}
 @media (pointer: coarse) {
   .ss-search { height: var(--h-primary); }
   .ss-more, .ss-clear { height: var(--h-primary); min-width: var(--h-primary); }

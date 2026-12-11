@@ -237,7 +237,7 @@ test("Concepts: the topics, a topic's notes, search, and its empty message", () 
   assert.equal(found.topic, "taximi", "the topic waits for the box to be cleared");
   const none = SS.conceptsView("qqzz", "taximi");
   deq(none.notes, []);
-  assert.equal(none.message, "No note matches");
+  assert.equal(none.message, "No notes match.");
   assert.equal(none.clear, true, "a Clear search button with the empty message");
   const one = SS.conceptsView("p", "taximi");
   assert.equal(one.mode, "topic");
@@ -252,16 +252,18 @@ test("Concepts: the topics, a topic's notes, search, and its empty message", () 
 });
 
 test("the link to a topic: #concepts?topic=chords", () => {
-  deq(clone(SS.parseHash("#concepts?topic=chords")), { topic: "chords" });
-  deq(clone(SS.parseHash("#concepts")), { topic: "" });
-  deq(clone(SS.parseHash("#concepts?topic=<b>")), { topic: "" });
+  deq(clone(SS.parseHash("#concepts?topic=chords")), { topic: "chords", notes: "" });
+  deq(clone(SS.parseHash("#concepts")), { topic: "", notes: "" });
+  deq(clone(SS.parseHash("#concepts?topic=<b>")), { topic: "", notes: "" });
+  deq(clone(SS.parseHash("#concepts?notes=mine")), { topic: "", notes: "mine" });
+  deq(clone(SS.parseHash("#concepts?notes=theirs")), { topic: "", notes: "" });
   assert.equal(SS.parseHash("#fretboard?r=2"), null);
   assert.equal(SS.parseHash(""), null);
   assert.equal(SS.topicHash("chords"), "#concepts?topic=chords");
   // A broken address never throws (it once stopped the app from loading).
   for (const bad of ["#concepts?topic=%", "#concepts?topic=100%", "#concepts?topic=%E0%A4%A"]) {
     assert.doesNotThrow(() => SS.parseHash(bad), bad);
-    deq(SS.parseHash(bad), { topic: "" });
+    deq(SS.parseHash(bad), { topic: "", notes: "" });
   }
 });
 
@@ -322,7 +324,21 @@ test("the sheet and the teachers are registered, wired into both pages and Conce
   assert.ok((js.match(/aria-live/g) || []).length <= 1);
   assert.doesNotMatch(js, /aria-describedby|scroll-snap|—|AudioEngine|playSequence/);
   const rules = css.slice(css.indexOf("/* The scale sheet (js/scale-sheet.js)"));
-  assert.doesNotMatch(rules, /scroll-snap|text-overflow|--accent|--role-/);
+  assert.doesNotMatch(rules, /scroll-snap|text-overflow|--role-/);
+  // The accent only on Save, the one primary action while a note is being written:
+  // every accented rule's class is on exactly one element of the open editor, the
+  // Save button, and on nothing when no editor is open.
+  const accented = Array.from(rules.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{[^}]*--accent[^}]*\}/g)).map((m) => m[1].trim());
+  assert.ok(accented.length > 0);
+  const editing = SS.mineBodyHtml([], { editing: "new" }, { pre: "t", total: 0, scaleName: "X" });
+  const closed = SS.mineBodyHtml([], {}, { pre: "t", total: 0, scaleName: "X" });
+  accented.forEach((sel) => {
+    const cls = /\.([\w-]+)/.exec(sel)[1];
+    const on = Array.from(editing.matchAll(new RegExp(`<[^>]*class="[^"]*\\b${cls}\\b[^"]*"[^>]*>`, "g"))).map((m) => m[0]);
+    assert.equal(on.length, 1, sel);
+    assert.match(on[0], /data-ss-mine-save/, sel + " is Save");
+    assert.ok(closed.indexOf(cls) < 0, sel + " not without an editor");
+  });
   // Greek tune names are marked as Greek.
   assert.match(js, /<p class="ss-text" lang="el">/);
 });
@@ -330,8 +346,11 @@ test("the sheet and the teachers are registered, wired into both pages and Conce
 test("strings from the page are escaped before they go into HTML", () => {
   const m = SS.sheetModel({ id: "", rootPc: 0, acc: "flat", name: "<img src=x onerror=alert(1)>", offsets: [0, 4, 7] });
   assert.match(m.title, /<img/);
+  // The title as drawn: escaped.
+  const root = fakeRoot(1200);
+  SS.create({ root, id: "t", current: () => ({ id: "", rootPc: 0, acc: "flat", name: "<img src=x onerror=alert(1)>", offsets: [0, 4, 7] }), stored: () => true }).update();
+  assert.ok(root.innerHTML.indexOf("<img") < 0 && root.innerHTML.indexOf("&lt;img src=x onerror=alert(1)&gt;") > 0);
   const js = read("js/scale-sheet.js");
-  assert.match(js, /\$\{esc\(model\.title\)\}/);
   assert.doesNotMatch(js, /\$\{(m|s|x|r)\.(who|says|text|name|cite|line|note|label)\}/, "no raw data string in a template");
 });
 

@@ -1072,7 +1072,9 @@
     $("chordsActions").innerHTML =
       '<button type="button" id="chordsStrum" class="cx-primary">Strum</button>' +
       '<button type="button" id="chordsArp" class="nx-btn">Arpeggiate</button>' +
-      '<button type="button" id="chordsShare" class="nx-btn">Share</button>';
+      '<button type="button" id="chordsShare" class="nx-btn">Share</button>' +
+      // Note: a new note on this scale, in the sheet's My notes.
+      '<button type="button" id="chordsNote" class="nx-btn" hidden>Note</button>';
     $("chordsPickers").innerHTML =
       '<div class="cx-moderow">' +
         seg("cx-mode", MODES, { scale: "In a scale", chord: "Any chord" }, "How to choose the chord", "cx-mode") +
@@ -1256,6 +1258,7 @@
     if (id === "chordsStrum") { sound("strum"); return; }
     if (id === "chordsArp") { sound("arp"); return; }
     if (id === "chordsShare") { share(); return; }
+    if (id === "chordsNote") { if (sheet) sheet.note(); return; }
     if (id === "chordsUsageMore") { ui.usageOpen = !ui.usageOpen; usageFit(); return; }
     if (id === "chordsOptionsBtn") {
       const box2 = $("chordsOptions");
@@ -1555,6 +1558,7 @@
     renderSelection(forceNeck, neckWidth);
     renderScale();
     if (sheet) sheet.update();
+    $("chordsNote").hidden = !(sheet && sheet.hasNotes());
     rove();
     settle();
   }
@@ -1562,7 +1566,8 @@
   // sheet also carries the teachers' chords and every source the page cites).
   function sheetScale() {
     const scale = st ? scaleNow() : null;
-    return scale ? { id: scale.base || "", rootPc: scale.rootPc, acc: scale.acc, name: scale.name, offsets: scale.offsets.slice() } : null;
+    // noteScale: a saved board's own notes ("my:id"), as on the Fretboard page.
+    return scale ? { id: scale.base || "", noteScale: /^my:/.test(scale.id || "") ? scale.id : "", rootPc: scale.rootPc, acc: scale.acc, name: scale.name, offsets: scale.offsets.slice() } : null;
   }
   // The chips of a teacher's chords, with "or" for the alternative (v122's teacher block).
   function sheetChips(chords) {
@@ -2190,6 +2195,8 @@
   }
 
   function hide() {
+    // An Undo in the sheet does not wait for the next visit.
+    if (sheet && st) sheet.leave();
     visible = false;
     clearTimeout(saveTimer);
     if (pickerUi) pickerUi.close(false);

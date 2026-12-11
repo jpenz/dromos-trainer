@@ -12,6 +12,7 @@
   // topic a link asked for (#concepts?topic=chords), shown once the page is drawn.
   let teachersUi = null;
   let teachersTopic = null;
+  let teachersMine = false;
   // After a control that switches pages: the first of these ids on screen takes focus.
   let focusAfterView = null;
 
@@ -206,6 +207,8 @@
 
   function applyPlayerProfile(profile) {
     if (!profile) return;
+    // The player's own notes (js/my-notes.js): their store, on this device only.
+    if (window.MyNotes) window.MyNotes.use(profile.id);
     const preferences = profile.preferences;
     window.Tuning.set(preferences.tuningId);
     state.tonic = preferences.tonic;
@@ -273,8 +276,12 @@
     };
     const remove = root.querySelector("#removePlayer");
     if (remove) remove.onclick = () => {
-      if (window.confirm(`Remove ${active.displayName}'s local practice profile and scores from this browser?`)) {
-        const next = PP.remove(active.id); switchPlayer(next.id);
+      if (window.confirm(`Remove ${active.displayName}'s local practice profile, scores and notes from this browser?`)) {
+        const gone = active.id;
+        const next = PP.remove(gone);
+        // Their own notes go with the profile.
+        if (window.MyNotes) window.MyNotes.removeAll(gone);
+        switchPlayer(next.id);
       }
     };
   }
@@ -2175,7 +2182,19 @@
         <article class="concept-layer concept-${item.id}"><div><span>${escapeHtml(item.title)}</span><h3>${escapeHtml(item.question)}</h3></div><p>${escapeHtml(item.why)}</p><p class="concept-greek"><b>Greek/Balkan lens:</b> ${item.id === "time" ? "Feel the additive group first: 9/4, 7/8, 5/8, or the song’s actual dance pulse, not a generic click." : item.id === "map" ? "Treat dromos as directional melodic behaviour plus harmony; a scale name by itself is not the whole map." : item.id === "line" ? "Use local triads and tetrachord/seira ideas to connect arrivals, rather than importing unrelated licks." : "Let bouzouki, guitar, or laouto articulation serve the vocal line and accompaniment role; ornament follows function."}</p><p class="concept-drill"><b>One drill:</b> ${escapeHtml(item.drill)}</p></article>`).join("")}</div>
       `;
     $("conceptShelf").innerHTML = `<section class="reference-shelf"><div><span>Research shelf</span><h2>Bouzouki methods inform the curriculum without reproducing them.</h2><p>Use a source you own alongside the app: analyse its form, identify the map, choose targets, then test the answer in the correct pulse.</p></div><h3>Vangelis Trigas · verified course and material families</h3><div class="reference-list">${R ? shelf(R.TRIGAS) : ""}</div><h3>Other strong Greek bouzouki references</h3><div class="reference-list">${R ? shelf(R.OTHER) : ""}</div><h3>Community learning index · verify rights at the original source</h3><div class="reference-list">${R ? shelf(R.COMMUNITY) : ""}</div></section>`;
-    if (teachersUi) { teachersUi.setProfile(PP ? PP.active().id : null); teachersUi.render(); }
+    if (teachersUi) { teachersUi.setProfile(PP ? PP.active().id : null); teachersUi.leave(); teachersUi.render(); }
+  }
+  // A note's scale as the player knows it: a library scale's short name, a
+  // saved board's own name, "" when that board is no longer saved.
+  function noteScaleName(id) {
+    const XM = window.ExplorerModel;
+    if (/^my:/.test(String(id))) {
+      if (!XM || !PP) return "";
+      const saved = XM.cleanPrefs(PP.active().preferences.explore).saved || [];
+      const hit = saved.find((x) => "my:" + x.id === id);
+      return hit ? hit.name : "";
+    }
+    return window.ScaleLibrary && window.ScaleLibrary.get(id) && SH ? SH.scaleName(id) : "";
   }
   // A teacher's note names a dromos: the Fretboard page on that scale, in the current key.
   function openScaleOnFretboard(id) {
@@ -2193,6 +2212,7 @@
     try { asked = SH ? SH.parseHash(location.hash) : null; } catch (error) { asked = /^#concepts/.test(location.hash) ? { topic: "" } : null; }
     if (!asked) return false;
     teachersTopic = asked.topic || null;
+    teachersMine = asked.notes === "mine" && !teachersTopic;
     if (history.replaceState) history.replaceState(null, "", location.pathname + location.search);
     return true;
   }
@@ -9147,7 +9167,9 @@
     // setup—especially on iPad—so always begin at the top.
     window.scrollTo(0, 0);
     if (v === "concepts" && teachersTopic && teachersUi) teachersUi.showTopic(teachersTopic);
+    else if (v === "concepts" && teachersMine && teachersUi) teachersUi.showMine();
     teachersTopic = null;
+    teachersMine = false;
     if (focusAfterView) { const ids = focusAfterView; focusAfterView = null; focusFirst(ids); }
     if (C) C.trackView(v, coachContext());
   }
@@ -9291,7 +9313,7 @@
   function wire() {
     if (EX) EX.mount(explorerHost());
     if (CX) CX.mount(chordsHost());
-    if (SH && $("conceptTeachers")) teachersUi = SH.teachers({ root: $("conceptTeachers"), openScale: openScaleOnFretboard });
+    if (SH && $("conceptTeachers")) teachersUi = SH.teachers({ root: $("conceptTeachers"), openScale: openScaleOnFretboard, nameOf: noteScaleName });
     if (typeof MutationObserver !== "undefined" && svg()) {
       new MutationObserver(queueNeckLegend).observe(svg(), { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "data-target-role"] });
     }

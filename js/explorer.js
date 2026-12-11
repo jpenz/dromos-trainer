@@ -516,11 +516,12 @@
   const tuning = () => host.tuning();
   const coarse = () => typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches;
   const narrow = () => typeof window.matchMedia === "function" && window.matchMedia("(max-width: 600px)").matches;
-  // On a phone the note toggles are the first block of Settings; wider, they sit over the neck.
+  // On a phone the note toggles open Settings, after its Share row; wider, they sit over the neck.
   function placeNotes() {
     const row = $("exploreNoteRow"), controls = $("exploreControls");
     if (!row || !controls) return;
-    if (narrow()) { if (controls.firstChild !== row) controls.insertBefore(row, controls.firstChild); }
+    const shareRow = controls.querySelector(".nx-sharerow");
+    if (narrow()) { if (row.previousElementSibling !== shareRow || row.parentNode !== controls) controls.insertBefore(row, shareRow ? shareRow.nextSibling : controls.firstChild); }
     else if (row.previousElementSibling !== controls) controls.parentNode.insertBefore(row, controls.nextSibling);
   }
 
@@ -588,10 +589,12 @@
       '<button type="button" id="exploreSettings" class="nx-btn nx-settings-toggle" aria-expanded="false" aria-controls="exploreControls">Settings</button>' +
       '<button type="button" id="exploreRootPick" class="nx-btn nx-rootpick" aria-pressed="false">Set root</button>' +
       '<button type="button" id="exploreAbout" class="nx-btn" hidden>About</button>' +
+      // Note: a new note on this scale, in the sheet's My notes. On a phone it takes Share's place.
+      '<button type="button" id="exploreNote" class="nx-btn" hidden>Note</button>' +
       '<button type="button" id="exploreSave" class="nx-btn" hidden>Save</button>' +
       '<button type="button" id="exploreRename" class="nx-btn" hidden>Rename</button>' +
       '<button type="button" id="exploreDelete" class="nx-btn" hidden>Delete</button>' +
-      '<button type="button" id="exploreShare" class="nx-btn">Share</button>';
+      '<button type="button" id="exploreShare" class="nx-btn nx-share">Share</button>';
     $("exploreSaveSlot").innerHTML =
       '<form id="exploreSaveForm" class="nx-save" hidden>' +
       '<label for="exploreSaveName" class="visually-hidden">Scale name</label>' +
@@ -599,6 +602,8 @@
       '<button type="submit" id="exploreSaveSubmit" class="nx-btn">Save</button>' +
       '<button type="button" id="exploreSaveCancel" class="nx-btn">Cancel</button></form>';
     $("exploreControls").innerHTML =
+      // A phone: Share is the first row of the settings (the action row has Note in its place).
+      '<div class="nx-row nx-sharerow"><button type="button" id="exploreShareAlt" class="nx-btn">Share</button></div>' +
       '<div class="nx-row">' +
         '<label class="nx-field nx-instrument" for="exploreInstrument"><span>Instrument</span><select id="exploreInstrument"></select></label>' +
         '<div class="nx-field nx-keyfield"><span id="exploreKeyLabel">Key</span><div class="nx-keyrow">' +
@@ -737,6 +742,8 @@
     }
     // About: the scale sheet at the foot of the page opens and comes into view.
     if (id === "exploreAbout") { if (sheet) sheet.reveal(); return; }
+    if (id === "exploreNote") { if (sheet) sheet.note(); return; }
+    if (id === "exploreShareAlt") { share(); return; }
     if (id === "exploreSave") { openForm("save"); return; }
     if (id === "exploreRename") { openForm("rename"); return; }
     if (id === "exploreSaveCancel") { closeForm(); return; }
@@ -895,12 +902,14 @@
   function renderSheet() {
     const m = sheet ? sheet.update() : null;
     $("exploreAbout").hidden = !(m && m.sections.length);
+    $("exploreNote").hidden = !(sheet && sheet.hasNotes());
   }
   function sheetScale() {
     if (!st) return null;
     const d = describe(st);
     if (d.empty) return null;
-    return { id: d.entry && !d.entry.mine ? d.entry.id : "", rootPc: st.root, acc: st.acc, name: d.name, offsets: st.offsets.slice() };
+    // noteScale: a saved board's own notes ("my:id"); a library scale's are its id.
+    return { id: d.entry && !d.entry.mine ? d.entry.id : "", noteScale: d.entry && d.entry.mine ? d.entry.id : "", rootPc: st.root, acc: st.acc, name: d.name, offsets: st.offsets.slice() };
   }
 
   function renderHead() {
@@ -1416,6 +1425,8 @@
   }
 
   function hide() {
+    // An Undo in the sheet does not wait for the next visit.
+    if (sheet && st) sheet.leave();
     visible = false;
     cancelPress();
     if (pickerUi) pickerUi.close(false);

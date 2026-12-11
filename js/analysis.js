@@ -73,7 +73,7 @@
       id: "touch",
       title: "4. Touch and instrument role",
       question: "How should this phrase be articulated without obscuring the music?",
-      why: "Slides, ornaments, vibrato, tremolo, pick direction, and comp density are expression and function–not decoration piled on top.",
+      why: "Slides, ornaments, vibrato, tremolo, pick direction, and comp density are expression and function, not decoration piled on top.",
       drill: "Play the same four-note answer plain, then with one idiomatic ornament; keep the pulse and target unchanged."
     }
   ];
@@ -190,7 +190,7 @@
     const concepts = records.flatMap((record) => record.notes.map((note) => Object.assign({ chord: record.chord.raw }, note)));
     const homeLabel = tonic.raw + " " + ({ major: "Major", minor: "Minor", harmonicMinor: "Harmonic minor", ousak: "Ousak", hijaz: "Hijaz" }[modeId]);
     const summary = records.length
-      ? "In " + homeLabel + ", this is " + records.map((record) => record.label).join(" – ") + ". " + (concepts[0] ? concepts[0].title + " is the first thing to hear." : "Start by making each chord change audible with its 3rd.")
+      ? "In " + homeLabel + ", this is " + records.map((record) => record.label).join(" · ") + ". " + (concepts[0] ? concepts[0].title + " is the first thing to hear." : "Start by making each chord change audible with its 3rd.")
       : "Enter chord symbols such as Dm Gm A7 Dm to build a harmonic map.";
     const linePlan = records.map((record, index) => {
       const now = record.strong.map((tone) => tone.name + " (" + tone.role + ")").join(" · ");
