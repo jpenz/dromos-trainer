@@ -15,16 +15,16 @@
   const SAR = "sarakatsianos2011", SKO = "skotis2008", MAC = "machairiotis2015";
   const WHO = Object.freeze({
     zotos: "Christos Zotos", mystakidis: "Dimitris Mystakidis", grigoriadis: "Dimitris Grigoriadis",
-    hatzopoulos: "Hatzopoulos", thesis: "The thesis author"
+    hatzopoulos: "Hatzopoulos", thesis: "M. Sarakatsianos (thesis)"
   });
   const TOPICS = Object.freeze([
-    Object.freeze({ id: "chords", label: "Chords and accompaniment" }),
-    Object.freeze({ id: "right", label: "Right hand and pena" }),
-    Object.freeze({ id: "left", label: "Left hand and positions" }),
+    Object.freeze({ id: "chords", label: "Chords" }),
+    Object.freeze({ id: "right", label: "Right hand" }),
+    Object.freeze({ id: "left", label: "Left hand" }),
     Object.freeze({ id: "taximi", label: "Taximi" }),
-    Object.freeze({ id: "tuning", label: "Tuning, frets and strings" }),
-    Object.freeze({ id: "style", label: "Repertoire and style" }),
-    Object.freeze({ id: "practice", label: "Learning and practice" })
+    Object.freeze({ id: "tuning", label: "Tuning and frets" }),
+    Object.freeze({ id: "style", label: "Style" }),
+    Object.freeze({ id: "practice", label: "Practice" })
   ]);
 
   let n = 0;
@@ -35,20 +35,20 @@
   const D = (...names) => ({ dromos: names });
   const T = (topic) => ({ topic });
 
+  // A statement already shown on the scale sheet as a family line or a move
+  // (ScaleFamilies) is not repeated here as a note.
   const NOTES = Object.freeze([
     // ---- By dromos ---------------------------------------------------------
-    note(D("tsargiah", "rast"), "zotos", "On a fretted laouto Tsargiah and Rast have the same notes, and the passage between them cannot be heard.", SAR, "77, 84"),
     note(D("rast"), "zotos", "Play the 3rd and the 7th of Rast natural on the laouto, though Byzantine theory sets them lower.", SAR, "23"),
     note(D("rast"), "zotos", "The chord on the 5th of Rast stays plain, with no 7th: Rast is soft and its notes pull.", SAR, "25"),
-    note(D("rast"), "zotos", "When the melody stops on the 2nd of Rast, you are in Ousak.", SAR, "25"),
     note(D("tsargiah"), "zotos", "Many confuse Tsargiah with Rast. He says the song Μήλο μου κόκκινο is really Rast.", SAR, "23"),
     note(D("segiah"), "zotos", "The melody may end on the 3rd, but the accompanying instruments stay on the tonic.", SAR, "28"),
-    note(D("segiah", "houzam", "moustaar"), "thesis", "The raised 2nd is the mark of this family.", SAR, "77"),
+    note(D("segiah", "houzam", "moustaar"), "thesis", "The raised 2nd is the mark of the Segiah family: Segiah, Houzam and Moustaar.", SAR, "77"),
     note(D("houzam"), "zotos", "Houzam melodies end on the 3rd while the laouto stays on the tonic. He is not sure any tune is in Houzam; its traits show in taximia.", SAR, "31-32"),
     note(D("moustaar"), "zotos", "When the melody rests on the 2nd or the 4th he plays a four-note diminished chord.", SAR, "34"),
     note(D("hijaz"), "zotos", "The chord on the 2nd of Hijaz is diminished. He calls a major chord there wrong.", SAR, "37"),
     note(D("hijaz"), "zotos", "The upper four notes of Hijaz he calls Ousak, and plays them with slides, hammer-ons and pull-offs.", SAR, "37"),
-    note(D("hijaz", "hijazkar"), "zotos", "The 7th of Hijaz is often raised, turning it into Hijazkar and back. Tunes in pure Hijazkar are few.", SAR, "41"),
+    note(D("hijaz", "hijazkar"), "zotos", "Tunes in pure Hijazkar are few.", SAR, "41"),
     note(D("hijaz"), "zotos", "Open a Hijaz taximi on the 5th. Opening on the tonic is not sweet.", SAR, "91"),
     note(D("hijazkar"), "zotos", "He does not accept a major chord on the 5th of Hijazkar in place of the chord on the 7th, as Mystakidis and Pagiatis have it.", SAR, "40"),
     note(D("evic"), "zotos", "He calls the name Piraiotikos wrong: a name set by laiko musicians.", SAR, "42"),
@@ -60,11 +60,10 @@
     note(D("katsigiar"), "zotos", "The tonic chord of Katsigiar is minor. Katsigiar closes on the tonic the way Ousak does.", SAR, "53-54"),
     note(D("nikriz"), "zotos", "The chord on the 5th of Nikriz is major and is the cadence chord, because the dromos leans upward.", SAR, "58"),
     note(D("nikriz"), "zotos", "The chord on the 3rd of Nikriz is diminished. He prefers the four-note diminished chord.", SAR, "57"),
-    note(D("nikriz", "niavent", "neveser"), "zotos", "In the taximia of this family he steps chromatically from the tonic to the 2nd into a 7th chord on the 5th, though he says the dromos wants no 7th there.", SAR, "106, 108, 110"),
+    note(D("nikriz", "niavent", "neveser"), "zotos", "In the taximia of the Nikriz family he steps chromatically from the tonic to the 2nd into a 7th chord on the 5th, though he says the dromos wants no 7th there.", SAR, "106, 108, 110"),
     note(D("niavent"), "thesis", "Mystakidis, Pagiatis and Andrikos call this scale harmonic minor. Grigoriadis calls it Bouselik.", SAR, "59"),
     note(D("neveser"), "mystakidis", "Mystakidis does not teach Neveser. He never heard it from working players, only from schooled musicians.", SKO, "44"),
     note(D("sabah"), "zotos", "In Sabah the top of the scale is a semitone short of the octave.", SAR, "64, 113"),
-    note(D("sabah"), "zotos", "Sabah comes home to the tonic with an Ousak move.", SAR, "65"),
     // ---- Chords and accompaniment -----------------------------------------
     note(T("chords"), "zotos", "The laouto holds the ground for the others, and also adds bridges, imitations and bass lines.", SAR, "118"),
     note(T("chords"), "zotos", "In folk song, few chords: the main chords of the dromos. The others bend the style.", SAR, "116-122"),
@@ -73,7 +72,7 @@
     note(T("chords"), "grigoriadis", "Recommends chords without a 3rd where the intervals are soft.", MAC, "38"),
     note(T("chords"), "zotos", "Fill only where the singer or the soloist breathes. You cannot play over someone who is singing.", SAR, "116-122"),
     note(T("chords"), "zotos", "Bridges are not optional: you play the bridge to set the singer in tune.", SAR, "120"),
-    note(T("chords"), "thesis", "In the tunes written out, the notes of his bridges and fills stay inside the chord.", SAR, "127, 165"),
+    note(T("chords"), "thesis", "In the tunes written out, the notes of Zotos's bridges and fills stay inside the chord.", SAR, "127, 165"),
     note(T("chords"), "zotos", "If the soloist does not know the parts in the same order as you, keep your ears like a hare's and wait to see what he does.", SAR, "121"),
     note(T("chords"), "zotos", "Alone, keep the chords simple or the tempo is lost. With a second laouto or a guitar you can fill.", SAR, "121"),
     note(T("chords"), "zotos", "Prefer four-note diminished chords. They are richer.", SAR, "57"),
@@ -97,8 +96,8 @@
     note(T("taximi"), "zotos", "Plan it before you start: the note you open on, the notes you will stop on, and the dromoi you will move to.", SAR, "74, 76"),
     note(T("taximi"), "zotos", "He opens on the 5th in Segiah, Houzam and the Hijaz and Nikriz families, and on the tonic in Rast, Moustaar, the Ousak family and Sabah.", SAR, "82-113"),
     note(T("taximi"), "zotos", "A taximi in one dromos has to pass through the others of its family. Sabah is the exception.", SAR, "76"),
-    note(T("taximi"), "thesis", "His own taximia keep that rule in Hijaz, Ousak, Nikriz and Neveser, and not in Segiah, Houzam, Moustaar, Hijazkar, Evic, Kiourdi, Katsigiar or Niavent. In Rast the passage to Tsargiah cannot be heard.", SAR, "84, 87-89, 91, 93, 95, 97, 99, 101-102, 104, 107, 109, 112"),
-    note(T("taximi"), "thesis", "In his Evic and Nikriz taximia, diminished chords lead back into Evic and into Neveser.", SAR, "96, 105"),
+    note(T("taximi"), "thesis", "Zotos's taximia keep his family rule in Hijaz, Ousak, Nikriz and Neveser, not in Segiah, Houzam, Moustaar, Hijazkar, Evic, Kiourdi, Katsigiar or Niavent. In Rast the move to Tsargiah cannot be heard.", SAR, "84, 87-89, 91, 93, 95, 97, 99, 101-102, 104, 107, 109, 112"),
+    note(T("taximi"), "thesis", "In Zotos's Evic and Nikriz taximia, diminished chords lead back into Evic and into Neveser.", SAR, "96, 105"),
     // ---- Tuning, frets, strings --------------------------------------------
     note(T("tuning"), "zotos", "He never adds frets, and moves one only when the instrument has warped.", SKO, "34"),
     note(T("tuning"), "mystakidis", "Moves frets and adds them, to come nearer the makam intervals.", SKO, "34, 49"),

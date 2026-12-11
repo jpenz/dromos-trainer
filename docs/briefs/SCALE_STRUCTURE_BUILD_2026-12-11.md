@@ -154,3 +154,15 @@ Register `js/scale-families.js`, `js/teaching-notes.js`, `js/scale-progressions.
 - Phones: the scale title opens the picker, the picker is a sheet of fixed height, and the "Notes on the neck" grid sits inside Settings.
 - Sentences shown on their own name their speaker (`seenText` on flows; a test forbids an unnamed "he" or "his").
 - Not built: Coach context for extras and flows (the server strips unknown context fields; the Fretboard page sends none).
+
+## As built in v123 (items 4 and 5), after the design and code reviews
+
+- The scale sheet (`js/scale-sheet.js`, `.ss-`) is the last block on the Fretboard and Chords pages: "About D Nikriz", closed by default on phones, open on wider screens. The Fretboard About button opens it and scrolls to it without saving the choice.
+- Three bands: the scale (Notes, Family, Moves to, Tunes), What the teachers say, Sources. The next release puts "My notes" beside the teachers.
+- The sheet does not repeat the page: no degree row (the formula line has it), no "Same notes as" (the slot above the neck has it), no chords section (the tiles have it; the Fretboard's chord row carries "Open in Chords").
+- Family is a heading that names the members as text; only Moves to has chips, and they share the Back trail with the chips above the neck.
+- Citations inside the sheet are the page alone ("p. 58"); the source is listed once in Sources.
+- On Chords the sheet is the one place for teacher notes and sources. In Any chord mode a teacher's chords stay tappable chips, passed in by the page.
+- Concepts has "What the teachers say" above the research shelf: seven topics, search, each note with teacher, source and page. `#concepts?topic=<id>` links to a topic.
+- A note or family line reads on its own (it names its family, its rule and its player); a test enforces it. A statement shown as a family line or a move is not repeated as a teacher note.
+

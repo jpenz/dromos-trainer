@@ -50,19 +50,19 @@
   const FAMILIES = Object.freeze([
     fam("rast", "Rast family", ["tsargiah", "rast"],
       "On a fretted laouto the two have the same notes. Zotos sets Rast apart with slides and unpicked notes.",
-      "Whether Zotos's Rast taximi passes into Tsargiah cannot be heard. He plays no Tsargiah taximi.", "76-78, 84"),
+      "Zotos says a taximi visits the other dromoi of its family. Whether his Rast taximi passes into Tsargiah cannot be heard, and he plays no Tsargiah taximi.", "76-78, 84"),
     fam("segiah", "Segiah family", ["segiah", "houzam", "moustaar"],
       "All three raise the 2nd. Segiah and Houzam differ on the 6th, Segiah and Moustaar on the 4th.",
-      "Zotos's Segiah taximi only hints at Houzam, his Houzam taximi visits only Segiah, and his Moustaar taximi visits neither. The thesis reads this family as likeness of notes.", "76-77, 86-89, 91"),
+      "Zotos says a taximi visits its family. His Segiah taximi only hints at Houzam, his Houzam taximi visits only Segiah, his Moustaar taximi neither. The thesis reads the family as likeness of notes.", "76-77, 86-89, 91"),
     fam("hijaz", "Hijaz family", ["hijaz", "hijazkar", "evic"],
       "All three have the wide step from the 2nd to the 3rd. Hijaz and Hijazkar differ on the 7th, Hijazkar and Evic on the 4th.",
-      "Zotos's Hijaz taximi keeps the rule.", "76-77, 92"),
+      "Zotos says a taximi visits the other dromoi of its family. His Hijaz taximi does.", "76-77, 92"),
     fam("ousak", "Ousak family", ["ousak", "kiourdi", "katsigiar"],
       "Ousak and Kiourdi differ only on the way up. Katsigiar differs more, but closes on the tonic the way Ousak does.",
-      "Zotos's Ousak taximi keeps the rule. His Kiourdi and Katsigiar taximia do not.", "76-78, 99, 102, 104"),
+      "Zotos says a taximi visits the other dromoi of its family. His Ousak taximi does. His Kiourdi and Katsigiar taximia do not.", "76-78, 99, 102, 104"),
     fam("nikriz", "Nikriz family", ["nikriz", "niavent", "neveser"],
       "Niavent and Neveser differ only on the 4th. Nikriz differs from Neveser on the 6th, and on the 7th coming down.",
-      "Zotos's Nikriz and Neveser taximia keep the rule. His Niavent taximi never reaches Neveser.", "55, 59, 61, 76, 78, 105-112")
+      "Zotos says a taximi visits the other dromoi of its family. His Nikriz and Neveser taximia do. His Niavent taximi never reaches Neveser.", "55, 59, 61, 76, 78, 105-112")
   ]);
   // Sabah stands alone: a Sabah taximi need not leave Sabah (Sar. 64, 76, 78).
   // The pentatonics are scales outside every family: no modulation, no taximi

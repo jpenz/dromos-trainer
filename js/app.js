@@ -7,7 +7,13 @@
     U = window.StudyLibrary, Q = window.MusicXmlImport, R = window.ResourceLibrary, V = window.VideoStudy, C = window.PracticeCoach, GV = window.GuitarVoicings, E = window.EarDrills,
     PP = window.PlayerProfiles, HJ = window.HarmonyJourney, SL = window.SongLibrary, CM = window.ChordMap, CP = window.ChordPath, MH = window.MelodyHarmony, PL = window.PitchLab, TK = window.SoloToolkit,
     PG = window.PageGuides, TE = window.TacticalExamples, BK = window.BouzoukiKnowledge, PK = window.PickingLab, PV = window.PickingView, PE = window.PracticeEngine, OL = window.OnsetListener, TAKES = window.TakeRecorder,
-    EX = window.Explorer, CX = window.ChordsPage;
+    EX = window.Explorer, CX = window.ChordsPage, SH = window.ScaleSheet;
+  // The Concepts page's "From the laouto teachers" (js/scale-sheet.js), and a
+  // topic a link asked for (#concepts?topic=chords), shown once the page is drawn.
+  let teachersUi = null;
+  let teachersTopic = null;
+  // After a control that switches pages: the first of these ids on screen takes focus.
+  let focusAfterView = null;
 
   const cycle = T.buildCycle();
   const N = cycle.length;
@@ -2167,7 +2173,47 @@
       <section class="concept-apex"><h2>Make a phrase that reveals the song, sits in the pulse, and sounds like you.</h2><p>Work top-down: first the musical conclusion, then four non-overlapping causes. Do not solve a rhythm problem with a new scale, or a target-note problem with more speed.</p></section>
       <div class="concept-layers">${A.PYRAMID.map((item) => `
         <article class="concept-layer concept-${item.id}"><div><span>${escapeHtml(item.title)}</span><h3>${escapeHtml(item.question)}</h3></div><p>${escapeHtml(item.why)}</p><p class="concept-greek"><b>Greek/Balkan lens:</b> ${item.id === "time" ? "Feel the additive group first: 9/4, 7/8, 5/8, or the song’s actual dance pulse, not a generic click." : item.id === "map" ? "Treat dromos as directional melodic behaviour plus harmony; a scale name by itself is not the whole map." : item.id === "line" ? "Use local triads and tetrachord/seira ideas to connect arrivals, rather than importing unrelated licks." : "Let bouzouki, guitar, or laouto articulation serve the vocal line and accompaniment role; ornament follows function."}</p><p class="concept-drill"><b>One drill:</b> ${escapeHtml(item.drill)}</p></article>`).join("")}</div>
-      <section class="reference-shelf"><div><span>Research shelf</span><h2>Bouzouki methods inform the curriculum without reproducing them.</h2><p>Use a source you own alongside the app: analyse its form, identify the map, choose targets, then test the answer in the correct pulse.</p></div><h3>Vangelis Trigas · verified course and material families</h3><div class="reference-list">${R ? shelf(R.TRIGAS) : ""}</div><h3>Other strong Greek bouzouki references</h3><div class="reference-list">${R ? shelf(R.OTHER) : ""}</div><h3>Community learning index · verify rights at the original source</h3><div class="reference-list">${R ? shelf(R.COMMUNITY) : ""}</div></section>`;
+      `;
+    $("conceptShelf").innerHTML = `<section class="reference-shelf"><div><span>Research shelf</span><h2>Bouzouki methods inform the curriculum without reproducing them.</h2><p>Use a source you own alongside the app: analyse its form, identify the map, choose targets, then test the answer in the correct pulse.</p></div><h3>Vangelis Trigas · verified course and material families</h3><div class="reference-list">${R ? shelf(R.TRIGAS) : ""}</div><h3>Other strong Greek bouzouki references</h3><div class="reference-list">${R ? shelf(R.OTHER) : ""}</div><h3>Community learning index · verify rights at the original source</h3><div class="reference-list">${R ? shelf(R.COMMUNITY) : ""}</div></section>`;
+    if (teachersUi) { teachersUi.setProfile(PP ? PP.active().id : null); teachersUi.render(); }
+  }
+  // A teacher's note names a dromos: the Fretboard page on that scale, in the current key.
+  function openScaleOnFretboard(id) {
+    const host = chordsHost();
+    if (!host.setScale(id)) return;
+    if (window.ScalePicker) window.ScalePicker.clearTrail();
+    focusAfterView = ["exploreScaleBtn", "exploreTitle"];
+    setView("explore");
+  }
+  // A link to the teachers' notes. "#concepts?topic=chords" opens Concepts
+  // there; a bare "#concepts" opens it at the top. A broken address opens
+  // Concepts and nothing else.
+  function readTeachersHash() {
+    let asked = null;
+    try { asked = SH ? SH.parseHash(location.hash) : null; } catch (error) { asked = /^#concepts/.test(location.hash) ? { topic: "" } : null; }
+    if (!asked) return false;
+    teachersTopic = asked.topic || null;
+    if (history.replaceState) history.replaceState(null, "", location.pathname + location.search);
+    return true;
+  }
+  // The Chords page's link to the teachers on a topic: one history entry, so
+  // the browser's Back returns to the page it came from in one press.
+  function openTeachersTopic(topic) {
+    teachersTopic = topic || null;
+    if (history.pushState && history.replaceState) {
+      history.replaceState(Object.assign({}, history.state, { dromosView: state.view }), "");
+      history.pushState({ dromosView: "concepts", topic: topic || "" }, "", location.pathname + location.search);
+    }
+    setView("concepts");
+  }
+  function focusFirst(ids) {
+    for (const id of ids) {
+      const el = $(id);
+      if (!el || !el.getClientRects().length) continue;
+      if (!el.matches("a[href], button, input, select, textarea, [tabindex]")) el.setAttribute("tabindex", "-1");
+      el.focus({ preventScroll: true });
+      return;
+    }
   }
 
   // =========================== PRACTICE COACH ===========================
@@ -9100,6 +9146,9 @@
     // page. Opening at the previous page's scroll depth hides the premise and
     // setup—especially on iPad—so always begin at the top.
     window.scrollTo(0, 0);
+    if (v === "concepts" && teachersTopic && teachersUi) teachersUi.showTopic(teachersTopic);
+    teachersTopic = null;
+    if (focusAfterView) { const ids = focusAfterView; focusAfterView = null; focusFirst(ids); }
     if (C) C.trackView(v, coachContext());
   }
 
@@ -9133,7 +9182,7 @@
       save: (value) => { if (PP) PP.updatePreferences({ explore: value }); },
       audio: AU,
       // The Shapes action on a chord card opens the Chords page on that chord.
-      openChords: (spec) => { if (CX) { CX.open(spec); setView("chords"); } },
+      openChords: (spec) => { if (CX) { CX.open(spec); focusAfterView = ["chordsScaleBtn", "chordsTitle"]; setView("chords"); } },
       // The chord charts under the neck read the Chords page's options (depth,
       // fingering, reach); the depth is one setting for both pages.
       chordPrefs: () => (window.ChordsModel && PP ? window.ChordsModel.cleanPrefs(PP.active().preferences.chords) : null),
@@ -9152,6 +9201,7 @@
   function chordsHost() {
     const base = explorerHost();
     return {
+      openTopic: openTeachersTopic,
       tunings: base.tunings,
       tuning: base.tuning,
       setTuning: base.setTuning,
@@ -9222,6 +9272,17 @@
         const board = XM.cleanPrefs(PP.active().preferences.explore);
         PP.updatePreferences({ explore: XM.cleanPrefs(Object.assign(board, { lens: p.lens, recent: p.recent })) });
       },
+      // The scale sheet open or closed: one choice per profile, kept with the Fretboard page's board.
+      sheetOpen: () => {
+        const XM = window.ExplorerModel;
+        return XM && PP ? XM.cleanPrefs(PP.active().preferences.explore).sheet : null;
+      },
+      setSheetOpen: (open) => {
+        const XM = window.ExplorerModel;
+        if (!XM || !PP) return;
+        const board = XM.cleanPrefs(PP.active().preferences.explore);
+        PP.updatePreferences({ explore: XM.cleanPrefs(Object.assign(board, { sheet: !!open })) });
+      },
       openFretboard: () => setView("explore")
     };
   }
@@ -9230,6 +9291,7 @@
   function wire() {
     if (EX) EX.mount(explorerHost());
     if (CX) CX.mount(chordsHost());
+    if (SH && $("conceptTeachers")) teachersUi = SH.teachers({ root: $("conceptTeachers"), openScale: openScaleOnFretboard });
     if (typeof MutationObserver !== "undefined" && svg()) {
       new MutationObserver(queueNeckLegend).observe(svg(), { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "data-target-role"] });
     }
@@ -9881,14 +9943,27 @@
     C.mount({ context: coachContext, onAction: useCoachAction, profileId: player.id });
     // A Fretboard share link (#fretboard?...) opens that page whatever the profile last showed.
     // A Chords share link (#chords?...) opens the Chords page the same way.
+    // A link to the teachers' notes (#concepts?topic=chords) opens Concepts on that topic.
+    // Back and Forward across the one entry the teachers' link adds.
+    window.addEventListener("popstate", (event) => {
+      const s = event.state;
+      if (!s || !s.dromosView) return;
+      if (s.dromosView === "concepts" && s.topic) teachersTopic = s.topic;
+      // Focus goes to the page's scale button or heading, never the bare page.
+      if (s.dromosView === "chords") focusAfterView = ["chordsScaleBtn", "chordsTitle"];
+      if (s.dromosView === "explore") focusAfterView = ["exploreScaleBtn", "exploreTitle"];
+      if (state.view === s.dromosView) applyView(s.dromosView);
+      else setView(s.dromosView);
+    });
     window.addEventListener("hashchange", () => {
-      const target = /^#fretboard/.test(location.hash) ? "explore" : /^#chords/.test(location.hash) ? "chords" : null;
+      const target = /^#fretboard/.test(location.hash) ? "explore" : /^#chords/.test(location.hash) ? "chords" : readTeachersHash() ? "concepts" : null;
       if (!target) return;
       if (state.view === target) applyView(target);
       else setView(target);
     });
     if (/^#fretboard/.test(location.hash)) setView("explore");
     else if (/^#chords/.test(location.hash)) setView("chords");
+    else if (readTeachersHash()) setView("concepts");
     else setView(player.preferences.view);
     // The first screen is drawn: show it. Until now the page showed only the rail and the top bar.
     document.documentElement.classList.remove("booting");

@@ -878,6 +878,8 @@
   let prog = null;    // the Progressions block under the number row (js/progressions-view.js)
   let pickerUi = null; // the scale picker (js/scale-picker.js)
   let flowBox = null;  // the "Moves to" chips in #chordsRelated
+  let sheet = null;    // the scale sheet, the last block (js/scale-sheet.js)
+  let pageSources = [];  // the sources the page cites, listed in the sheet
 
   const $ = (id) => document.getElementById(id);
   const tuning = () => host.tuning();
@@ -1236,7 +1238,10 @@
     const chip = t.closest("[data-cx-chord]");
     if (chip) {
       const [pc, a, ty] = chip.getAttribute("data-cx-chord").split(":");
+      // A chip in the scale sheet keeps its focus there, not on the same chord in the strip.
+      ui.chipScope = chip.closest(".ss-sheet");
       chipChord({ root: +pc, acc: a === "flat" ? "flat" : "sharp", type: ty }, chip.getAttribute("data-cx-chord"));
+      ui.chipScope = null;
       return;
     }
     const set = t.closest("[data-cx-set]");
@@ -1299,6 +1304,8 @@
   function onKey(event) {
     const tag = event.target && event.target.tagName;
     if (tag === "SELECT" || tag === "INPUT" || tag === "TEXTAREA" || tag === "SUMMARY") return;
+    // A link keeps its own Enter, and the sheet its own keys: no grip moves, no strum.
+    if (event.target.closest && event.target.closest("a[href], .ss-sheet")) return;
     if (event.metaKey || event.ctrlKey || event.altKey) return;
     // Number keys pick a degree of the scale.
     if (inScale() && /^[1-9]$/.test(event.key)) {
@@ -1451,8 +1458,9 @@
   }
   function refocus(chipId) {
     if (!chipId) return;
-    const again = panel.querySelector(`[data-cx-chord="${chipId}"]`);
-    if (again) again.focus();
+    const sel = `[data-cx-chord="${chipId}"]`;
+    const again = (ui.chipScope && ui.chipScope.querySelector(sel)) || panel.querySelector(sel);
+    if (again) again.focus({ preventScroll: true });
   }
 
   function setChord(patch, focusChip) {
@@ -1546,9 +1554,43 @@
     renderScaleWork();
     renderSelection(forceNeck, neckWidth);
     renderScale();
-    renderTeachers();
+    if (sheet) sheet.update();
     rove();
     settle();
+  }
+  // The scale the sheet tells about: the page's scale, in either mode (the
+  // sheet also carries the teachers' chords and every source the page cites).
+  function sheetScale() {
+    const scale = st ? scaleNow() : null;
+    return scale ? { id: scale.base || "", rootPc: scale.rootPc, acc: scale.acc, name: scale.name, offsets: scale.offsets.slice() } : null;
+  }
+  // The chips of a teacher's chords, with "or" for the alternative (v122's teacher block).
+  function sheetChips(chords) {
+    return `<div class="cx-chips">${chords.map((c) =>
+      chipButton(c, c.label) + (c.alt ? '<span class="cx-or">or</span>' + chipButton(c.alt, c.alt.label) : "")).join("")}</div>`;
+  }
+  // What the Chords page adds to the sheet: each laouto teacher's chords for
+  // this dromos (what the old block "What laouto teachers play in this dromos"
+  // showed), the sources the page cites, the link to Concepts; no tunes (the
+  // page's own line shows them).
+  function sheetExtra() {
+    const t = tuning();
+    const scale = scaleNow();
+    const lines = /^laouto/.test(t.id) && scale && scale.base ? teacherLines(scale.base, scale.rootPc, scale.acc) : [];
+    const SH = window.ScaleSheet;
+    // In a scale the number row shows the chords; in Any chord the note
+    // carries them as the page's chord chips, with the cadence (as in v122).
+    const chips = !inScale();
+    const notes = lines.map((line, i) => ({
+      id: "cp" + i, kind: "chords", who: line.teacher, whoId: "", says: line.note || "",
+      chords: chips ? line.chords : [], cadence: chips ? line.cadence : "",
+      source: line.source && SH ? SH.cited(line.source, "") : null, scales: [], thesis: false
+    }));
+    return {
+      tunes: false, notes,
+      sources: SH ? pageSources.map((id) => SH.cited(id, "")).filter(Boolean) : [],
+      link: { topic: "chords", text: "What the teachers say about chords" }
+    };
   }
 
   // The tiles' pressed state in place; false when the row is not on screen.
@@ -1995,32 +2037,9 @@
     return `<button type="button" class="cx-chip" data-cx-chord="${c.rootPc}:${c.acc}:${c.type}" aria-pressed="${on}">${esc(label)}</button>`;
   }
 
-  function renderTeachers() {
-    const box = $("chordsTeachers");
-    const t = tuning();
-    const scale = scaleNow();
-    const lines = /^laouto/.test(t.id) && scale && scale.base ? teacherLines(scale.base, scale.rootPc, scale.acc) : [];
-    if (!lines.length) { box.hidden = true; box.innerHTML = ""; box.removeAttribute("data-cx-key"); return; }
-    box.hidden = false;
-    // Rebuilt only when what it shows changes (the scale, or the way in).
-    const tkey = [t.id, scale.base, scale.rootPc, scale.acc, inScale() ? "s" : "c", inScale() ? "" : st.root + ":" + st.type].join("|");
-    if (box.getAttribute("data-cx-key") === tkey) return;
-    box.setAttribute("data-cx-key", tkey);
-    // In a scale the number row already shows the chords and the cadence, so
-    // the block keeps only who says what; Any chord keeps the chips.
-    const chips = !inScale();
-    box.innerHTML = '<h3 class="cx-h">What laouto teachers play in this dromos</h3>' + lines.map((line) =>
-      `<div class="cx-teacher"><b>${esc(line.teacher)}${line.source ? ` <span class="cx-cite">${esc(shortCite(line.source))}</span>` : ""}</b>` +
-      (chips ? `<div class="cx-chips">${line.chords.map((c) =>
-        chipButton(c, c.label) + (c.alt ? '<span class="cx-or">or</span>' + chipButton(c.alt, c.alt.label) : "")).join("")}</div>` : "") +
-      (chips && line.cadence ? `<span class="cx-cadence">${esc(line.cadence)}</span>` : "") +
-      (line.note ? `<p class="nx-quiet">${esc(line.note)}</p>` : "") + "</div>").join("");
-  }
-
   // Every source the page cites: the teachers' sets, Zotos's chord row, the
   // line under the depth control and the "In print" tags.
   function renderSources(d) {
-    const box = $("chordsSources");
     const practice = CP();
     const t = tuning();
     const ids = [];
@@ -2042,16 +2061,10 @@
       cache.printedIds = seen;
     }
     (cache && cache.printedIds ? cache.printedIds : []).forEach(add);
-    if (!ids.length) { box.hidden = true; box.innerHTML = ""; box.removeAttribute("data-cx-ids"); return; }
-    box.hidden = false;
-    // Same list as on screen: leave it (and its open state) alone.
-    if (box.getAttribute("data-cx-ids") === ids.join(",")) return;
-    box.setAttribute("data-cx-ids", ids.join(","));
-    const open = box.querySelector("details") && box.querySelector("details").open;
-    box.innerHTML = `<details class="page-more cx-more-sources"${open ? " open" : ""}><summary>Sources (${ids.length})</summary><ul class="cx-sources">${ids.map((id) => {
-      const s = practice.SOURCES[id];
-      return `<li>${esc(s.cite)}. <span class="cx-srctype">${esc(s.type)}</span>${s.url ? ` <a href="${esc(s.url)}" target="_blank" rel="noopener" aria-label="Open: ${esc(s.cite)}">Open</a>` : ""}</li>`;
-    }).join("")}</ul></details>`;
+    // They are listed in the sheet's Sources (once each, with the rest).
+    if (ids.join(",") === pageSources.join(",")) return;
+    pageSources = ids;
+    if (sheet) sheet.update();
   }
 
   // ---- lifecycle ---------------------------------------------------------------
@@ -2080,6 +2093,21 @@
           return scale ? { id: scale.base || "", rootPc: scale.rootPc, acc: scale.acc, name: scale.name } : null;
         },
         go: (to) => chooseScale(to.id, to)
+      });
+    }
+    if (window.ScaleSheet && $("chordsSheet")) {
+      sheet = window.ScaleSheet.create({
+        root: $("chordsSheet"), id: "chordsSheet",
+        current: sheetScale,
+        stored: () => (host.sheetOpen ? host.sheetOpen() : null),
+        store: (open) => { if (host.setSheetOpen) host.setSheetOpen(open); },
+        go: (to) => chooseScale(to.id, to),
+        now: () => { const c = sheetScale(); return c ? { id: c.id, rootPc: c.rootPc } : null; },
+        extra: sheetExtra,
+        // The teachers' chords as the page's own chips: a tap selects the chord through onClick.
+        chordChips: sheetChips,
+        openTopic: (topic) => { if (host.openTopic) host.openTopic(topic); },
+        moved: () => { if (flowBox) flowBox.render(); }
       });
     }
     if (window.ProgressionsView) {
