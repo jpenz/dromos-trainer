@@ -27,7 +27,8 @@
         ["Extra notes", "Small notes in brackets, like (♭7), are notes a source says the scale also uses, for example coming down or in passing. Tap one in the line under the scale name, or on the neck, to read what the source says."],
         ["Scale list", "Group the scales by family, by major or minor, or by where they are played; Mine holds your recent and saved scales. Typing searches every scale whatever the group."],
         ["Moves to and Back", "Moves to lists the scales a source shows this dromos moving to; a tap changes the key and the scale together. Back goes back one move at a time."],
-        ["About", "Opens the scale sheet, the last block on the page: the notes, the family, where the dromos moves, the tunes Zotos names, what the teachers say and the sources. Tap its title to close or open it; the page remembers that choice."]],
+        ["About", "Opens the scale sheet, the last block on the page: the notes, the family, where the dromos moves, the tunes Zotos names, what the teachers say, your own notes and the sources. Tap its title to close or open it; the page remembers that choice."],
+        ["My notes", "Your own notes on the scale, in the scale sheet after what the teachers say. A note belongs to the scale, not the key: a note on Nikriz shows in every key, here and on the Chords page. Notes stay on this device, kept for each player; nothing is sent."]],
       targetId: "exploreNeck"
     },
     chords: {
@@ -48,7 +49,7 @@
         ["Stretch", "A grip wider than a comfortable hand on this neck, measured in millimetres. On the 71 cm laouto two frets fit the hand anywhere, three from about fret 3 up, four from about fret 7 up."],
         ["Scale list", "Group the scales by family, by major or minor, or by where they are played; Mine holds your recent and saved scales. Typing searches every scale whatever the group."],
         ["Moves to and Back", "Moves to lists the scales a source shows this dromos moving to; a tap changes the key and the scale together. Back goes back one move at a time."],
-        ["About the scale", "The last block on the page, as on the Fretboard page: the notes, the family, where the dromos moves, each laouto teacher's chords for it, what the teachers say, and every source the page cites. What the teachers say about chords opens their notes on Concepts."]
+        ["About the scale", "The last block on the page, as on the Fretboard page: the notes, the family, where the dromos moves, each laouto teacher's chords for it, what the teachers say, your own notes on the scale, and every source the page cites. What the teachers say about chords opens their notes on Concepts. Your notes are the same ones the Fretboard page shows, and they stay on this device."]
       ],
       notes: [
         "The laouto keeps the beat and holds the tonal centre with few chords: the main chords of the dromos, about one per bar (Zotos, reported in Sarakatsianos 2011).",
@@ -269,7 +270,8 @@
       done: "You can name the cause of the problem and test it with a smaller exercise.",
       why: "Separating causes makes practice faster: timing is not repaired by more note choices, and unclear harmony is not repaired by playing faster.",
       terms: [["Pyramid", "The main answer comes first; supporting reasons and details follow underneath."], ["Layer", "One part of playing, such as time, harmony, route, or articulation."], ["Smallest drill", "The least complicated version that still tests the problem."],
-        ["What the teachers say", "What named laouto teachers say, each line with its source and page: their words in summary, not the app's advice. Choose a topic or search with two letters or more; a link such as Nikriz on the neck opens that scale on the Fretboard page in your key."]],
+        ["What the teachers say", "What named laouto teachers say, each line with its source and page: their words in summary, not the app's advice. Choose a topic or search with two letters or more; a link such as Nikriz on the neck opens that scale on the Fretboard page in your key."],
+        ["My notes", "The switch at the top of What the teachers say shows your own notes instead: every note on every scale, pinned first, then newest. Add a general note here, with a topic if you like. Notes stay on this device, kept for each player; nothing is sent. Export my notes saves them as a text file; Import notes adds the notes from such a file that are not here yet."]],
       targetId: "conceptPyramid"
     },
     coach: {

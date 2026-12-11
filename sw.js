@@ -1,9 +1,9 @@
-const CACHE = "dromos-trainer-v123";
+const CACHE = "dromos-trainer-v124";
 const APP_SHELL = [
-  "./", "./index.html", "./manifest.webmanifest", "./css/styles.css?v=123", "./css/fonts.css?v=116",
+  "./", "./index.html", "./manifest.webmanifest", "./css/styles.css?v=124", "./css/fonts.css?v=116",
   "./assets/fonts/inter-var-latin.woff2", "./assets/fonts/inter-var-latin-ext.woff2", "./assets/fonts/inter-var-greek.woff2", "./assets/fonts/inter-var-greek-ext.woff2", "./assets/fonts/gfs-didot-400-greek.woff2",
-  "./js/tuning.js?v=118", "./js/profiles.js?v=118", "./js/theory.js?v=95", "./js/harmony-journey.js?v=15", "./js/modes.js?v=119", "./js/scale-library.js?v=122", "./js/chord-map.js?v=119", "./js/chord-path.js?v=119", "./js/melody-harmony.js?v=27", "./js/pitch-lab.js?v=23", "./js/ear-drills.js?v=53", "./js/styles.js?v=95", "./js/analysis.js?v=119", "./js/studies.js?v=14", "./js/musicxml.js?v=14", "./js/resources.js?v=95", "./js/video.js?v=95", "./js/coach.js?v=118", "./js/practice.js?v=116", "./js/bouzouki-knowledge.js?v=114", "./js/picking-lab.js?v=116", "./js/picking-view.js?v=115", "./js/neck-hdr.js?v=116", "./js/practice-engine.js?v=88", "./js/onset-listener.js?v=91", "./js/take-recorder.js?v=100", "./js/toolkit.js?v=95", "./js/songs.js?v=95", "./js/tactical-examples.js?v=95",
-  "./js/triads.js?v=116", "./js/fretboard.js?v=116", "./js/guitar-voicings.js?v=14", "./js/audio.js?v=116", "./js/page-guides.js?v=123", "./js/neck-explorer.js?v=122", "./js/explorer.js?v=123", "./js/chord-shapes.js?v=119", "./js/chord-practice.js?v=119", "./js/scale-chords.js?v=119", "./js/chords-page.js?v=123", "./js/scale-families.js?v=123", "./js/scale-progressions.js?v=121", "./js/progressions-view.js?v=121", "./js/scale-picker.js?v=123", "./js/teaching-notes.js?v=123", "./js/scale-sheet.js?v=123", "./js/app.js?v=123",
+  "./js/tuning.js?v=118", "./js/profiles.js?v=118", "./js/theory.js?v=95", "./js/harmony-journey.js?v=15", "./js/modes.js?v=119", "./js/scale-library.js?v=122", "./js/chord-map.js?v=119", "./js/chord-path.js?v=119", "./js/melody-harmony.js?v=27", "./js/pitch-lab.js?v=23", "./js/ear-drills.js?v=53", "./js/styles.js?v=95", "./js/analysis.js?v=124", "./js/studies.js?v=14", "./js/musicxml.js?v=14", "./js/resources.js?v=124", "./js/video.js?v=95", "./js/coach.js?v=118", "./js/practice.js?v=116", "./js/bouzouki-knowledge.js?v=114", "./js/picking-lab.js?v=116", "./js/picking-view.js?v=115", "./js/neck-hdr.js?v=116", "./js/practice-engine.js?v=88", "./js/onset-listener.js?v=91", "./js/take-recorder.js?v=100", "./js/toolkit.js?v=95", "./js/songs.js?v=95", "./js/tactical-examples.js?v=95",
+  "./js/triads.js?v=116", "./js/fretboard.js?v=116", "./js/guitar-voicings.js?v=14", "./js/audio.js?v=116", "./js/page-guides.js?v=124", "./js/neck-explorer.js?v=122", "./js/explorer.js?v=124", "./js/chord-shapes.js?v=119", "./js/chord-practice.js?v=119", "./js/scale-chords.js?v=119", "./js/chords-page.js?v=124", "./js/scale-families.js?v=123", "./js/scale-progressions.js?v=121", "./js/progressions-view.js?v=121", "./js/scale-picker.js?v=123", "./js/teaching-notes.js?v=123", "./js/my-notes.js?v=124", "./js/scale-sheet.js?v=124", "./js/app.js?v=124",
   "./assets/icons/icon-192.png",
   "./assets/icons/apple-touch-icon.png",
   "./assets/audio/salamander/C2.mp3", "./assets/audio/salamander/Ds2.mp3", "./assets/audio/salamander/Fs2.mp3", "./assets/audio/salamander/A2.mp3",
@@ -29,7 +29,7 @@ self.addEventListener("activate", (event) => {
 // 1. The page itself always comes from the network, so an online session
 //    sees the current deployment. The cached copy is the fallback when the
 //    network fails, or has not answered in a few seconds on a weak signal.
-// 2. A file whose address carries its version (js/app.js?v=123), and the
+// 2. A file whose address carries its version (js/app.js?v=124), and the
 //    fonts and samples under assets/, is served from the cache at once: the
 //    page names the versions, so a new deployment asks for new addresses.
 //    Every release opens a new cache and fills it from the network.
